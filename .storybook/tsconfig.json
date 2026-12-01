@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "moduleResolution": "bundler",
+    "paths": {
+      "views/*": ["views/*"],
+      "redux-observers": ["shims/vendor/redux-observers.d.ts"]
+    }
+  },
+  "include": [
+    "../vitest.config.ts",
+    "./**/*.ts",
+    "./**/*.tsx",
+    "../shims/**/*.d.ts",
+    "../views/**/*.ts",
+    "../views/**/*.tsx",
+    "../lib/**/*.d.ts"
+  ],
+  "exclude": ["../app_compiled"]
+}

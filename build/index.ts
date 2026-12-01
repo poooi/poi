@@ -75,7 +75,9 @@ const filterCopyApp = async (stage1App: string, stage2App: string) =>
   Promise.map(TARGET_LIST, (target) =>
     fs.copy(path.join(stage1App, target), path.join(stage2App, target), {
       overwrite: true,
-      filter: (src) => ['__tests__', '__mocks__'].every((p) => !src.includes(p)),
+      filter: (src) =>
+        ['__tests__', '__mocks__'].every((p) => !src.includes(p)) &&
+        !/\.stories\.[jt]sx?$/.test(src),
     }),
   )
 

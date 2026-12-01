@@ -25,5 +25,11 @@
     "moduleResolution": "node",
     "ignoreDeprecations": "6.0"
   },
-  "exclude": ["eslint.config.mts", "app_compiled"]
+  "exclude": [
+    "eslint.config.mts",
+    "app_compiled",
+    ".storybook",
+    "vitest.config.ts",
+    "**/*.stories.tsx"
+  ]
 }

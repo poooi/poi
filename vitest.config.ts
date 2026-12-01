@@ -1,10 +1,22 @@
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
+import { playwright } from '@vitest/browser-playwright'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
+import { getPoiViteConfig } from './.storybook/vite-poi-config'
+
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
+const poiViteConfig = getPoiViteConfig(rootDir)
+const storybookPlugins = storybookTest({
+  configDir: path.join(rootDir, '.storybook'),
+  storybookUrl: 'http://localhost:6006',
+})
 
 export default defineConfig({
+  server: {
+    host: '127.0.0.1',
+  },
   test: {
     coverage: {
       enabled: process.env.CI === 'true',
@@ -27,6 +39,24 @@ export default defineConfig({
           setupFiles: ['./setup-tests.ts'],
           include: ['**/__tests__/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
           exclude: ['**/node_modules/**', '**/app_compiled/**', '**/storybook-static/**'],
+        },
+      },
+      {
+        define: poiViteConfig.define,
+        plugins: [...(poiViteConfig.plugins ?? []), storybookPlugins],
+        resolve: poiViteConfig.resolve,
+        test: {
+          name: 'storybook',
+          browser: {
+            api: {
+              host: '127.0.0.1',
+              port: 64000,
+            },
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium' }],
+          },
         },
       },
     ],
