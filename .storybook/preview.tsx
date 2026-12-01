@@ -44,6 +44,10 @@ const STORY_OVERRIDE_CSS = `
   }
 
   .poi-story-canvas {
+    /* Opaque theme surface, matching the app window behind panels. Without
+       it axe composites translucent tag backgrounds over white before the
+       bootstrap theme link loads and reports false colour-contrast failures. */
+    background: var(--bp-surface-background-color-default-rest);
     padding: 24px;
   }
 `
@@ -85,6 +89,18 @@ const applyTheme = (theme: string, vibrant: string) => {
     vibrantLink.removeAttribute('href')
   }
 }
+
+const initialGlobals = {
+  iconSet: 'reconstructed',
+  locale: 'en-US',
+  theme: 'dark',
+  vibrant: 'off',
+}
+
+// Apply the default theme before the first story renders. Blueprint falls back to
+// its light tokens until the body class lands, and axe can otherwise scan that
+// intermediate state (low-contrast tags) before the per-story theme effect runs.
+applyTheme(initialGlobals.theme, initialGlobals.vibrant)
 
 const applyIconSet = (iconSet: string) => {
   config.set(
@@ -210,12 +226,7 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: {
-    iconSet: 'reconstructed',
-    locale: 'en-US',
-    theme: 'dark',
-    vibrant: 'off',
-  },
+  initialGlobals,
   parameters: {
     a11y: {
       test: 'error',

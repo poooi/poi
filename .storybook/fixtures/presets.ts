@@ -150,7 +150,8 @@ const fleets = [
   createMockFleet({ api_id: 1, api_name: '第一艦隊', api_ship: [1, 2, 3, 4, -1, -1] }),
   createMockFleet({
     api_id: 2,
-    api_mission: [5, NOW + 3_600_000, 0, 0],
+    // api_mission is [mission state, mission id, complete time, ...]
+    api_mission: [1, 5, NOW + 3_600_000, 0],
     api_name: '第二艦隊',
     api_ship: [5, 6, -1, -1, -1, -1],
   }),

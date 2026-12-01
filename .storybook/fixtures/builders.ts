@@ -1,10 +1,12 @@
 import type { APIAirBase } from 'kcsapi/api_get_member/mapinfo/response'
-import type { APISlotItem } from 'kcsapi/api_get_member/require_info/response'
+import type { APIList } from 'kcsapi/api_get_member/questlist/response'
+import type { APIKdock, APISlotItem } from 'kcsapi/api_get_member/require_info/response'
 import type { APIBasic, APIShip } from 'kcsapi/api_port/port/response'
 import type { APIMstShip, APIMstSlotitem } from 'kcsapi/api_start2/getData/response'
 import type { AirBase } from 'views/redux/info/airbase'
 import type { Equip } from 'views/redux/info/equips'
 import type { Fleet } from 'views/redux/info/fleets'
+import type { RepairData } from 'views/redux/info/repairs'
 import type { Ship } from 'views/redux/info/ships'
 
 type ShipMstRequired = Pick<APIMstShip, 'api_ctype' | 'api_id' | 'api_name' | 'api_stype'>
@@ -171,6 +173,60 @@ export function createMockAirbase(options: MockAirbaseOptions): AirBase {
     api_rid: 1,
     ...rest,
     api_plane_info: planeInfo,
+  }
+}
+
+export type MockRepairDockOptions = Partial<RepairData> & Pick<RepairData, 'api_id'>
+
+/** One repair dock (`info.repairs` entry). */
+export function createMockRepairDock(options: MockRepairDockOptions): RepairData {
+  return {
+    api_complete_time: 0,
+    api_complete_time_str: '0',
+    api_item1: 0,
+    api_item2: 0,
+    api_item3: 0,
+    api_item4: 0,
+    api_ship_id: 0,
+    api_state: 0,
+    ...options,
+  }
+}
+
+export type MockConstructionDockOptions = Partial<APIKdock> & Pick<APIKdock, 'api_id'>
+
+/** One construction dock (`info.constructions` entry). */
+export function createMockConstructionDock(options: MockConstructionDockOptions): APIKdock {
+  return {
+    api_complete_time: 0,
+    api_complete_time_str: '0',
+    api_created_ship_id: 0,
+    api_item1: 0,
+    api_item2: 0,
+    api_item3: 0,
+    api_item4: 0,
+    api_item5: 0,
+    api_state: 0,
+    ...options,
+  }
+}
+
+export type MockQuestOptions = Partial<APIList> & Pick<APIList, 'api_no'>
+
+/** One quest list entry (`info.quests.activeQuests[].detail`). */
+export function createMockQuest(options: MockQuestOptions): APIList {
+  return {
+    api_bonus_flag: 0,
+    api_category: 1,
+    api_detail: '',
+    api_get_material: [0, 0, 0, 0],
+    api_invalid_flag: 0,
+    api_progress_flag: 0,
+    api_state: 2,
+    api_title: '???',
+    api_type: 1,
+    api_voice_id: 0,
+    ...options,
   }
 }
 
