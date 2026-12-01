@@ -8,6 +8,7 @@ import type { Equip } from 'views/redux/info/equips'
 import type { Fleet } from 'views/redux/info/fleets'
 import type { RepairData } from 'views/redux/info/repairs'
 import type { Ship } from 'views/redux/info/ships'
+import type { Plugin } from 'views/services/plugin-manager'
 
 type ShipMstRequired = Pick<APIMstShip, 'api_ctype' | 'api_id' | 'api_name' | 'api_stype'>
 
@@ -226,6 +227,37 @@ export function createMockQuest(options: MockQuestOptions): APIList {
     api_title: '???',
     api_type: 1,
     api_voice_id: 0,
+    ...options,
+  }
+}
+
+export type MockPluginOptions = Partial<Plugin> &
+  Pick<Plugin, 'author' | 'displayName' | 'id' | 'packageName'>
+
+/** A plugin card entry (`state.plugins` item) with sensible defaults. */
+export function createMockPlugin(options: MockPluginOptions): Plugin {
+  const id = options.id
+  return {
+    description: 'A storybook plugin used to preview the plugin settings card.',
+    displayIcon: null,
+    earliestCompatibleMain: '1.0.0',
+    enabled: true,
+    icon: 'star',
+    isExtra: false,
+    isInstalled: true,
+    isOutdated: false,
+    isRead: true,
+    isUpdating: false,
+    lastApiVer: '1.0.0',
+    latestVersion: '1.0.0',
+    link: 'https://github.com/poooi/poi',
+    name: `poi-plugin-${id}`,
+    needRollback: false,
+    packageData: {},
+    pluginPath: `appdata/plugins/node_modules/poi-plugin-${id}`,
+    priority: 0,
+    timestamp: Date.now(),
+    version: '1.0.0',
     ...options,
   }
 }

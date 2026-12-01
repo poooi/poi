@@ -87,16 +87,28 @@ export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (...a
   return i18next.addResourceBundle(...args)
 }
 
+const i18nFallbacks: Window['i18n'] = {}
+for (const namespace of namespaces) {
+  const fixedT = i18next.getFixedT(language, namespace)
+  i18nFallbacks[namespace] = {
+    fixedT,
+    __: (value: string) => fixedT(value),
+    __n: (value: string) => fixedT(value),
+    setLocale: () => undefined,
+  }
+}
+i18nFallbacks.resources = {
+  __: (value: string) => value,
+  translate: (_locale: string, value: string) => value,
+  fixedT: i18next.getFixedT(language),
+}
+
 window.LOCALES = LOCALES
 window.language = language
 window.i18next = i18next
-window.i18n = {
-  resources: {
-    __: (value: string) => value,
-    translate: (_locale: string, value: string) => value,
-    fixedT: i18next.getFixedT(language),
-  },
-}
+// `LanguageConfig` rewrites `window.i18n[ns].fixedT`; mirror production by
+// exposing a fallback instance for every loaded namespace.
+window.i18n = i18nFallbacks
 
 export { LOCALES }
 export default i18next

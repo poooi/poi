@@ -37,6 +37,12 @@ class BrowserEmitter {
   }
 }
 
+const currentSession = {
+  clearCache: async () => undefined,
+  clearStorageData: async () => undefined,
+  getCacheSize: async () => 0,
+}
+
 const currentWindow = {
   isVisible: () => true,
   isDestroyed: () => false,
@@ -44,15 +50,18 @@ const currentWindow = {
   show: () => undefined,
   hide: () => undefined,
   getBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
+  getTitle: () => 'poi',
   setBounds: () => undefined,
   setBackgroundColor: () => undefined,
   setBackgroundMaterial: () => undefined,
+  setProgressBar: () => undefined,
   setVibrancy: () => undefined,
   on: () => currentWindow,
   once: () => currentWindow,
   removeListener: () => currentWindow,
   webContents: {
     id: 1,
+    getOSProcessId: () => 4100,
     getURL: () => 'http://localhost:6006/iframe.html',
     on: () => undefined,
     once: () => undefined,
@@ -61,6 +70,7 @@ const currentWindow = {
     openDevTools: () => undefined,
     closeDevTools: () => undefined,
     isDevToolsOpened: () => false,
+    session: currentSession,
   },
 }
 
@@ -83,16 +93,60 @@ const touchbar = {
   setTouchBar: () => undefined,
 }
 
+const updaterEvents = new BrowserEmitter()
+
 const updater = {
   changeChannel: () => undefined,
   checkForUpdates: async () => undefined,
   downloadUpdate: async () => undefined,
   quitAndInstall: () => undefined,
   updater: {
-    on: () => updater,
-    removeListener: () => updater,
+    on: (event: string, listener: Listener) => {
+      updaterEvents.on(event, listener)
+      return updater
+    },
+    removeListener: (event: string, listener: Listener) => {
+      updaterEvents.removeListener(event, listener)
+      return updater
+    },
     checkForUpdates: async () => undefined,
   },
+}
+
+/** Deliver an updater event the main process would normally send. */
+export function emitUpdaterEvent(event: string, ...args: unknown[]): void {
+  updaterEvents.emit(event, ...args)
+}
+
+const app = {
+  getAppMetrics: () => [
+    {
+      cpu: { idleWakeupsPerSecond: 0, percentCPUUsage: 1.2 },
+      memory: { peakWorkingSetSize: 214_000, workingSetSize: 182_000 },
+      pid: 4100,
+      type: 'Browser',
+    },
+    {
+      cpu: { idleWakeupsPerSecond: 2, percentCPUUsage: 0.4 },
+      memory: { peakWorkingSetSize: 98_000, workingSetSize: 86_000 },
+      pid: 4104,
+      type: 'Renderer',
+    },
+  ],
+  getPath: (name: string) => (name === 'desktop' ? 'desktop' : ''),
+  getVersion: () => '44.0.0',
+  getName: () => 'poi',
+}
+
+const dialog = {
+  showOpenDialog: async () => ({
+    canceled: false,
+    filePaths: ['appdata/plugins'],
+  }),
+}
+
+const session = {
+  defaultSession: currentSession,
 }
 
 const windowManager = {
@@ -142,6 +196,7 @@ const REMOTE_MODULE_REGISTRY: Record<string, unknown> = {
 const GLOBALS: Record<string, unknown> = {
   APPDATA_PATH: 'appdata',
   DEFAULT_CACHE_PATH: 'cache',
+  DEFAULT_SCREENSHOT_PATH: 'screenshots',
   EXROOT: 'exroot',
   LATEST_COMMIT: 'storybook',
   MODULE_PATH: '',
@@ -197,10 +252,12 @@ export const nativeImage = {
   }),
 }
 
-export { BrowserWindow, REMOTE_MODULE_REGISTRY, webContents }
+export { app, BrowserWindow, dialog, REMOTE_MODULE_REGISTRY, session, webContents }
 
 export default {
+  app,
   BrowserWindow,
+  dialog,
   getCurrentWebContents,
   getCurrentWindow,
   getFocusedWebContents,
@@ -208,5 +265,6 @@ export default {
   getGlobal,
   nativeImage,
   require,
+  session,
   webContents,
 }

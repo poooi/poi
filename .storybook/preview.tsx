@@ -90,6 +90,10 @@ const applyTheme = (theme: string, vibrant: string) => {
   }
 }
 
+// Production installs this in `views/env-parts/theme.ts`; settings stories need
+// the theme selector to write through to config just like the real app.
+window.applyTheme = (theme: string) => config.set('poi.appearance.theme', theme)
+
 const initialGlobals = {
   iconSet: 'reconstructed',
   locale: 'en-US',

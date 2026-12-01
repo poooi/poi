@@ -64,7 +64,14 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
         { find: /^url$/, replacement: path.join(shims, 'url.ts') },
         { find: /^path$/, replacement: path.join(shims, 'path.ts') },
         { find: /^cson$/, replacement: path.join(shims, 'cson.ts') },
+        { find: /^glob$/, replacement: path.join(shims, 'glob.ts') },
+        { find: /^node-fetch$/, replacement: path.join(shims, 'node-fetch.ts') },
+        { find: /^crypto$/, replacement: path.join(shims, 'crypto.ts') },
         { find: /^os-name$/, replacement: path.join(shims, 'node-fallbacks.ts') },
+        {
+          find: /^@sentry\/electron\/renderer$/,
+          replacement: path.join(shims, 'node-fallbacks.ts'),
+        },
         {
           find: /^electron-react-titlebar$/,
           replacement: path.join(shims, 'node-fallbacks.ts'),

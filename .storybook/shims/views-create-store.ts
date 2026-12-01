@@ -54,7 +54,11 @@ const mergeState = (preloadedState?: Partial<RootState>): RootState =>
   mergeWith(cloneDeep(createInitialState()), cloneDeep(preloadedState ?? {}), replaceArrays)
 
 export function installStoryStore(preloadedState?: Partial<RootState>): StoryStore {
-  const nextStore = createStore(reducerFactory(), mergeState(preloadedState))
+  const nextState = mergeState(preloadedState)
+  // Reset the module-level config to the same state the story starts from, so
+  // form edits in one story do not leak into the next one.
+  config.reset(nextState.config)
+  const nextStore = createStore(reducerFactory(), nextState)
   activeStore = nextStore
   getStore.lock = undefined
   getStore.cache = nextStore.getState()

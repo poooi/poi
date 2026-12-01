@@ -17,4 +17,18 @@ export function fileURLToPath(value: string | URL): string {
   return normalizeAssetPath(String(value))
 }
 
-export default { fileURLToPath, pathToFileURL }
+/**
+ * Minimal replacement for `url.format`, which `views/utils/tools.ts` uses to
+ * build `file://` URLs. Browsers cannot load those, so return a relative asset
+ * path instead.
+ */
+export function format(value: unknown): string {
+  if (typeof value === 'string') return normalizeAssetPath(value)
+  if (value && typeof value === 'object' && 'pathname' in value) {
+    const pathname = value.pathname
+    if (typeof pathname === 'string') return `./${normalizeAssetPath(pathname)}`
+  }
+  return ''
+}
+
+export default { fileURLToPath, format, pathToFileURL }

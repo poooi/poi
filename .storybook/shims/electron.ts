@@ -22,13 +22,19 @@ export const emitRendererEvent = (channel: string, ...args: unknown[]) => {
   listeners.get(channel)?.forEach((listener) => listener(...args))
 }
 
+const DISPLAYS = [
+  { bounds: { height: 1080, width: 1920 } },
+  { bounds: { height: 900, width: 1600 } },
+]
+
 export const ipcRenderer = {
+  off: removeListener,
   on: (channel: string, listener: Listener) => addListener(channel, listener),
   once: (channel: string, listener: Listener) => addListener(channel, listener),
   removeListener,
   removeAllListeners: (channel: string) => listeners.delete(channel),
   send: () => undefined,
-  sendSync: () => undefined,
+  sendSync: (channel: string) => (channel === 'displays::get-all' ? DISPLAYS : undefined),
   invoke: async () => undefined,
 }
 
