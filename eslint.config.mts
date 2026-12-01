@@ -77,6 +77,10 @@ const config: Linter.Config[] = [
       // import-x is stricter about CJS packages (lodash/bluebird, etc.) than eslint-plugin-import.
       // This repo historically relies on named imports from those packages.
       'import-x/named': 'off',
+      'import-x/no-unresolved': [
+        'error',
+        { ignore: ['^virtual:', '\\.css\\?(inline|url)$'] },
+      ],
       'react-hooks/rules-of-hooks': 'error',
       // Keep repo behavior: report but don't hard-fail on formatting.
       'prettier/prettier': 'warn',
@@ -101,7 +105,11 @@ const config: Linter.Config[] = [
       // Not standard npm packages; resolved via tsconfig paths / bundler.
       'import-x/external-module-folders': ['node_modules', __dirname],
       'import-x/core-modules': ['electron', 'redux-observers'],
-      'import-x/ignore': ['react-i18next'],
+      'import-x/ignore': [
+        'react-i18next',
+        '^virtual:',
+        '\\.css\\?(inline|url)$',
+      ],
     },
   },
 
@@ -144,6 +152,21 @@ const config: Linter.Config[] = [
       'no-undef': 'off',
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
+    },
+  },
+
+  {
+    files: [
+      '**/*.stories.tsx',
+      '.storybook/**/*.{ts,tsx}',
+      'vitest.config.ts',
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: './.storybook/tsconfig.json',
+        projectService: false,
+        tsconfigRootDir: __dirname,
+      },
     },
   },
 

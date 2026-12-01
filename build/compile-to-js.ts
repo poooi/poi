@@ -18,8 +18,10 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
 
   const options = {
     followLinks: false,
-    filters: ['node_modules', 'assets', '__tests__', '__mocks__'],
+    filters: ['node_modules', 'assets', '__tests__', '__mocks__', '.storybook', 'storybook-static'],
   }
+
+  const skippedFilePatterns = [/\.stories\.[jt]sx?$/, /(^|[\\/])vitest\.config\.ts$/]
 
   // `overrides` carries the preset-react config (scoped away from plain .ts files).
   // Its external-plugin-files entry never matches here: staged files live under
@@ -31,7 +33,9 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
     const walker = walk.walk(appDir, options)
     walker.on('file', (root, fileStats, next) => {
       const extname = path.extname(fileStats.name).toLowerCase()
-      if (targetExts.includes(extname)) {
+      const relativePath = path.join(root, fileStats.name)
+      const skipped = skippedFilePatterns.some((pattern) => pattern.test(relativePath))
+      if (!skipped && targetExts.includes(extname)) {
         tasks.push(async () => {
           const srcPath = path.join(root, fileStats.name)
           const tgtPath = changeExt(srcPath, '.js')

@@ -42,6 +42,10 @@ build/download
 app_compiled/
 dist/
 
+# Storybook
+storybook-static/
+*storybook.log
+
 # icon
 !build/icon.icns
 !build/icon.ico
