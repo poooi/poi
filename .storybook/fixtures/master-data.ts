@@ -1,4 +1,5 @@
 import type {
+  APIMstMaparea,
   APIMstMapinfo,
   APIMstMission,
   APIMstShip,
@@ -15,6 +16,7 @@ export const MOCK_SHIP_IDS = {
   akagiKaiNi: 594,
   fubukiKaiNi: 426,
   i19Kai: 401,
+  satsukiKaiNi: 418,
   yamatoKaiNi: 911,
   yuubariKaiNiTei: 623,
 } as const
@@ -25,9 +27,11 @@ export const MOCK_EQUIP_IDS = {
   fighter: 156,
   haMount: 3,
   haMountAafd: 122,
+  machineGunConcentrated: 131,
   mainGun: 91,
   radar: 106,
   recon: 59,
+  rocketK2: 274,
   sonar: 149,
   torpedo: 15,
   turbine: 87,
@@ -152,6 +156,29 @@ const ships: APIMstShip[] = [
   }),
   createMockShip({
     api_aftershipid: '0',
+    api_backs: 6,
+    api_bull_max: 15,
+    api_ctype: 28,
+    api_fuel_max: 15,
+    api_houg: [8, 42],
+    api_id: MOCK_SHIP_IDS.satsukiKaiNi,
+    api_leng: 1,
+    api_luck: [20, 79],
+    api_maxeq: [0, 0, 0, 0, 0],
+    api_name: '皐月改二',
+    api_raig: [27, 78],
+    api_slot_num: 3,
+    api_soku: 10,
+    api_sort_id: 13296,
+    api_souk: [12, 45],
+    api_stype: 2,
+    api_taik: [28, 44],
+    api_tais: [0, 0],
+    api_tyku: [40, 82],
+    api_yomi: 'さつき',
+  }),
+  createMockShip({
+    api_aftershipid: '0',
     api_backs: 5,
     api_bull_max: 25,
     api_ctype: 39,
@@ -194,6 +221,24 @@ const equips: APIMstSlotitem[] = [
     api_rare: 1,
     api_tyku: 7,
     api_type: [1, 1, 16, 16],
+  }),
+  createMockEquip({
+    api_houk: 1,
+    api_id: MOCK_EQUIP_IDS.machineGunConcentrated,
+    api_name: '25mm三連装機銃 集中配備',
+    api_rare: 3,
+    api_tyku: 9,
+    api_type: [4, 6, 21, 15],
+  }),
+  createMockEquip({
+    api_houk: 3,
+    api_houm: 1,
+    api_id: MOCK_EQUIP_IDS.rocketK2,
+    api_name: '12cm30連装噴進砲改二',
+    api_rare: 4,
+    api_souk: 1,
+    api_tyku: 8,
+    api_type: [4, 29, 21, 15],
   }),
   createMockEquip({
     api_id: MOCK_EQUIP_IDS.radar,
@@ -377,6 +422,11 @@ const missions: APIMstMission[] = [
   },
 ]
 
+const mapareas: APIMstMaparea[] = [
+  { api_id: 1, api_name: '鎮守府海域', api_type: 0 },
+  { api_id: 6, api_name: '中部海域', api_type: 0 },
+]
+
 const maps: APIMstMapinfo[] = [
   {
     api_id: 11,
@@ -428,6 +478,7 @@ const shipgraph: APIMstShipgraph[] = Object.values(MOCK_SHIP_IDS).map((id) => ({
 export const masterData = {
   $equipTypes: Object.fromEntries(equipTypes.map((item) => [item.api_id, item])),
   $equips: Object.fromEntries(equips.map((item) => [item.api_id, item])),
+  $mapareas: Object.fromEntries(mapareas.map((item) => [item.api_id, item])),
   $maps: Object.fromEntries(maps.map((item) => [item.api_id, item])),
   $missions: Object.fromEntries(missions.map((item) => [item.api_id, item])),
   $shipTypes: Object.fromEntries(shipTypes.map((item) => [item.api_id, item])),
