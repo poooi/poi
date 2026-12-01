@@ -10,20 +10,27 @@ import { error, log, warn } from 'views/services/alert'
 import { PoiAlert } from './alert'
 
 // `poi-alert` is a flex item that sets `width: 0; flex: 1`, so the story has to
-// put it in a flex row just like the info bar does.
+// put it in a flex row just like the info bar does. The row is tall and aligned
+// to the bottom so the history log can expand upward the way it does in poi.
 const Frame = styled.div`
-  align-items: flex-start;
   display: flex;
-  height: 220px;
+  flex-direction: column;
+  gap: 12px;
   width: 420px;
+`
+
+const AlertRow = styled.div`
+  align-items: flex-end;
+  display: flex;
+  height: 240px;
+  width: 100%;
 `
 
 const Harness = styled.div`
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 12px;
-  width: 200px;
+  width: 100%;
 `
 
 const warningMessage = () => i18next.t('others:NoPermission')
@@ -34,13 +41,15 @@ const historyMessage = () => i18next.t('main:is heavily damaged!')
 
 const AlertHarness = () => (
   <Frame>
+    <AlertRow>
+      <PoiAlert />
+    </AlertRow>
     <Harness>
       <Button onClick={() => warn(warningMessage())} text="Warning" />
       <Button onClick={() => error(errorMessage())} text="Error" />
       <Button onClick={() => error(longMessage())} text="Long warning" />
       <Button onClick={() => log(historyMessage())} text="Log message" />
     </Harness>
-    <PoiAlert />
   </Frame>
 )
 
@@ -117,7 +126,9 @@ export const InitialPlaceholder = {
   },
   render: () => (
     <Frame>
-      <PoiAlert />
+      <AlertRow>
+        <PoiAlert />
+      </AlertRow>
     </Frame>
   ),
 } satisfies Story
