@@ -53,7 +53,7 @@ mean) so the name reflects the payload's meaning.
 - `api_port_port_typical.json`
 
 If you rename a fixture, rename its import variable and every path reference in the tests, then
-run `npm test -- --testPathPattern="views/redux/info/__tests__"`.
+run `npm test -- views/redux/info/__tests__`.
 
 ## Test conventions
 
@@ -72,7 +72,20 @@ run `npm test -- --testPathPattern="views/redux/info/__tests__"`.
 
 - For intentionally-invalid payloads that exercise a guard branch, use `@ts-expect-error` on
   the specific invalid field with a reason — never `as unknown as` on the whole object.
-- Electron/remote dependencies: `jest.mock('@electron/remote', () => ({ require }))`.
+- Electron/remote dependencies: stub the concrete `remote.require(...)` target, as in
+  `views/utils/__tests__/slotitem-icon.spec.ts`:
+
+  ```ts
+  import { vi } from 'vitest'
+
+  // remote.require('./lib/kcs-resource') supplies these
+  vi.mock('@electron/remote', () => ({
+    require: () => ({
+      readKcsResource: vi.fn(),
+      readKcsResourceOverride: vi.fn(),
+    }),
+  }))
+  ```
 
 ## Cross-slice behaviour
 

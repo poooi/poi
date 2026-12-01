@@ -95,7 +95,7 @@ When asked to check for new game data:
    `flagship:` name arrays, and for `# extend when ...` comments) before assuming OASW / AACI /
    sp-attack need touching. The 2026-07 French additions (Algérie 641, Vautour 643, Béarn 645)
    needed _only_ quest 373's name arrays.
-4. Run `npm run typecheck` and `npm test -- --testPathPattern="combat"` after editing.
+4. Run `npm run typecheck` and `npm test -- views/utils/combat` after editing.
 
 ## Standing decisions — do not re-raise
 

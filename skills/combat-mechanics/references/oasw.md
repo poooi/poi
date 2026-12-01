@@ -98,4 +98,4 @@ no defined condition, so they are correctly excluded.
    `OASWPredicate`.
 4. Use `shipIdIs(n)` for a single remodel form; `ctypeIs(n)` when the whole class qualifies
    (preferred — see the main skill).
-5. Run `npm run typecheck` and the `combat` jest suite.
+5. Run `npm run typecheck` and `npm test -- views/utils/combat`.

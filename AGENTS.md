@@ -41,7 +41,7 @@ poi is an Electron-based game assistant for Kantai Collection (KanColle). It use
 - **React** for UI components
 - **Redux** with **@reduxjs/toolkit** for state management
 - **TypeScript** for type safety
-- **Jest** for testing
+- **Vitest** for testing
 - **ESLint** with Prettier for code formatting
 - **npm** as the package manager
 
@@ -205,19 +205,27 @@ and are now typed upstream.
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run all unit tests
 npm test
 
-# Run specific tests
-npm test -- --testPathPattern="info"
+# Run a subset by file/path filter
+npm test -- views/redux/info/__tests__
 
-# Run with coverage
+# Run with coverage locally
 npm test -- --coverage
+
+# CI runs with coverage enabled automatically
+CI=true npm test
 ```
+
+Tests import `describe`, `it`, `expect`, `vi` and other Vitest APIs explicitly from `vitest`.
+Globals are not enabled.
 
 ### Test File Pattern
 
 ```typescript
+import { describe, expect, it } from 'vitest'
+
 import { reducer, StateType } from '../reducer-file'
 
 describe('reducer name', () => {
@@ -309,7 +317,7 @@ data, naming, privacy).
   - When choosing the “behavior” wording, consult the API doc / field semantics (e.g. meaning of flags like `api_locked`, `api_state`, etc.) so the filename reflects what the payload actually means.
   - Examples: `api_req_nyukyo_start_highspeed_bucket_repairs_immediately.json`, `api_get_member_ndock_instant_completion_shows_empty.json`, `api_port_port_typical.json`.
   - The endpoint path may still include `lock` (e.g. `api_req_hensei/lock`), but the _behavior_ can be unlock (`api_locked: 0`) or lock (`api_locked: 1`). Reflect the behavior in the filename (e.g. `api_req_hensei_lock_unlock_ship.json`).
-  - If you rename a fixture, also rename/update its import variable and path references in tests, then run `npm test -- --testPathPattern="views/redux/info/__tests__"`.
+  - If you rename a fixture, also rename/update its import variable and path references in tests, then run `npm test -- views/redux/info/__tests__`.
 
 ## Cross-Slice Patterns
 
@@ -329,10 +337,19 @@ data, naming, privacy).
 
 ### Mocking External Dependencies
 
-For tests that require electron/remote:
+For tests that require electron/remote, stub the concrete `remote.require(...)` target rather
+than a bare Node `require` function, as in `views/utils/__tests__/slotitem-icon.spec.ts`:
 
 ```typescript
-jest.mock('@electron/remote', () => ({ require }))
+import { vi } from 'vitest'
+
+// remote.require('./lib/kcs-resource') supplies these
+vi.mock('@electron/remote', () => ({
+  require: () => ({
+    readKcsResource: vi.fn(),
+    readKcsResourceOverride: vi.fn(),
+  }),
+}))
 ```
 
 ## Linting and Formatting
@@ -404,4 +421,4 @@ Before reporting completion:
 3. Cover directly affected slices, middleware, action creators, fixtures, and imports.
 4. Export types needed by consumers and narrow nullable or unknown API values at runtime.
 5. Keep `FIXME` comments for custom types that should eventually move into `kcsapi`.
-6. Run the smallest relevant Jest target, ESLint target, and `npm run typecheck`.
+6. Run the smallest relevant Vitest target, ESLint target, and `npm run typecheck`.
