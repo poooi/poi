@@ -131,7 +131,7 @@ export const PluginWindowWrap = forwardRef<PluginWindowWrapHandle, Props>(
     const [loaded, setLoaded] = useState(false)
     const [windowId, setWindowId] = useState<number | undefined>()
     const [isDarkTheme, setIsDarkTheme] = useState(
-      () => config.get('poi.appearance.theme', 'dark') === 'dark',
+      () => config.get('poi.appearance.theme', 'dark') !== 'light',
     )
 
     const checkBrowserWindowExistence = useCallback((): boolean => {
@@ -195,7 +195,7 @@ export const PluginWindowWrap = forwardRef<PluginWindowWrapHandle, Props>(
 
       const handleTheme = <P extends ConfigPath>(configPath: P, value: ConfigValue<P>): void => {
         if (configPath === 'poi.appearance.theme') {
-          setIsDarkTheme(value === 'dark')
+          setIsDarkTheme(value !== 'light')
         }
       }
 

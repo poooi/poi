@@ -421,7 +421,7 @@ interface TitleBarWrapperState {
 export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleBarWrapperState> {
   state: TitleBarWrapperState = {
     menu: template,
-    isDarkTheme: config.get('poi.appearance.theme', 'dark') === 'dark',
+    isDarkTheme: config.get('poi.appearance.theme', 'dark') !== 'light',
   }
 
   handleThemeChange = (configPath: string, value: unknown) => {
@@ -441,7 +441,7 @@ export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleB
           )
         }
       }
-      this.setState({ menu: newTemplate, isDarkTheme: value === 'dark' })
+      this.setState({ menu: newTemplate, isDarkTheme: value !== 'light' })
     }
   }
 

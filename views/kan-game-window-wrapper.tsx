@@ -131,7 +131,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
       (process.platform === 'win32' || process.platform === 'linux'),
   )
   const isDarkTheme = useSelector(
-    (state: RootState) => (state.config?.poi?.appearance?.theme ?? 'dark') === 'dark',
+    (state: RootState) => (state.config?.poi?.appearance?.theme ?? 'dark') !== 'light',
   )
 
   const [loaded, setLoaded] = useState(false)
