@@ -14,6 +14,14 @@ const removeListener = (channel: string, listener: Listener) => {
   listeners.get(channel)?.delete(listener)
 }
 
+/**
+ * Deliver an IPC message the main process would normally send, so stories can
+ * exercise components whose only entry point is an Electron channel.
+ */
+export const emitRendererEvent = (channel: string, ...args: unknown[]) => {
+  listeners.get(channel)?.forEach((listener) => listener(...args))
+}
+
 export const ipcRenderer = {
   on: (channel: string, listener: Listener) => addListener(channel, listener),
   once: (channel: string, listener: Listener) => addListener(channel, listener),
