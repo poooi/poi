@@ -71,9 +71,7 @@ export const ShipsAndEquipment = {
 
     const equipInput = canvas.getByPlaceholderText(searchInputPlaceholder())
     await userEvent.type(equipInput, '村田')
-    expect(
-      await canvas.findByText('天山一二型(村田隊)', { exact: false }),
-    ).toBeVisible()
+    expect(await canvas.findByText('天山一二型(村田隊)', { exact: false })).toBeVisible()
     expect(canvas.getByText(i18next.t('main:{{count}} shown', { count: 1 }))).toBeVisible()
     // The owned bomber is mounted on 赤城改二; the row says so instead of
     // claiming it is in stock.

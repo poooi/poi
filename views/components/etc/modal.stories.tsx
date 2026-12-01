@@ -68,7 +68,9 @@ const clickFooterButton = async (dialog: HTMLElement, text: string) => {
 }
 
 const waitForDialog = async (): Promise<HTMLElement> => {
-  await waitFor(() => expect(document.body.querySelector('.bp6-dialog')).toBeInstanceOf(HTMLElement))
+  await waitFor(() =>
+    expect(document.body.querySelector('.bp6-dialog')).toBeInstanceOf(HTMLElement),
+  )
   // The overlay fades the dialog in; wait for the transition before reading it.
   await waitFor(() => expect(getDialog()).toBeVisible())
   return getDialog()
