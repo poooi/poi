@@ -1,14 +1,14 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`config initially, should be filled with default value 1`] = `[]`;
+exports[`config > initially, should be filled with default value 1`] = `[]`;
 
-exports[`config initially, should be filled with default value 2`] = `
+exports[`config > initially, should be filled with default value 2`] = `
 {
   "foo": "bar",
 }
 `;
 
-exports[`config should be set and get a object correctly 1`] = `
+exports[`config > should be set and get a object correctly 1`] = `
 [
   [
     {
@@ -29,9 +29,9 @@ exports[`config should be set and get a object correctly 1`] = `
 ]
 `;
 
-exports[`config should be set and get a object correctly 2`] = `"CSON Stringified"`;
+exports[`config > should be set and get a object correctly 2`] = `"CSON Stringified"`;
 
-exports[`config should be set and get a string correctly 1`] = `
+exports[`config > should be set and get a string correctly 1`] = `
 [
   [
     {
@@ -48,4 +48,4 @@ exports[`config should be set and get a string correctly 1`] = `
 ]
 `;
 
-exports[`config should be set and get a string correctly 2`] = `"CSON Stringified"`;
+exports[`config > should be set and get a string correctly 2`] = `"CSON Stringified"`;

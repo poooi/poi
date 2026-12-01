@@ -7,6 +7,7 @@ import {
 import { reducer as fcdReducer } from 'views/redux/fcd'
 import { questGoalsFcdMiddleware } from 'views/redux/middlewares/quest-goals-fcd'
 import Scheduler from 'views/services/scheduler'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 
 import type { QuestGoalTable, QuestRecord, QuestsState } from '../quests'
 
@@ -15,34 +16,37 @@ import { bundledQuestGoalsVersion, resetBundledQuestGoals } from '../quests/goal
 
 // The bundled assets/data/quest_goal/*.cson are read through CSON; a small table stands in for
 // it so the assertions do not track the real data file.
-const BUNDLED: QuestGoalTable = {
-  201: { type: 1, battle_win: { description: '勝利', required: 1, init: 0 } },
-  303: { type: 3, practice: { description: '演習', required: 3, init: 0 } },
-  // one-time (単発): no type, so no period reset may ever touch its record
-  1052: { battle_boss_win_rank_s: { description: '1-3 S', required: 2, init: 0 } },
-}
+const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
+  const BUNDLED: QuestGoalTable = {
+    201: { type: 1, battle_win: { description: '勝利', required: 1, init: 0 } },
+    303: { type: 3, practice: { description: '演習', required: 3, init: 0 } },
+    // one-time (単発): no type, so no period reset may ever touch its record
+    1052: { battle_boss_win_rank_s: { description: '1-3 S', required: 2, init: 0 } },
+  }
 
-/** A quest_tracking file saved a year before the require_info below.
- * (jest only lets a mock factory reach out-of-scope names prefixed with `mock`.) */
-const mockSavedTracking = {
-  time: +new Date('2025-09-13T00:00:00+09:00'),
-  1052: { id: 1052, battle_boss_win_rank_s: { count: 1, required: 2, description: '1-3 S' } },
-  303: { id: 303, practice: { count: 2, required: 3, description: '演習' } },
-}
+  /** A quest_tracking file saved a year before the require_info below. */
+  const mockSavedTracking = {
+    time: +new Date('2025-09-13T00:00:00+09:00'),
+    1052: { id: 1052, battle_boss_win_rank_s: { count: 1, required: 2, description: '1-3 S' } },
+    303: { id: 303, practice: { count: 2, required: 3, description: '演習' } },
+  }
 
-jest.mock('cson', () => ({
-  parseCSONFile: jest.fn((file: string) => {
+  return { BUNDLED, mockSavedTracking }
+})
+
+vi.mock('cson', () => {
+  const parseCSONFile = vi.fn((file: string) => {
     if (String(file).includes('quest_goal')) return BUNDLED
     if (String(file).includes('quest_tracking')) return mockSavedTracking
     throw new Error('no such file')
-  }),
-  stringify: (value: unknown) => JSON.stringify(value),
-}))
+  })
+  const stringify = (value: unknown) => JSON.stringify(value)
+  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
+})
 
-jest.mock('views/utils/file-writer', () => ({
-  __esModule: true,
+vi.mock('views/utils/file-writer', () => ({
   default: class FileWriter {
-    write = jest.fn()
+    write = vi.fn()
   },
 }))
 
@@ -52,7 +56,7 @@ beforeEach(() => {
   resetBundledQuestGoals()
 })
 
-// The quests module pulls in Scheduler, whose tick would keep jest alive.
+// The quests module pulls in Scheduler, whose tick would keep vitest alive.
 afterAll(() => {
   Scheduler._stopTick()
 })

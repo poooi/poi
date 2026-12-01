@@ -1,12 +1,12 @@
 import type { ConstState } from 'views/redux/const'
 
 import { indexify } from 'views/utils/tools'
+import { describe, it, expect } from 'vitest'
 
 import { canEquipType, canEquipShipItem, canEquipDaihatsu } from '../equipability'
+import data from './fixtures/api_start2.json'
 
 const spec = it
-
-const data = require('./fixtures/api_start2.json')
 
 const constState = {
   $ships: indexify(data.api_mst_ship),

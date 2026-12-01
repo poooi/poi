@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`resources reducer should handle api_port/port 1`] = `
+exports[`resources reducer > should handle api_port/port 1`] = `
 [
   159951,
   269440,

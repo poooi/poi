@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`fleets reducer should handle api_port/port 1`] = `
+exports[`fleets reducer > should handle api_port/port 1`] = `
 [
   {
     "api_flagship": "0",

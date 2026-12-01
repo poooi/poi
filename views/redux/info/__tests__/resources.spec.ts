@@ -11,6 +11,7 @@ import {
   createAPIReqAirCorpsSupplyResponseAction,
   createInfoResourcesApplyDeltaAction,
 } from 'views/redux/actions'
+import { describe, it, expect } from 'vitest'
 
 import type { ResourcesState } from '../resources'
 

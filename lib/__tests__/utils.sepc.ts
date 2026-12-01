@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { mergeConfig } from '../utils'
 
 describe('config merging', () => {

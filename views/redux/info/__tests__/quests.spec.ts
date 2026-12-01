@@ -16,6 +16,7 @@ import {
 import { questsCrossSliceMiddleware } from 'views/redux/middlewares/quests-cross-slice'
 import Scheduler from 'views/services/scheduler'
 import { shipRemodelSources, type RemodelRoster } from 'views/utils/selectors'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import type { ActiveQuest, GoalKey, QuestRecord, SubgoalRecord, QuestsState } from '../quests'
 
@@ -36,21 +37,18 @@ import mapStartFixture from './__fixtures__/api_req_map_start_updates_event_gaug
 import missionResultFixture from './__fixtures__/api_req_mission_result_success.json'
 import practiceResultFixture from './__fixtures__/api_req_practice_battle_result_rank_a.json'
 
-jest.mock('cson', () => ({
-  parseCSONFile: () => ({}),
-  stringify: (value: unknown) => JSON.stringify(value),
-}))
-
-jest.mock('views/utils/file-writer', () => {
-  const writeMock = jest.fn()
-  return {
-    __esModule: true,
-    __writeMock: writeMock,
-    default: class FileWriter {
-      write = writeMock
-    },
-  }
+vi.mock('cson', () => {
+  const parseCSONFile = () => ({})
+  const stringify = (value: unknown) => JSON.stringify(value)
+  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
 })
+
+const { writeMock } = vi.hoisted(() => ({ writeMock: vi.fn() }))
+vi.mock('views/utils/file-writer', () => ({
+  default: class FileWriter {
+    write = writeMock
+  },
+}))
 
 const spec = it
 
@@ -94,10 +92,6 @@ describe('getTanakalendarQuarterMonth', () => {
 })
 
 describe('saveQuestTracking', () => {
-  const { __writeMock: writeMock } = jest.requireMock('views/utils/file-writer') as {
-    __writeMock: jest.Mock
-  }
-
   const activeQuests: Record<string | number, ActiveQuest> = {
     // @ts-expect-error minimal fixture: detail only carries api_no used by quest tracking
     1: { detail: { api_no: 1 }, time: 1 },

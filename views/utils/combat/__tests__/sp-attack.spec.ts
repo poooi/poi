@@ -1,13 +1,13 @@
+import { describe, it, expect } from 'vitest'
+
 import type { ExtraData } from '../sp-attack'
 import type { GameShip } from '../types'
 
 import { isSpAttackAvailable as isSpAttackAvailableCompat } from '../../sp_attack'
 import { isSpAttackAvailable } from '../sp-attack'
-const {
-  ship: baseShip,
-}: {
-  ship: GameShip
-} = require('./fixtures/aaci-sample-ship.json')
+import fixture from './fixtures/aaci-sample-ship.json'
+
+const { ship: baseShip }: { ship: GameShip } = fixture
 
 // fixture ship: Akizuki — healthy (37/37 HP), lv 97, DD (stype 2), not a carrier/sub
 const dd = baseShip

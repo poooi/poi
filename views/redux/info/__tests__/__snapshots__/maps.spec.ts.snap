@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`maps reducer should handle api_get_member/mapinfo 1`] = `
+exports[`maps reducer > should handle api_get_member/mapinfo 1`] = `
 {
   "11": {
     "api_cleared": 1,
@@ -205,7 +205,7 @@ exports[`maps reducer should handle api_get_member/mapinfo 1`] = `
 }
 `;
 
-exports[`maps reducer should handle api_req_map/select_eventmap_rank 1`] = `
+exports[`maps reducer > should handle api_req_map/select_eventmap_rank 1`] = `
 "Snapshot Diff:
 - First value
 + Second value

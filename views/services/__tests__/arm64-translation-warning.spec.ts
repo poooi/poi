@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { ButtonData } from 'views/components/etc/modal'
 
+import { describe, it, expect, vi, afterEach, type Mock } from 'vitest'
+
 import {
   isTranslatedNonArm64Build,
   shouldShowArchitectureMismatchDialog,
@@ -14,48 +16,49 @@ interface LoadServiceOptions {
 }
 
 const loadService = async (options: LoadServiceOptions = {}) => {
-  jest.resetModules()
-  jest.useFakeTimers()
+  vi.resetModules()
+  vi.useFakeTimers()
 
   const { dismissedVersion = '' } = options
   const runningUnderARM64Translation =
     'runningUnderARM64Translation' in options ? options.runningUnderARM64Translation : true
   const config = {
-    get: jest.fn((_path: string, fallback: string) => dismissedVersion || fallback),
-    set: jest.fn((_path: string, _value: string) => undefined),
+    get: vi.fn((_path: string, fallback: string) => dismissedVersion || fallback),
+    set: vi.fn((_path: string, _value: string) => undefined),
   }
-  const openExternal = jest.fn((_url: string) => Promise.resolve())
-  const toggleModal = jest.fn((_title: ReactNode, _content: ReactNode, _footer: ButtonData[]) => {
+  const openExternal = vi.fn((_url: string) => Promise.resolve())
+  const toggleModal = vi.fn((_title: ReactNode, _content: ReactNode, _footer: ButtonData[]) => {
     // noop
-  }) satisfies jest.MockedFunction<ToggleModal>
-  const t = jest.fn((key: string, options?: { arch?: string }) =>
+  }) satisfies Mock<ToggleModal>
+  const t = vi.fn((key: string, options?: { arch?: string }) =>
     options?.arch ? `${key} ${options.arch}` : key,
   )
 
-  jest.doMock('@electron/remote', () => ({
+  vi.doMock('@electron/remote', () => ({
     app: { runningUnderARM64Translation },
   }))
-  jest.doMock('electron', () => ({
+  vi.doMock('electron', () => ({
     shell: { openExternal },
   }))
-  jest.doMock('views/env', () => ({
+  vi.doMock('views/env', () => ({
     config,
     POI_VERSION: '11.1.0',
   }))
-  jest.doMock('views/env-parts/i18next', () => ({
-    __esModule: true,
+  vi.doMock('views/env-parts/i18next', () => ({
     default: { t },
   }))
-  jest.doMock('views/env-parts/modal', () => ({
+  vi.doMock('views/env-parts/modal', () => ({
     toggleModal,
   }))
 
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const serviceModule: unknown = require('../arm64-translation-warning')
-  const showArchitectureMismatchDialog = Object.getOwnPropertyDescriptor(
+  const serviceModule: unknown = await import('../arm64-translation-warning')
+  if (typeof serviceModule !== 'object' || serviceModule === null) {
+    throw new Error('Expected ARM64 warning module')
+  }
+  const showArchitectureMismatchDialog = Reflect.get(
     serviceModule,
     'showArchitectureMismatchDialog',
-  )?.value
+  )
   if (typeof showArchitectureMismatchDialog !== 'function') {
     throw new Error('Expected showArchitectureMismatchDialog export')
   }
@@ -64,12 +67,12 @@ const loadService = async (options: LoadServiceOptions = {}) => {
 
 describe('ARM64 translation warning', () => {
   afterEach(() => {
-    jest.useRealTimers()
-    jest.dontMock('@electron/remote')
-    jest.dontMock('electron')
-    jest.dontMock('views/env')
-    jest.dontMock('views/env-parts/i18next')
-    jest.dontMock('views/env-parts/modal')
+    vi.useRealTimers()
+    vi.doUnmock('@electron/remote')
+    vi.doUnmock('electron')
+    vi.doUnmock('views/env')
+    vi.doUnmock('views/env-parts/i18next')
+    vi.doUnmock('views/env-parts/modal')
   })
 
   it('detects non-arm64 builds running under ARM64 translation', () => {

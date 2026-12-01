@@ -5,6 +5,7 @@ import {
   createAPIReqPracticeResultResponseAction,
   createAPIReqSortieBattleResultResponseAction,
 } from 'views/redux/actions'
+import { describe, it, expect } from 'vitest'
 
 import { reducer } from '../basic'
 import requireInfoFixture from './__fixtures__/api_get_member_require_info_includes_kdock.json'

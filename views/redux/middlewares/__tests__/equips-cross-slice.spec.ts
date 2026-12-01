@@ -6,6 +6,7 @@ import {
   createAPIReqKousyouDestroyshipResponseAction,
 } from 'views/redux/actions'
 import { reducer as equipsReducer } from 'views/redux/info/equips'
+import { describe, it, expect } from 'vitest'
 
 import { equipsCrossSliceMiddleware } from '../equips-cross-slice'
 

@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import defaultConfig from '../default-config'
 import { migrateIconSettings } from '../icon-set'
 

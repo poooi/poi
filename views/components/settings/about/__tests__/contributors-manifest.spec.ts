@@ -1,3 +1,5 @@
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
+
 import { loadContributors, normalizeCreditsManifest } from '../contributors-manifest'
 import fixture from './__fixtures__/credits-manifest.sample.json'
 
@@ -80,14 +82,14 @@ describe('normalizeCreditsManifest', () => {
 })
 
 describe('loadContributors', () => {
-  let fetchMock: jest.SpyInstance
+  let fetchMock: MockInstance<typeof fetch>
 
   beforeEach(() => {
-    fetchMock = jest.spyOn(globalThis, 'fetch')
+    fetchMock = vi.spyOn(globalThis, 'fetch')
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('fetches the manifest and returns normalized contributors', async () => {
@@ -106,7 +108,7 @@ describe('loadContributors', () => {
     const controller = new AbortController()
     const requestSignals: (AbortSignal | undefined)[] = []
     fetchMock.mockImplementation((_url, options) => {
-      requestSignals.push(options?.signal)
+      requestSignals.push(options?.signal ?? undefined)
       return new Promise<Response>((_resolve, reject) => {
         requestSignals[0]?.addEventListener('abort', () =>
           reject(new DOMException('Aborted', 'AbortError')),
@@ -123,7 +125,7 @@ describe('loadContributors', () => {
 
   it('rejects when the request times out', async () => {
     const timeoutController = new AbortController()
-    jest.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
     fetchMock.mockImplementation((_url, options) => {
       return new Promise<Response>((_resolve, reject) => {
         options?.signal?.addEventListener('abort', () =>

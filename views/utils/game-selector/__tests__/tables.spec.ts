@@ -2,6 +2,7 @@ import type { APIMstShip, APIMstSlotitem } from 'kcsapi/api_start2/getData/respo
 import type { Ship } from 'views/redux/info/ships'
 
 import { indexify } from 'views/utils/tools'
+import { describe, it, expect, afterEach } from 'vitest'
 
 import type { SelectorTables, ShipEntry } from '..'
 
@@ -22,7 +23,12 @@ import {
 
 const spec = it
 
-const data = require('views/utils/__tests__/fixtures/api_start2.json')
+import shipFixtureImport from 'views/redux/info/__tests__/__fixtures__/api_get_member_ship2_full_list.json'
+import data from 'views/utils/__tests__/fixtures/api_start2.json'
+
+import gameselectorFixture from '../../../../assets/data/fcd/gameselector.json'
+import metaFixture from '../../../../assets/data/fcd/meta.json'
+
 const $equips = indexify<APIMstSlotitem>(data.api_mst_slotitem)
 
 afterEach(resetSelectorTables)
@@ -186,7 +192,7 @@ describe('fcd-updatable classification', () => {
   spec('a new ship type tab filters the roster', () => {
     const shipFixture: {
       body: Ship[]
-    } = require('views/redux/info/__tests__/__fixtures__/api_get_member_ship2_full_list.json')
+    } = shipFixtureImport
     const $shipsById = indexify<APIMstShip>(data.api_mst_ship)
     const entries: ShipEntry[] = shipFixture.body.flatMap((ship) => {
       const $ship = $shipsById[ship.api_ship_id]
@@ -225,13 +231,13 @@ describe('the shipped fcd payload', () => {
   const payload: {
     meta: { name: string; version: string }
     data: SelectorTables
-  } = require('../../../../assets/data/fcd/gameselector.json')
+  } = gameselectorFixture
 
   spec('is registered in the fcd manifest', () => {
     const meta: {
       name: string
       version: string
-    }[] = require('../../../../assets/data/fcd/meta.json')
+    }[] = metaFixture
     const entry = meta.find((m) => m.name === 'gameselector')
     expect(entry).toBeDefined()
     expect(entry!.version).toBe(payload.meta.version)

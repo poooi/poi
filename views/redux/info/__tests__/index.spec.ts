@@ -1,13 +1,16 @@
-jest.mock('cson', () => ({
-  parseCSONFile: () => ({}),
-  stringify: (value: unknown) => JSON.stringify(value),
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('cson', () => {
+  const parseCSONFile = () => ({})
+  const stringify = (value: unknown) => JSON.stringify(value)
+  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
+})
+
+vi.mock('views/services/scheduler', () => ({
+  default: { schedule: () => undefined },
 }))
 
-jest.mock('views/services/scheduler', () => ({
-  schedule: () => undefined,
-}))
-
-jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
 // combineReducers.es references `window.getStore` in node tests.
 const globalRecord = globalThis as Record<string, unknown>

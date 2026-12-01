@@ -1,83 +1,79 @@
-import type * as FsExtra from 'fs-extra'
-import type * as NodePath from 'path'
 import type * as CreateStoreModule from 'views/create-store'
 import type * as PluginsReducerModule from 'views/redux/plugins'
 
-import type * as PluginManagerModule from '../index'
+import fs from 'fs-extra'
+import os from 'os'
+import path from 'path'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
+
 import type * as NpmUtilsModule from '../npm-utils'
 import type * as PluginTypes from '../types'
 import type { Plugin } from '../types'
 import type * as PluginUtils from '../utils'
 
-const mockTestRoot = require('fs').mkdtempSync(
-  require('path').join(require('os').tmpdir(), 'poi-plugin-manager-tests-'),
-)
-const mockPluginPath = require('path').join(mockTestRoot, 'plugins')
-const mockExtraPath = require('path').join(mockTestRoot, 'plugins-extra')
-const mockPluginNodeModules = require('path').join(mockPluginPath, 'node_modules')
+const mockTestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'poi-plugin-manager-tests-'))
+const mockPluginPath = path.join(mockTestRoot, 'plugins')
+const mockExtraPath = path.join(mockTestRoot, 'plugins-extra')
+const mockPluginNodeModules = path.join(mockPluginPath, 'node_modules')
 const mockPluginStore: { plugins: Plugin[] } = { plugins: [] }
 
-jest.mock('views/env', () => ({
-  config: { get: jest.fn((_key: string, fallback?: unknown) => fallback) },
+vi.doMock('views/env', () => ({
+  config: { get: vi.fn((_key: string, fallback?: unknown) => fallback) },
   ROOT: process.cwd(),
   PLUGIN_PATH: mockPluginPath,
   PLUGIN_EXTRA_PATH: mockExtraPath,
 }))
 
-jest.mock('views/create-store', () => ({
-  dispatch: jest.fn(),
-  getStore: jest.fn((key: string) => (key === 'plugins' ? mockPluginStore.plugins : undefined)),
+vi.doMock('views/create-store', () => ({
+  dispatch: vi.fn(),
+  getStore: vi.fn((key: string) => (key === 'plugins' ? mockPluginStore.plugins : undefined)),
 }))
 
-jest.mock('../utils', () => {
-  const npmUtils = jest.requireActual<typeof NpmUtilsModule>('../npm-utils')
-  const types = jest.requireActual<typeof PluginTypes>('../types')
+vi.doMock('../utils', async () => {
+  const npmUtils = await vi.importActual<typeof NpmUtilsModule>('../npm-utils')
+  const types = await vi.importActual<typeof PluginTypes>('../types')
   return {
     ...npmUtils,
     isRecord: types.isRecord,
-    getNpmConfig: jest.fn(() => ({
+    getNpmConfig: vi.fn(() => ({
       registry: 'https://registry.example.test',
-      prefix: require('os').tmpdir(),
+      prefix: os.tmpdir(),
       enableBetaPluginCheck: false,
     })),
-    stagePluginPackage: jest.fn(),
-    unloadPlugin: jest.fn((plugin: unknown) => plugin),
-    readPlugin: jest.fn(),
-    enablePlugin: jest.fn((plugin: unknown) => plugin),
-    notifyFailed: jest.fn(),
+    stagePluginPackage: vi.fn(),
+    unloadPlugin: vi.fn((plugin: unknown) => plugin),
+    readPlugin: vi.fn(),
+    enablePlugin: vi.fn((plugin: unknown) => plugin),
+    notifyFailed: vi.fn(),
   }
 })
 
-jest.mock('@electron/remote', () => ({
-  getCurrentWebContents: () => ({ once: jest.fn() }),
-  require: jest.fn(),
+vi.doMock('@electron/remote', () => ({
+  getCurrentWebContents: () => ({ once: vi.fn() }),
+  require: vi.fn(),
 }))
 
-jest.mock('node-fetch', () => jest.fn())
+vi.doMock('node-fetch', () => ({ default: vi.fn() }))
 
-jest.mock('views/env-parts/i18next', () => ({
-  __esModule: true,
+vi.doMock('views/env-parts/i18next', () => ({
   default: { t: (key: string) => key },
 }))
 
 Object.assign(globalThis, {
-  window: { isSafeMode: false, toast: jest.fn() },
+  window: { isSafeMode: false, toast: vi.fn() },
 })
 
-const fs = jest.requireActual<typeof FsExtra>('fs-extra')
-const path = jest.requireActual<typeof NodePath>('path')
-const { PluginManager } = jest.requireActual<typeof PluginManagerModule>('../index')
-const utils = jest.requireMock<typeof PluginUtils>('../utils')
-const store = jest.requireMock<typeof CreateStoreModule>('views/create-store')
-const mockDispatch = jest.mocked(store.dispatch)
-const { reducer: pluginsReducer } =
-  jest.requireActual<typeof PluginsReducerModule>('views/redux/plugins')
+const { PluginManager } = await import('../index')
+const utils: typeof PluginUtils = await import('../utils')
+const store: typeof CreateStoreModule = await import('views/create-store')
+const mockDispatch = vi.mocked(store.dispatch)
+const { reducer: pluginsReducer }: typeof PluginsReducerModule = await import('views/redux/plugins')
 
-const mockedStage = jest.mocked(utils.stagePluginPackage)
-const mockedUnload = jest.mocked(utils.unloadPlugin)
-const mockedRead = jest.mocked(utils.readPlugin)
-const mockedEnable = jest.mocked(utils.enablePlugin)
-const mockedNotify = jest.mocked(utils.notifyFailed)
+const mockedStage = vi.mocked(utils.stagePluginPackage)
+const mockedUnload = vi.mocked(utils.unloadPlugin)
+const mockedRead = vi.mocked(utils.readPlugin)
+const mockedEnable = vi.mocked(utils.enablePlugin)
+const mockedNotify = vi.mocked(utils.notifyFailed)
 
 const makePlugin = (packageName: string, overrides: Partial<Plugin> = {}): Plugin => ({
   packageData: { name: packageName, version: '1.0.0' },
@@ -165,7 +161,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 afterAll(async () => {
@@ -230,7 +226,7 @@ describe('PluginManager isolated lifecycle', () => {
     mockPluginStore.plugins = [existing]
     const target = await createInstalledDirectory('poi-plugin-a')
     mockedStage.mockImplementation(async () => createStaged('poi-plugin-a', '2.0.0'))
-    jest.spyOn(utils, 'safePhysicallyRemove').mockImplementation(async () => {
+    vi.spyOn(utils, 'safePhysicallyRemove').mockImplementation(async () => {
       await fs.remove(target)
       throw new Error('delete failed')
     })
@@ -247,7 +243,7 @@ describe('PluginManager isolated lifecycle', () => {
     mockPluginStore.plugins = [existing]
     const target = await createInstalledDirectory('poi-plugin-a')
     mockedStage.mockImplementation(async () => createStaged('poi-plugin-a', '2.0.0'))
-    jest.spyOn(utils, 'safePhysicallyRemove').mockRejectedValue(new Error('file is locked'))
+    vi.spyOn(utils, 'safePhysicallyRemove').mockRejectedValue(new Error('file is locked'))
 
     const manager = new PluginManager()
     await expect(manager.installPlugin('poi-plugin-a')).rejects.toThrow('file is locked')
@@ -304,7 +300,7 @@ describe('PluginManager isolated lifecycle', () => {
     const plugin = makePlugin('poi-plugin-a')
     mockPluginStore.plugins = [plugin]
     const target = await createInstalledDirectory('poi-plugin-a')
-    jest.spyOn(utils, 'safePhysicallyRemove').mockRejectedValue(new Error('file is locked'))
+    vi.spyOn(utils, 'safePhysicallyRemove').mockRejectedValue(new Error('file is locked'))
 
     const manager = new PluginManager()
     await expect(manager.uninstallPlugin(plugin)).rejects.toThrow('file is locked')

@@ -1,8 +1,10 @@
 import type { QuestGoalTable } from 'views/redux/info/quests'
 
+import CSON from 'cson'
 import fs from 'fs'
 import path from 'path'
 import { describeQuestGoals } from 'views/redux/info/quests/description'
+import { describe, it, expect } from 'vitest'
 
 /**
  * `fcd/build.js` mirrors each source into `assets/data/fcd/<name>.json`. If a source
@@ -11,7 +13,7 @@ import { describeQuestGoals } from 'views/redux/info/quests/description'
  * data, so a quest fix in the cson can lose to the payload it should have produced.
  * Run `node fcd/build.js` and commit the result when this fails.
  */
-const ROOT = path.resolve(__dirname, '..', '..')
+const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
 const PAYLOADS: Array<{ name: string; source: string }> = [
   { name: 'questgoal', source: 'assets/data/quest_goal/' },
@@ -19,10 +21,6 @@ const PAYLOADS: Array<{ name: string; source: string }> = [
   { name: 'map', source: 'fcd/map.json' },
   { name: 'shipavatar', source: 'fcd/shipavatar.json' },
 ]
-
-// `lib/__mocks__/cson.ts` is picked up automatically for this node module, and a
-// stubbed parser would make the comparison below vacuous.
-const CSON = jest.requireActual<{ parse: (text: string) => unknown }>('cson')
 
 interface Payload {
   meta: { name?: unknown; version?: unknown }

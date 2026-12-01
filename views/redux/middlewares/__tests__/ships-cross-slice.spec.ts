@@ -7,17 +7,18 @@ import {
   createAPIReqNyukyoSpeedchangeResponseAction,
   createInfoShipsRepairCompletedAction,
 } from 'views/redux/actions'
+import { describe, it, expect, vi, type Mock } from 'vitest'
 
 import speedchangeFixture from '../../info/__tests__/__fixtures__/api_req_nyukyo_speedchange_use_bucket.json'
 import { shipsCrossSliceMiddleware } from '../ships-cross-slice'
 
-type TestStore = MiddlewareAPI<Dispatch<UnknownAction> & jest.Mock, RootState>
+type TestStore = MiddlewareAPI<Dispatch<UnknownAction> & Mock, RootState>
 
 // The middleware only reads info.repairs[].api_ship_id; the rest of RootState is irrelevant.
 const createTestStore = (repairs: { api_ship_id: number }[]): TestStore => ({
   // @ts-expect-error minimal fixture: only info.repairs is read by this middleware
   getState: () => ({ info: { repairs } }),
-  dispatch: jest.fn(),
+  dispatch: vi.fn(),
 })
 
 const speedchangeAction = createAPIReqNyukyoSpeedchangeResponseAction(
@@ -30,7 +31,7 @@ const speedchangeAction = createAPIReqNyukyoSpeedchangeResponseAction(
 describe('shipsCrossSliceMiddleware', () => {
   it('dispatches RepairCompleted for nyukyo/speedchange based on repairs state', () => {
     const store = createTestStore([{ api_ship_id: 0 }, { api_ship_id: 123 }])
-    const next = jest.fn()
+    const next = vi.fn()
 
     shipsCrossSliceMiddleware(store)(next)(speedchangeAction)
 
@@ -42,7 +43,7 @@ describe('shipsCrossSliceMiddleware', () => {
 
   it('does not dispatch when dock is missing from state', () => {
     const store = createTestStore([])
-    const next = jest.fn()
+    const next = vi.fn()
 
     shipsCrossSliceMiddleware(store)(next)(speedchangeAction)
 

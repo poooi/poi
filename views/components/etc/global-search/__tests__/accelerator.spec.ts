@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import type { KeyChord } from '../accelerator'
 
 import { matchesAccelerator, parseAccelerator } from '../accelerator'

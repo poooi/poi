@@ -4,7 +4,7 @@
   "description": "poi the KanColle Browser Tool",
   "main": "index.js",
   "scripts": {
-    "test": "jest",
+    "test": "vitest run --project unit",
     "deploy:nightlies": "gulp deploy_nightlies",
     "build": "gulp build && electron-builder -p never --config electron-builder.config.js",
     "build:x64": "gulp build && cross-env ARCH=x64 electron-builder -p never --config electron-builder.config.js",
@@ -22,7 +22,8 @@
     "lint": "npm run lint:js && npm run lint:style",
     "lint:fix": "npm run lint:js:fix && npm run lint:style:fix",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:watch": "vitest --project unit"
   },
   "repository": {
     "type": "git",
@@ -153,7 +154,6 @@
     "@types/electron-devtools-installer": "^4.0.0",
     "@types/fs-extra": "^11.0.4",
     "@types/gulp": "^4.0.18",
-    "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.24",
     "@types/mime": "^4.0.0",
     "@types/mousetrap": "^1.6.15",
@@ -183,9 +183,10 @@
     "@types/yargs": "^17.0.35",
     "@typescript-eslint/eslint-plugin": "^8.59.2",
     "@typescript-eslint/parser": "^8.59.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "7zip-bin": "^5.2.0",
     "asar": "^3.2.0",
-    "babel-jest": "^30.4.1",
     "cross-env": "^10.1.0",
     "electron": "^44.0.0",
     "electron-builder": "^26.16.1",
@@ -202,7 +203,6 @@
     "gray-matter": "^4.0.3",
     "gulp": "^5.0.1",
     "husky": "^9.1.7",
-    "jest": "^30.4.1",
     "jiti": "^2.6.1",
     "kcsapi": "^1.260817.0",
     "lint-staged": "^16.4.0",
@@ -219,6 +219,8 @@
     "stylelint-config-standard": "^40.0.0",
     "tar-fs": "^3.1.2",
     "typescript": "^6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12",
     "walk": "^2.3.15"
   },
   "collective": {
