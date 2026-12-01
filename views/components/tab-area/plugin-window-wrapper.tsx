@@ -130,6 +130,9 @@ export const PluginWindowWrap = forwardRef<PluginWindowWrapHandle, Props>(
 
     const [loaded, setLoaded] = useState(false)
     const [windowId, setWindowId] = useState<number | undefined>()
+    const [isDarkTheme, setIsDarkTheme] = useState(
+      () => config.get('poi.appearance.theme', 'dark') === 'dark',
+    )
 
     const checkBrowserWindowExistence = useCallback((): boolean => {
       if (!windowId || !BrowserWindow.fromId(windowId) || !currentWindowRef.current) {
@@ -187,6 +190,12 @@ export const PluginWindowWrap = forwardRef<PluginWindowWrapHandle, Props>(
           if (currentWindowRef.current) {
             currentWindowRef.current.webContents.zoomFactor = value
           }
+        }
+      }
+
+      const handleTheme = <P extends ConfigPath>(configPath: P, value: ConfigValue<P>): void => {
+        if (configPath === 'poi.appearance.theme') {
+          setIsDarkTheme(value === 'dark')
         }
       }
 
@@ -254,6 +263,7 @@ ${stylesheetTagsWithID}${stylesheetTagsWithHref}`
         })
 
         config.addListener('config.set', handleZoom)
+        config.addListener('config.set', handleTheme)
       } catch (e) {
         console.error(e)
         closeWindowPortal()
@@ -261,6 +271,7 @@ ${stylesheetTagsWithID}${stylesheetTagsWithHref}`
 
       return () => {
         config.removeListener('config.set', handleZoom)
+        config.removeListener('config.set', handleTheme)
         unwatchBoundsRef.current?.()
         unwatchBoundsRef.current = undefined
         try {
@@ -306,7 +317,12 @@ ${stylesheetTagsWithID}${stylesheetTagsWithHref}`
           <StyleSheetManager target={externalWindowRef.current.document.head}>
             {showCustomTitleBar && currentWindowRef.current ? (
               <TitleBar
-                icon={join(ROOT, 'assets', 'icons', 'poi_monochrome.svg')}
+                icon={join(
+                  ROOT,
+                  'assets',
+                  'icons',
+                  isDarkTheme ? 'poi_monochrome_dark.svg' : 'poi_monochrome.svg',
+                )}
                 browserWindowId={currentWindowRef.current.id}
                 {...(pinned
                   ? {
