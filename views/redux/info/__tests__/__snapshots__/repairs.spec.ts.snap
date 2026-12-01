@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`repairs reducer should handle api_get_member/ndock 1`] = `
+exports[`repairs reducer > should handle api_get_member/ndock 1`] = `
 [
   {
     "api_complete_time": 0,
@@ -53,7 +53,7 @@ exports[`repairs reducer should handle api_get_member/ndock 1`] = `
 ]
 `;
 
-exports[`repairs reducer should handle api_port/port 1`] = `
+exports[`repairs reducer > should handle api_port/port 1`] = `
 [
   {
     "api_complete_time": 0,

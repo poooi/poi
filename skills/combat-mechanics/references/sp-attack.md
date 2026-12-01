@@ -153,4 +153,4 @@ medium-damaged, slot 3 is a submarine and not medium-damaged (requires 4+ ships)
 2. For new combos in Yamato Triple, add **both directions** unless the wiki marks the order as
    fixed (順番固定).
 3. Use `shipIdIs(n)` for a specific remodel form; `ctypeIs(n)` when all class members qualify.
-4. Run `npm run typecheck` and the `combat` jest suite.
+4. Run `npm run typecheck` and `npm test -- views/utils/combat`.

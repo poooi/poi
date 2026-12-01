@@ -5,6 +5,8 @@ import type {
   APIPortPortResponse,
 } from 'kcsapi'
 
+import { describe, it, expect } from 'vitest'
+
 import type { GameResponsePayload } from '../../actions'
 import type { RepairsState } from '../repairs'
 

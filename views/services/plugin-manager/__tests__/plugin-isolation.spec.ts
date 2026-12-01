@@ -1,5 +1,7 @@
-jest.mock('views/env', () => ({
-  config: { get: jest.fn() },
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+
+vi.mock('views/env', () => ({
+  config: { get: vi.fn() },
   ROOT: process.cwd(),
 }))
 
@@ -168,7 +170,7 @@ const readVersion = async (packagePath: string): Promise<string> => {
   return data.version
 }
 
-const nodeRequire = createRequire(__filename)
+const nodeRequire = createRequire(import.meta.url)
 
 const loadedDependencyVersion = (pluginPath: string): string => {
   for (const cachedPath of Object.keys(nodeRequire.cache)) {
@@ -188,7 +190,7 @@ const loadedDependencyVersion = (pluginPath: string): string => {
 }
 
 describe('isolated plugin installation with a local registry', () => {
-  jest.setTimeout(180_000)
+  vi.setConfig({ testTimeout: 180_000 })
 
   beforeAll(async () => {
     workRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'poi-plugin-isolation-'))

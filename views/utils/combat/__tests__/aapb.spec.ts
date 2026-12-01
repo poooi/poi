@@ -1,14 +1,18 @@
+import { describe, it, expect } from 'vitest'
+
 import type { GameEquip, GameShip } from '../types'
 
 import { getShipAAPB as getShipAAPBCompat } from '../../aapb'
 import { getShipAAPB } from '../aapb'
+import fixture from './fixtures/aaci-sample-ship.json'
+
 const {
   ship: baseShip,
   equips: baseEquips,
 }: {
   ship: GameShip
   equips: GameEquip[]
-} = require('./fixtures/aaci-sample-ship.json')
+} = fixture
 
 // fixture equips: [13号対空電探改 (radar, tyku 4, lv 6), 10cm高角砲＋高射装置 ×2 (HA, tyku 10, lv 10)]
 const [radar, haMount1, haMount2] = baseEquips

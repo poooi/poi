@@ -1,20 +1,33 @@
-const mockReadKcsResource = jest.fn()
-const mockReadKcsResourceOverride = jest.fn()
-const mockReaddirSync = jest.fn()
-const mockCrop = jest.fn()
-const mockCreateFromBitmap = jest.fn()
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-jest.mock('@electron/remote', () => ({
+const {
+  mockReadKcsResource,
+  mockReadKcsResourceOverride,
+  mockReaddirSync,
+  mockCrop,
+  mockCreateFromBitmap,
+} = vi.hoisted(() => ({
+  mockReadKcsResource: vi.fn(),
+  mockReadKcsResourceOverride: vi.fn(),
+  mockReaddirSync: vi.fn(),
+  mockCrop: vi.fn(),
+  mockCreateFromBitmap: vi.fn(),
+}))
+
+vi.mock('@electron/remote', () => ({
   require: () => ({
     readKcsResource: mockReadKcsResource,
     readKcsResourceOverride: mockReadKcsResourceOverride,
   }),
 }))
 
-jest.mock('fs-extra', () => ({ readdirSync: mockReaddirSync }))
-jest.mock('views/env', () => ({ ROOT: 'C:\\poi' }))
+vi.mock('fs-extra', () => {
+  const fs = { readdirSync: mockReaddirSync }
+  return { ...fs, default: fs }
+})
+vi.mock('views/env', () => ({ ROOT: 'C:\\poi' }))
 
-jest.mock('electron', () => ({
+vi.mock('electron', () => ({
   nativeImage: {
     createFromBuffer: () => ({ crop: mockCrop }),
     createFromBitmap: mockCreateFromBitmap,
@@ -23,14 +36,14 @@ jest.mock('electron', () => ({
 
 describe('slotitem icon map', () => {
   beforeEach(() => {
-    jest.resetModules()
-    jest.clearAllMocks()
+    vi.resetModules()
+    vi.clearAllMocks()
     mockReadKcsResourceOverride.mockResolvedValue(undefined)
     mockReaddirSync.mockReturnValue([])
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('restores a clockwise-packed atlas frame and exposes a PNG object', async () => {
@@ -61,7 +74,7 @@ describe('slotitem icon map', () => {
     })
     mockCreateFromBitmap.mockReturnValue(restoredImage)
 
-    const { getSlotitemIcon, initSlotitemIconMap } = require('../slotitem-icon')
+    const { getSlotitemIcon, initSlotitemIconMap } = await import('../slotitem-icon')
 
     await expect(initSlotitemIconMap('example.invalid')).resolves.toBe(true)
     expect(mockCreateFromBitmap).toHaveBeenCalledWith(
@@ -157,7 +170,7 @@ describe('slotitem icon map', () => {
       .mockReturnValueOnce(png('data:image/png;base64,original-60'))
       .mockReturnValueOnce(png('data:image/png;base64,override-59'))
 
-    const { getSlotitemIcon, initSlotitemIconMap } = require('../slotitem-icon')
+    const { getSlotitemIcon, initSlotitemIconMap } = await import('../slotitem-icon')
 
     await expect(initSlotitemIconMap('example.invalid')).resolves.toBe(true)
     expect(getSlotitemIcon(59)).toEqual({
@@ -172,7 +185,7 @@ describe('slotitem icon map', () => {
 
   it('skips an invalid frame without discarding other frames from the atlas', async () => {
     const frameError = new Error('invalid frame')
-    const warn = jest.spyOn(console, 'warn').mockImplementation()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockReadKcsResource
       .mockResolvedValueOnce(
         Buffer.from(
@@ -199,7 +212,7 @@ describe('slotitem icon map', () => {
       toDataURL: () => 'data:image/png;base64,valid-frame',
     })
 
-    const { getSlotitemIcon, initSlotitemIconMap } = require('../slotitem-icon')
+    const { getSlotitemIcon, initSlotitemIconMap } = await import('../slotitem-icon')
 
     await expect(initSlotitemIconMap('example.invalid')).resolves.toBe(true)
     expect(getSlotitemIcon(1)).toBeUndefined()

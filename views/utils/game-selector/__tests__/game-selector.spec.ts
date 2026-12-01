@@ -3,7 +3,9 @@ import type { Equip } from 'views/redux/info/equips'
 import type { MapInfo } from 'views/redux/info/maps'
 import type { Ship } from 'views/redux/info/ships'
 
+import mapFixtureImport from 'views/redux/info/__tests__/__fixtures__/api_get_member_mapinfo_typical.json'
 import { indexify } from 'views/utils/tools'
+import { describe, it, expect } from 'vitest'
 
 import {
   AIRBASE_ROWS_PER_PAGE,
@@ -41,7 +43,10 @@ import {
 
 const spec = it
 
-const masterData = require('views/utils/__tests__/fixtures/api_start2.json')
+import shipFixtureImport from 'views/redux/info/__tests__/__fixtures__/api_get_member_ship2_full_list.json'
+import equipFixtureImport from 'views/redux/info/__tests__/__fixtures__/api_get_member_slot_item_large_snapshot.json'
+import masterData from 'views/utils/__tests__/fixtures/api_start2.json'
+
 const $ships = indexify<APIMstShip>(masterData.api_mst_ship)
 const $equips = indexify<APIMstSlotitem>(masterData.api_mst_slotitem)
 
@@ -49,10 +54,10 @@ const $equips = indexify<APIMstSlotitem>(masterData.api_mst_slotitem)
 // duplicate ships and improvement levels an actual account has.
 const shipFixture: {
   body: Ship[]
-} = require('views/redux/info/__tests__/__fixtures__/api_get_member_ship2_full_list.json')
+} = shipFixtureImport
 const equipFixture: {
   body: Equip[]
-} = require('views/redux/info/__tests__/__fixtures__/api_get_member_slot_item_large_snapshot.json')
+} = equipFixtureImport
 
 const allShipEntries: ShipEntry[] = shipFixture.body.flatMap((ship) => {
   const $ship = $ships[ship.api_ship_id]
@@ -509,7 +514,7 @@ describe('isEventActive', () => {
   // map 531, which also has the api_eventmap payload.
   const mapFixture: {
     body: { api_map_info: MapInfo[] }
-  } = require('views/redux/info/__tests__/__fixtures__/api_get_member_mapinfo_typical.json')
+  } = mapFixtureImport
   const allMaps = indexify<MapInfo>(mapFixture.body.api_map_info)
   const normalMaps = Object.fromEntries(
     Object.entries(allMaps).filter(([, map]) => worldOf(map.api_id ?? 0) <= 10),

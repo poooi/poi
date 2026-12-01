@@ -1,21 +1,25 @@
-jest.mock('views/env', () => ({
-  config: { get: jest.fn() },
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('views/env', () => ({
+  config: { get: vi.fn() },
 }))
-jest.mock('views/create-store', () => ({
-  getStore: jest.fn(),
-  store: { getState: jest.fn(), subscribe: jest.fn(), dispatch: jest.fn() },
-  dispatch: jest.fn(),
+vi.mock('views/create-store', () => ({
+  getStore: vi.fn(),
+  store: { getState: vi.fn(), subscribe: vi.fn(), dispatch: vi.fn() },
+  dispatch: vi.fn(),
 }))
 
 import type { APISlotItem } from 'kcsapi/api_get_member/require_info/response'
 import type { APIShip } from 'kcsapi/api_port/port/response'
+import type { APIMstShip } from 'kcsapi/api_start2/getData/response'
 import type { Fleet } from 'views/redux/info/fleets'
 
 import { keyBy, range, random, sampleSize, times, shuffle } from 'lodash'
 
 import { damagedCheck } from '../utils'
-const start2 = require('./fixtures/start2.json')
-const $ships = keyBy(start2.api_mst_ship, 'api_id')
+import start2 from './fixtures/start2.json'
+// @ts-expect-error the fixture is a partial master-data capture; newer fields are irrelevant here
+const $ships: Record<string, APIMstShip> = keyBy(start2.api_mst_ship, 'api_id')
 const $equips = keyBy(start2.api_mst_slotitem, 'api_id')
 
 let sortieStatus: [boolean, boolean, boolean, boolean]

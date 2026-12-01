@@ -1,6 +1,9 @@
+import type * as NodeFs from 'fs'
+
 import fs from 'fs'
 import path from 'path'
 import Scheduler from 'views/services/scheduler'
+import { describe, it, expect, vi, afterEach, afterAll } from 'vitest'
 
 import type { QuestGoalTable } from '../quests'
 
@@ -8,21 +11,25 @@ import { mergeQuestGoals } from '../quests'
 import { describeQuestGoals, describeSubgoal, generateDescription } from '../quests/description'
 import { loadBundledQuestGoals, resetBundledQuestGoals } from '../quests/goals'
 
-// `lib/__mocks__/cson.ts` is picked up automatically, and the real parseCSONFile does not
-// run under jest; these tests read the real goal files through the real parser.
-jest.mock('cson', () => {
-  const CSON = jest.requireActual<{ parse: (text: string) => unknown }>('cson')
-  const { readFileSync } = jest.requireActual<{
-    readFileSync: (file: string, encoding: 'utf-8') => string
-  }>('fs')
-  return { parseCSONFile: (file: string) => CSON.parse(readFileSync(file, 'utf-8')) }
+// `__mocks__/cson.ts` stubs parseCSONFile; these tests read the real goal files
+// through the real parser instead.
+vi.mock('cson', async (importOriginal) => {
+  type CSONModule = {
+    parse: (text: string) => unknown
+    default?: { parse: (text: string) => unknown }
+  }
+  const actual = await importOriginal<CSONModule>()
+  const { readFileSync } = await vi.importActual<typeof NodeFs>('fs')
+  const cson = actual.default ?? actual
+  const parseCSONFile = (file: string) => cson.parse(readFileSync(file, 'utf-8'))
+  return { parseCSONFile, default: { parseCSONFile } }
 })
 
 afterEach(() => {
   resetBundledQuestGoals()
 })
 
-// The quests module pulls in Scheduler, whose tick would keep jest alive.
+// The quests module pulls in Scheduler, whose tick would keep vitest alive.
 afterAll(() => {
   Scheduler._stopTick()
 })

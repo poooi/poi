@@ -1,6 +1,7 @@
 import type { APIMstShip, APIMstSlotitem, APIMstStype } from 'kcsapi/api_start2/getData/response'
 
 import { indexify } from 'views/utils/tools'
+import { describe, it, expect } from 'vitest'
 
 import {
   DEFAULT_SELECTOR_TABLES,
@@ -26,7 +27,7 @@ import {
 
 const spec = it
 
-const data = require('views/utils/__tests__/fixtures/api_start2.json')
+import data from 'views/utils/__tests__/fixtures/api_start2.json'
 const $ships = indexify<APIMstShip>(data.api_mst_ship)
 const $shipTypes = indexify<APIMstStype>(data.api_mst_stype)
 const $equips = indexify<APIMstSlotitem>(data.api_mst_slotitem)

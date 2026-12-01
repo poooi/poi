@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { describe, it, expect } from 'vitest'
 
 import type { PresetsState } from '../presets'
 

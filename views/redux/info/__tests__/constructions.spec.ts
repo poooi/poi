@@ -14,6 +14,7 @@ import {
   createAPIReqKousyouCreateShipSpeedChangeResponseAction,
   createAPIReqKousyouGetShipResponseAction,
 } from 'views/redux/actions'
+import { describe, it, expect } from 'vitest'
 
 import { reducer } from '../constructions'
 import kdockFixture from './__fixtures__/api_get_member_kdock_mixed_states.json'

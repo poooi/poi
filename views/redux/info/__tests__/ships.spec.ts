@@ -35,6 +35,8 @@ import type {
   APIReqNyukyoStartResponse,
 } from 'kcsapi'
 
+import { describe, it, expect } from 'vitest'
+
 import type { GameResponsePayload } from '../../actions'
 import type { ShipsState, Ship } from '../ships'
 

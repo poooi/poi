@@ -1,3 +1,5 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+
 import type { QuestGoalTable } from '../quests'
 
 import { loadBundledQuestGoals, resetBundledQuestGoals } from '../quests/goals'
@@ -5,17 +7,18 @@ import { loadBundledQuestGoals, resetBundledQuestGoals } from '../quests/goals'
 // Every file in assets/data/quest_goal/ is parsed on its own. These two stand in for a
 // broken file: CSON returns (rather than throws) a parse error, and a list parses fine
 // but is not a table of quests. Every other real file parses to a one-quest table.
-const mockBroken: Record<string, unknown> = {
+const mockBroken = vi.hoisted<Record<string, unknown>>(() => ({
   'daily.cson': new Error('Unexpected token'),
   'weekly.cson': [{ practice: { required: 1 } }],
-}
+}))
 
-jest.mock('cson', () => ({
-  parseCSONFile: jest.fn((file: string) => {
+vi.mock('cson', () => {
+  const parseCSONFile = vi.fn((file: string) => {
     const name = String(file).split(/[\\/]/).pop() ?? ''
     return name in mockBroken ? mockBroken[name] : { [name]: { practice: { required: 1 } } }
-  }),
-}))
+  })
+  return { parseCSONFile, default: { parseCSONFile } }
+})
 
 afterEach(() => {
   resetBundledQuestGoals()
@@ -23,7 +26,7 @@ afterEach(() => {
 
 describe('loadBundledQuestGoals', () => {
   it('skips a broken or non-table goal file and keeps the others', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const goals: QuestGoalTable = loadBundledQuestGoals()
 
     expect(goals).not.toHaveProperty(['daily.cson'])

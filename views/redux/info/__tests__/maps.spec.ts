@@ -7,6 +7,9 @@ import type {
   APIReqMapStartResponse,
 } from 'kcsapi'
 
+import snapshotDiff from 'snapshot-diff'
+import { describe, it, expect } from 'vitest'
+
 import type { GameResponsePayload } from '../../actions'
 import type { MapsState } from '../maps'
 
@@ -54,7 +57,7 @@ describe('maps reducer', () => {
       before,
       createAPIReqMapSelectEventmapRankResponseAction(selectEventmapRankPayload),
     )
-    expect(after).toMatchDiffSnapshot(before)
+    expect(snapshotDiff(after, before)).toMatchSnapshot()
   })
 
   it('should handle api_req_map/start - event gauge hp', () => {

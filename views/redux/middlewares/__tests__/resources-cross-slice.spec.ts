@@ -6,6 +6,7 @@ import {
   createAPIReqNyukyoStartResponseAction,
 } from 'views/redux/actions'
 import { reducer as resourcesReducer } from 'views/redux/info/resources'
+import { describe, it, expect } from 'vitest'
 
 import { resourcesCrossSliceMiddleware } from '../../middlewares/resources-cross-slice'
 

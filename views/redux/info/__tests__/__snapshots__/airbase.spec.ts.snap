@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`airbase reduer createAPIGetMemberMapinfoResponseAction 1`] = `
+exports[`airbase reduer > createAPIGetMemberMapinfoResponseAction 1`] = `
 [
   {
     "api_action_kind": 1,
@@ -145,12 +145,12 @@ exports[`airbase reduer createAPIGetMemberMapinfoResponseAction 1`] = `
 ]
 `;
 
-exports[`airbase reduer createAPIPortPortResponseAction 1`] = `
+exports[`airbase reduer > createAPIPortPortResponseAction 1`] = `
 "Snapshot Diff:
 Compared values have no visual difference."
 `;
 
-exports[`airbase reduer createAPIReqAirCorpsChangeNameResponseAction 1`] = `
+exports[`airbase reduer > createAPIReqAirCorpsChangeNameResponseAction 1`] = `
 "Snapshot Diff:
 - First value
 + Second value
@@ -170,7 +170,7 @@ exports[`airbase reduer createAPIReqAirCorpsChangeNameResponseAction 1`] = `
           "api_max_count": 18,"
 `;
 
-exports[`airbase reduer createAPIReqAirCorpsSetActionResponseAction 1`] = `
+exports[`airbase reduer > createAPIReqAirCorpsSetActionResponseAction 1`] = `
 "Snapshot Diff:
 - First value
 + Second value
@@ -187,12 +187,12 @@ exports[`airbase reduer createAPIReqAirCorpsSetActionResponseAction 1`] = `
       },"
 `;
 
-exports[`airbase reduer createAPIReqAirCorpsSetPlaneResponseAction 1`] = `
+exports[`airbase reduer > createAPIReqAirCorpsSetPlaneResponseAction 1`] = `
 "Snapshot Diff:
 Compared values have no visual difference."
 `;
 
-exports[`airbase reduer createAPIReqAirCorpsSupplyResponseAction 1`] = `
+exports[`airbase reduer > createAPIReqAirCorpsSupplyResponseAction 1`] = `
 "Snapshot Diff:
 - First value
 + Second value
@@ -212,7 +212,7 @@ exports[`airbase reduer createAPIReqAirCorpsSupplyResponseAction 1`] = `
           "api_cond": 1,"
 `;
 
-exports[`airbase reduer createAPIReqMapNextResponseAction 1`] = `
+exports[`airbase reduer > createAPIReqMapNextResponseAction 1`] = `
 "Snapshot Diff:
 Compared values have no visual difference."
 `;

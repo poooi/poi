@@ -1,5 +1,7 @@
-jest.mock('views/env', () => ({
-  config: { get: jest.fn() },
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('views/env', () => ({
+  config: { get: vi.fn() },
   ROOT: process.cwd(),
 }))
 

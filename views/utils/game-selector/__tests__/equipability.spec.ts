@@ -2,7 +2,9 @@ import type { APIMstShip, APIMstSlotitem } from 'kcsapi/api_start2/getData/respo
 import type { ConstState } from 'views/redux/const'
 import type { Equip } from 'views/redux/info/equips'
 
+import equipFixtureImport from 'views/redux/info/__tests__/__fixtures__/api_get_member_slot_item_large_snapshot.json'
 import { indexify } from 'views/utils/tools'
+import { describe, it, expect } from 'vitest'
 
 import {
   buildEquipList,
@@ -16,7 +18,7 @@ import {
 
 const spec = it
 
-const data = require('views/utils/__tests__/fixtures/api_start2.json')
+import data from 'views/utils/__tests__/fixtures/api_start2.json'
 
 const $equipShip: NonNullable<ConstState['$equipShip']> = data.api_mst_equip_ship
 
@@ -35,7 +37,7 @@ const $equips = constState.$equips
 
 const equipFixture: {
   body: Equip[]
-} = require('views/redux/info/__tests__/__fixtures__/api_get_member_slot_item_large_snapshot.json')
+} = equipFixtureImport
 
 const allEquipEntries: EquipEntry[] = equipFixture.body.flatMap((equip) => {
   const $equip = $equips[equip.api_slotitem_id]

@@ -13,7 +13,9 @@ import type {
   APIPortAirCorpsCondRecoveryWithTimerRequest,
 } from 'kcsapi'
 
+import snapshotDiff from 'snapshot-diff'
 import { PlaneCond } from 'views/utils/game-utils'
+import { describe, it, expect } from 'vitest'
 
 import type { GameResponsePayload } from '../../actions'
 
@@ -63,27 +65,39 @@ describe('airbase reduer', () => {
   })
 
   it('createAPIReqAirCorpsSetPlaneResponseAction', () => {
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIReqAirCorpsSetPlaneResponseAction(setPlaneFixture)),
-    )
+    expect(
+      snapshotDiff(
+        initialState,
+        reducer(initialState, createAPIReqAirCorpsSetPlaneResponseAction(setPlaneFixture)),
+      ),
+    ).toMatchSnapshot()
   })
 
   it('createAPIReqAirCorpsChangeNameResponseAction', () => {
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIReqAirCorpsChangeNameResponseAction(changeNameFixture)),
-    )
+    expect(
+      snapshotDiff(
+        initialState,
+        reducer(initialState, createAPIReqAirCorpsChangeNameResponseAction(changeNameFixture)),
+      ),
+    ).toMatchSnapshot()
   })
 
   it('createAPIReqAirCorpsSetActionResponseAction', () => {
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIReqAirCorpsSetActionResponseAction(setActionFixture)),
-    )
+    expect(
+      snapshotDiff(
+        initialState,
+        reducer(initialState, createAPIReqAirCorpsSetActionResponseAction(setActionFixture)),
+      ),
+    ).toMatchSnapshot()
   })
 
   it('createAPIReqAirCorpsSupplyResponseAction', () => {
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIReqAirCorpsSupplyResponseAction(supplyFixture)),
-    )
+    expect(
+      snapshotDiff(
+        initialState,
+        reducer(initialState, createAPIReqAirCorpsSupplyResponseAction(supplyFixture)),
+      ),
+    ).toMatchSnapshot()
   })
 
   it('createAPIPortPortResponseAction', () => {
@@ -94,16 +108,19 @@ describe('airbase reduer', () => {
       postBody: apiPortPortFixture.postBody,
       time: 0,
     }
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIPortPortResponseAction(portPayload)),
-    )
+    expect(
+      snapshotDiff(
+        initialState,
+        reducer(initialState, createAPIPortPortResponseAction(portPayload)),
+      ),
+    ).toMatchSnapshot()
   })
 
   it('createAPIReqMapNextResponseAction', () => {
     const payload: GameResponsePayload<APIReqMapNextResponse, APIReqMapNextRequest> = nextFixture
-    expect(initialState).toMatchDiffSnapshot(
-      reducer(initialState, createAPIReqMapNextResponseAction(payload)),
-    )
+    expect(
+      snapshotDiff(initialState, reducer(initialState, createAPIReqMapNextResponseAction(payload))),
+    ).toMatchSnapshot()
   })
 
   it('createAPIReqMapNextResponseAction - applies base hp damage', () => {

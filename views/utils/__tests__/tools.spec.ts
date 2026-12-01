@@ -1,5 +1,6 @@
 import _ from 'lodash'
 import path from 'path'
+import { describe, it, expect } from 'vitest'
 
 import { isSubdirectory, compareUpdate, cjkSpacing, constructArray } from '../tools'
 
@@ -27,11 +28,11 @@ const win32PathPatterns: Pattern[] = [
 describe('views/utils/tools', () => {
   describe('isSubdirectory', () => {
     it('should work under current os', () => {
-      const subdir = path.resolve(__dirname, './ddddd')
-      expect(isSubdirectory(__dirname, subdir)).toBe(true)
+      const subdir = path.resolve(import.meta.dirname, './ddddd')
+      expect(isSubdirectory(import.meta.dirname, subdir)).toBe(true)
 
-      const otherDir = path.resolve(__dirname, '../other')
-      expect(isSubdirectory(__dirname, otherDir)).toBe(false)
+      const otherDir = path.resolve(import.meta.dirname, '../other')
+      expect(isSubdirectory(import.meta.dirname, otherDir)).toBe(false)
     })
 
     it('should work with given paths', () => {
@@ -74,25 +75,29 @@ describe('views/utils/tools', () => {
   })
 
   describe('cjkSpacing', () => {
-    expect(cjkSpacing('你好world')).toMatchInlineSnapshot(`"你好 world"`)
-    expect(cjkSpacing('こんいちわworld')).toMatchInlineSnapshot(`"こんいちわ world"`)
-    expect(cjkSpacing('芸術は爆發だ!')).toMatchInlineSnapshot(`"芸術は爆發だ!"`)
+    it('inserts spaces between CJK and latin text', () => {
+      expect(cjkSpacing('你好world')).toMatchInlineSnapshot(`"你好 world"`)
+      expect(cjkSpacing('こんいちわworld')).toMatchInlineSnapshot(`"こんいちわ world"`)
+      expect(cjkSpacing('芸術は爆發だ!')).toMatchInlineSnapshot(`"芸術は爆發だ!"`)
+    })
   })
 
   describe('constructArray', () => {
-    expect(constructArray([1], ['foo'])).toMatchInlineSnapshot(`
-     [
-       ,
-       "foo",
-     ]
-    `)
-    expect(constructArray([-1], ['foo'])).toMatchInlineSnapshot(`[]`)
-    // @ts-expect-error testing passing non number
-    expect(constructArray(['bar'], ['foo'])).toMatchInlineSnapshot(`[]`)
-    expect(constructArray([0.92], ['foo'])).toMatchInlineSnapshot(`
-     [
-       "foo",
-     ]
-    `)
+    it('keeps sparse indexes sparse', () => {
+      expect(constructArray([1], ['foo'])).toMatchInlineSnapshot(`
+       [
+         ,
+         "foo",
+       ]
+      `)
+      expect(constructArray([-1], ['foo'])).toMatchInlineSnapshot(`[]`)
+      // @ts-expect-error testing passing non number
+      expect(constructArray(['bar'], ['foo'])).toMatchInlineSnapshot(`[]`)
+      expect(constructArray([0.92], ['foo'])).toMatchInlineSnapshot(`
+       [
+         "foo",
+       ]
+      `)
+    })
   })
 })

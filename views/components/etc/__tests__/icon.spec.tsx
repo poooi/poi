@@ -1,33 +1,38 @@
+import type * as FsExtra from 'fs-extra'
+
 import fs from 'fs-extra'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, it, expect, vi } from 'vitest'
 
 import type { IconSet } from '../../../../lib/icon-set'
-import type * as IconComponents from '../icon'
 
 import config from '../../../../lib/config'
+import { SlotitemIcon, MaterialIcon } from '../icon'
 
-jest.mock('fs-extra', () => ({
-  ...jest.requireActual('fs-extra'),
-  accessSync: jest.fn(() => {
+vi.mock('fs-extra', async (importOriginal) => {
+  const actual = await importOriginal<typeof FsExtra>()
+  const actualFs: typeof FsExtra = Reflect.get(actual, 'default') ?? actual
+  const accessSync = vi.fn(() => {
     throw new Error('No stored config')
-  }),
-  writeFileSync: jest.fn(),
-}))
-jest.mock('views/env', () => ({ ROOT: process.cwd() }))
-jest.mock('views/create-store', () => ({
-  store: { subscribe: jest.fn() },
+  })
+  const writeFileSync = vi.fn()
+  const fs = { ...actualFs, accessSync, writeFileSync }
+  return { ...fs, default: fs }
+})
+vi.mock('views/env', () => ({ ROOT: process.cwd() }))
+vi.mock('views/create-store', () => ({
+  store: { subscribe: vi.fn() },
   getStore: () => 'test-server',
 }))
-jest.mock('views/utils/slotitem-icon', () => ({
+vi.mock('views/utils/slotitem-icon', () => ({
   getSlotitemIcon: (id: number) => (id === 999 ? undefined : { src: `game-icon-${id}.png` }),
   getSlotitemIconRevision: () => 0,
-  initSlotitemIconMap: jest.fn(),
-  subscribeSlotitemIconMap: jest.fn(),
+  initSlotitemIconMap: vi.fn(),
+  subscribeSlotitemIconMap: vi.fn(),
 }))
 
 global.config = config
-const { SlotitemIcon, MaterialIcon }: typeof IconComponents = require('../icon')
 
 describe('icon set resolution', () => {
   const sets: IconSet[] = ['game', 'classic', 'reconstructed']
@@ -63,7 +68,7 @@ describe('icon set resolution', () => {
 
   it('falls back to the resource PNG even when the classic SVG exists', () => {
     const existsSync = fs.existsSync
-    const spy = jest
+    const spy = vi
       .spyOn(fs, 'existsSync')
       .mockImplementation((path) =>
         String(path).endsWith('/reconstructed/material/7.svg') ? false : existsSync(path),

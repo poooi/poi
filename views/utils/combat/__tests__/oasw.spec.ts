@@ -1,14 +1,18 @@
+import { describe, it, expect } from 'vitest'
+
 import type { GameEquip, GameShip } from '../types'
 
 import { isOASW as isOASWCompat } from '../../oasw'
 import { isOASW } from '../oasw'
+import fixture from './fixtures/aaci-sample-ship.json'
+
 const {
   ship: baseShip,
   equips: baseEquips,
 }: {
   ship: GameShip
   equips: GameEquip[]
-} = require('./fixtures/aaci-sample-ship.json')
+} = fixture
 
 // icon 18 (ソナー), no AA stat
 const sonar: GameEquip = {

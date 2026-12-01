@@ -1,11 +1,14 @@
 import type { APIMstSlotitem } from 'kcsapi/api_start2/getData/response'
 import type { Equip } from 'views/redux/info/equips'
 
+import { describe, it, expect } from 'vitest'
+
 import { equipIsAircraft, getTyku } from '../game-utils'
+import apiStart2 from './fixtures/api_start2.json'
 
 const spec = it
 
-const data: { api_mst_slotitem: APIMstSlotitem[] } = require('./fixtures/api_start2.json')
+const data: { api_mst_slotitem: APIMstSlotitem[] } = apiStart2
 
 const $equip = (mstId: number): APIMstSlotitem => {
   const found = data.api_mst_slotitem.find(({ api_id }) => api_id === mstId)

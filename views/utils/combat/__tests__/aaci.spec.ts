@@ -1,15 +1,12 @@
 import { every, isFinite, each, isArray, isString, isBoolean } from 'lodash'
+import { describe, it, expect } from 'vitest'
 
 import type { GameEquip, GameShip } from '../aaci'
 
 import { AACITable, getShipAACIs, getShipAvailableAACIs } from '../aaci'
-const {
-  ship,
-  equips,
-}: {
-  ship: GameShip
-  equips: GameEquip[]
-} = require('./fixtures/aaci-sample-ship.json')
+import fixture from './fixtures/aaci-sample-ship.json'
+
+const { ship, equips }: { ship: GameShip; equips: GameEquip[] } = fixture
 
 const isStringArray = (array: unknown): boolean =>
   isArray(array) && every(array, (e) => isString(e))

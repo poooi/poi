@@ -10,6 +10,7 @@ import {
   createInfoEquipsRemoveByIdsAction,
   createAPIReqKousyouRemodelSlotRecoverResponseAction,
 } from 'views/redux/actions'
+import { describe, it, expect } from 'vitest'
 
 import type { EquipsState, Equip } from '../equips'
 

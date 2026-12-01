@@ -59,7 +59,6 @@ const config: Linter.Config[] = [
       globals: {
         ...globals.browser,
         ...globals.node,
-        ...globals.jest,
       },
     },
     linterOptions: {
@@ -129,7 +128,6 @@ const config: Linter.Config[] = [
       globals: {
         ...globals.browser,
         ...globals.node,
-        ...globals.jest,
       },
     },
     rules: {
