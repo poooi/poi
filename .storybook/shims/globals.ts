@@ -2,6 +2,7 @@
  * Browser globals expected by renderer code that normally runs inside
  * Electron. This module must be imported before any component module.
  */
+import mirrorData from '../../assets/data/mirror.json'
 
 const globalScope = globalThis as Record<string, unknown>
 
@@ -44,5 +45,19 @@ window.openSettings = () => undefined
 window.toggleModal = () => undefined
 window.toast = () => undefined
 window.notify = () => undefined
+
+// A few renderer modules read JSON synchronously with a bare `require`, which
+// only exists in the Electron main process. Mirror the one asset known to be
+// required at module scope (the plugin mirror list).
+const storyRequire = (specifier: string): unknown => {
+  if (specifier.replace(/\\/g, '/').endsWith('assets/data/mirror.json')) {
+    return mirrorData
+  }
+  throw new Error(`[storybook] require('${specifier}') is not shimmed`)
+}
+
+if (!Reflect.get(globalScope, 'require')) {
+  Reflect.set(globalScope, 'require', storyRequire)
+}
 
 export {}

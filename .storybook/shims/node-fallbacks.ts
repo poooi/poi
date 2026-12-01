@@ -4,7 +4,14 @@
  */
 const noop = (): undefined => undefined
 
-export const osName = async (): Promise<string> => 'Storybook'
+export const withScope = (callback: (scope: Record<string, unknown>) => void): void => {
+  callback({ setExtra: noop, setTag: noop })
+}
+
+export const captureException = (): string => 'storybook-event'
+export const captureMessage = (): string => 'storybook-event'
+
+export const osName = (): string => 'Storybook'
 export const getOsName = (): string => 'Storybook'
 export const createTitlebar = (): Record<string, never> => ({})
 export const titlebar = { create: createTitlebar }

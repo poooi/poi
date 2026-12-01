@@ -85,6 +85,15 @@ class StoryConfig {
   clear = (): void => {
     this.configData = cloneDeep(this.defaultConfigData)
   }
+
+  /**
+   * Replaces the in-memory configuration without emitting `config.set`.
+   * `installStoryStore` calls this with the story's preloaded config so one
+   * story's switches, radios and text inputs cannot leak into the next story.
+   */
+  reset = (data?: Config): void => {
+    this.configData = cloneDeep(data ?? this.defaultConfigData)
+  }
 }
 
 export const config = new StoryConfig()

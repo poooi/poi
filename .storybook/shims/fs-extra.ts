@@ -32,7 +32,8 @@ export const readdirSync = (path: string): string[] => readAssetDirectory(path)
 export const readdir = async (path: string): Promise<string[]> => readAssetDirectory(path)
 export const readJSONSync = (): Record<string, never> => ({})
 export const readJsonSync = readJSONSync
-export const readJson = async (): Promise<Record<string, never>> => ({})
+export const readJSON = async (): Promise<Record<string, never>> => ({})
+export const readJson = readJSON
 export const readFileSync = (): string => ''
 export const readFile = async (): Promise<string> => ''
 export const writeFileSync = (): void => undefined
@@ -86,6 +87,7 @@ const fsExtra = {
   readFileSync,
   readJson,
   readJsonSync,
+  readJSON,
   readJSONSync,
   readdir,
   readdirSync,
