@@ -1,0 +1,100 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+
+import { Button } from '@blueprintjs/core'
+import React from 'react'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { styled } from 'styled-components'
+import i18next from 'views/env-parts/i18next'
+
+import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { PoiToast } from './toast'
+
+// The toaster is absolutely positioned when the game view is narrow enough.
+const Frame = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 300px;
+  padding: 12px;
+  position: relative;
+  width: 520px;
+`
+
+const ToastHarness = () => (
+  <Frame>
+    <Button
+      onClick={() =>
+        window.toast(i18next.t('others:Resources'), {
+          title: i18next.t('main:Got it'),
+          type: 'success',
+        })
+      }
+      text="Success toast"
+    />
+    <Button
+      onClick={() => window.toast(i18next.t('main:Attention!'), { type: 'warning' })}
+      text="Warning toast"
+    />
+    <Button
+      onClick={() => window.toast(i18next.t('main:is heavily damaged!'), { type: 'error' })}
+      text="Error toast"
+    />
+    <PoiToast />
+  </Frame>
+)
+
+const getToast = (message: string): HTMLElement => {
+  const toasts = Array.from(document.body.querySelectorAll('.bp6-toast'))
+  const toast = toasts.find((candidate) => candidate.textContent?.includes(message))
+  expect(toast).toBeInstanceOf(HTMLElement)
+  if (!(toast instanceof HTMLElement)) throw new Error(`toast "${message}" not rendered`)
+  return toast
+}
+
+const meta = {
+  parameters: {
+    layout: 'centered',
+    portState: createPresetPortState(),
+  },
+  title: 'Chrome/Toast',
+} satisfies Meta
+
+export default meta
+
+type Story = StoryObj<typeof meta>
+
+export const Intents = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
+    const success = await waitFor(() => getToast(i18next.t('others:Resources')))
+    expect(success).toHaveClass('bp6-intent-success')
+    expect(success.querySelector('strong')?.textContent).toBe(i18next.t('main:Got it'))
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Warning toast' }))
+    const warning = await waitFor(() => getToast(i18next.t('main:Attention!')))
+    expect(warning).toHaveClass('bp6-intent-warning')
+
+    // `error` is mapped to Blueprint's danger intent.
+    await userEvent.click(canvas.getByRole('button', { name: 'Error toast' }))
+    const errorToast = await waitFor(() => getToast(i18next.t('main:is heavily damaged!')))
+    expect(errorToast).toHaveClass('bp6-intent-danger')
+  },
+  render: () => <ToastHarness />,
+} satisfies Story
+
+export const EmptyMessageIgnored = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const before = document.body.querySelectorAll('.bp6-toast').length
+
+    // The component ignores empty messages instead of rendering an empty toast.
+    window.toast('')
+    await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
+
+    await waitFor(() => expect(getToast(i18next.t('others:Resources'))).toBeInstanceOf(HTMLElement))
+    expect(document.body.querySelectorAll('.bp6-toast').length).toBe(before + 1)
+  },
+  render: () => <ToastHarness />,
+} satisfies Story

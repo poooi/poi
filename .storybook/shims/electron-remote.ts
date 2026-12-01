@@ -58,6 +58,9 @@ const currentWindow = {
     once: () => undefined,
     send: () => undefined,
     executeJavaScript: async () => undefined,
+    openDevTools: () => undefined,
+    closeDevTools: () => undefined,
+    isDevToolsOpened: () => false,
   },
 }
 
@@ -69,6 +72,10 @@ const BrowserWindow = {
 
 const ipc = new BrowserEmitter()
 const gameAPIBroadcaster = new BrowserEmitter()
+
+const webContents = {
+  fromId: (_id: number) => undefined,
+}
 
 const touchbar = {
   updateMainTouchbar: () => undefined,
@@ -167,6 +174,17 @@ export const nativeImage = {
     isEmpty: () => true,
     toBitmap: () => new Uint8Array(0),
     toDataURL: () => '',
+    toJPEG: () => new Uint8Array(0),
+    toPNG: () => new Uint8Array(0),
+  }),
+  createFromDataURL: () => ({
+    crop: () => nativeImage.createEmpty(),
+    getSize: () => ({ width: 0, height: 0 }),
+    isEmpty: () => true,
+    toBitmap: () => new Uint8Array(0),
+    toDataURL: () => '',
+    toJPEG: () => new Uint8Array(0),
+    toPNG: () => new Uint8Array(0),
   }),
   createEmpty: () => ({
     crop: () => nativeImage.createEmpty(),
@@ -174,10 +192,12 @@ export const nativeImage = {
     isEmpty: () => true,
     toBitmap: () => new Uint8Array(0),
     toDataURL: () => '',
+    toJPEG: () => new Uint8Array(0),
+    toPNG: () => new Uint8Array(0),
   }),
 }
 
-export { BrowserWindow, REMOTE_MODULE_REGISTRY }
+export { BrowserWindow, REMOTE_MODULE_REGISTRY, webContents }
 
 export default {
   BrowserWindow,
@@ -188,4 +208,5 @@ export default {
   getGlobal,
   nativeImage,
   require,
+  webContents,
 }
