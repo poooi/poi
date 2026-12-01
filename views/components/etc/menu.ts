@@ -415,11 +415,13 @@ config.on('config.set', (configPath, value) => {
 
 interface TitleBarWrapperState {
   menu: MenuTemplate
+  isDarkTheme: boolean
 }
 
 export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleBarWrapperState> {
   state: TitleBarWrapperState = {
     menu: template,
+    isDarkTheme: config.get('poi.appearance.theme', 'dark') !== 'light',
   }
 
   handleThemeChange = (configPath: string, value: unknown) => {
@@ -439,7 +441,7 @@ export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleB
           )
         }
       }
-      this.setState({ menu: newTemplate })
+      this.setState({ menu: newTemplate, isDarkTheme: value !== 'light' })
     }
   }
 
@@ -455,7 +457,12 @@ export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleB
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return React.createElement(TitleBar as React.ComponentType<any>, {
       menu: this.state.menu,
-      icon: path.join(window.ROOT, 'assets', 'icons', 'poi_monochrome.svg'),
+      icon: path.join(
+        window.ROOT,
+        'assets',
+        'icons',
+        this.state.isDarkTheme ? 'poi_monochrome_dark.svg' : 'poi_monochrome.svg',
+      ),
     })
   }
 }

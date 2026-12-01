@@ -130,6 +130,9 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
       state.config?.poi?.appearance?.customtitlebar ??
       (process.platform === 'win32' || process.platform === 'linux'),
   )
+  const isDarkTheme = useSelector(
+    (state: RootState) => (state.config?.poi?.appearance?.theme ?? 'dark') !== 'light',
+  )
 
   const [loaded, setLoaded] = useState(false)
   const [windowId, setWindowId] = useState<number | undefined>()
@@ -429,7 +432,12 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
       >
         {customTitlebar ? (
           <TitleBar
-            icon={join(ROOT, 'assets', 'icons', 'poi_monochrome.svg')}
+            icon={join(
+              ROOT,
+              'assets',
+              'icons',
+              isDarkTheme ? 'poi_monochrome_dark.svg' : 'poi_monochrome.svg',
+            )}
             // eslint-disable-next-line react-hooks/refs
             browserWindowId={currentWindowRef.current!.id}
             disableClose
