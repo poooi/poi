@@ -18,7 +18,15 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
 
   const options = {
     followLinks: false,
-    filters: ['node_modules', 'assets', '__tests__', '__mocks__', '.storybook', 'storybook-static'],
+    // walk treats filter strings as regexes against the full directory path.
+    filters: [
+      'node_modules',
+      'assets',
+      '__tests__',
+      '__mocks__',
+      '(^|[\\\\/])\\.storybook([\\\\/]|$)',
+      '(^|[\\\\/])storybook-static([\\\\/]|$)',
+    ],
   }
 
   const skippedFilePatterns = [/\.stories\.[jt]sx?$/, /(^|[\\/])vitest\.config\.ts$/]

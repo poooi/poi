@@ -49,12 +49,25 @@ window.notify = () => undefined
 // A few renderer modules read JSON synchronously with a bare `require`, which
 // only exists in the Electron main process. Mirror the one asset known to be
 // required at module scope (the plugin mirror list).
-const storyRequire = (specifier: string): unknown => {
-  if (specifier.replace(/\\/g, '/').endsWith('assets/data/mirror.json')) {
-    return mirrorData
-  }
-  throw new Error(`[storybook] require('${specifier}') is not shimmed`)
+//
+// `plugin-window-wrapper` also builds its detached-window stylesheet tags at
+// module scope with `require.resolve(...)`. Those URLs are only consumed when a
+// plugin window actually opens, so echoing the request keeps the module
+// importable in the browser.
+interface StoryRequire {
+  (specifier: string): unknown
+  resolve: (specifier: string) => string
 }
+
+const storyRequire: StoryRequire = Object.assign(
+  (specifier: string): unknown => {
+    if (specifier.replace(/\\/g, '/').endsWith('assets/data/mirror.json')) {
+      return mirrorData
+    }
+    throw new Error(`[storybook] require('${specifier}') is not shimmed`)
+  },
+  { resolve: (specifier: string): string => specifier },
+)
 
 if (!Reflect.get(globalScope, 'require')) {
   Reflect.set(globalScope, 'require', storyRequire)
