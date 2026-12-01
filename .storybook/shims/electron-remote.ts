@@ -46,14 +46,22 @@ const currentSession = {
 const currentWindow = {
   isVisible: () => true,
   isDestroyed: () => false,
+  isMaximized: () => false,
+  isFullScreen: () => false,
   focus: () => undefined,
   show: () => undefined,
   hide: () => undefined,
+  restore: () => undefined,
   getBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
+  getNormalBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
   getTitle: () => 'poi',
   setBounds: () => undefined,
   setBackgroundColor: () => undefined,
   setBackgroundMaterial: () => undefined,
+  setClosable: () => undefined,
+  setMenu: () => undefined,
+  setAutoHideMenuBar: () => undefined,
+  setMenuBarVisibility: () => undefined,
   setProgressBar: () => undefined,
   setVibrancy: () => undefined,
   on: () => currentWindow,
@@ -78,6 +86,23 @@ const BrowserWindow = {
   getAllWindows: () => [currentWindow],
   fromWebContents: () => currentWindow,
   getFocusedWindow: () => currentWindow,
+}
+
+const DISPLAY = {
+  bounds: { height: 1080, width: 1920, x: 0, y: 0 },
+  scaleFactor: 1,
+  workArea: { height: 1040, width: 1920, x: 0, y: 0 },
+}
+
+const screen = {
+  getAllDisplays: () => [DISPLAY],
+  getPrimaryDisplay: () => DISPLAY,
+}
+
+/** `etc/menu.ts` builds the application menu at module scope. */
+const Menu = {
+  buildFromTemplate: (template: unknown) => ({ items: template }),
+  setApplicationMenu: () => undefined,
 }
 
 const ipc = new BrowserEmitter()
@@ -252,7 +277,7 @@ export const nativeImage = {
   }),
 }
 
-export { app, BrowserWindow, dialog, REMOTE_MODULE_REGISTRY, session, webContents }
+export { app, BrowserWindow, dialog, Menu, REMOTE_MODULE_REGISTRY, screen, session, webContents }
 
 export default {
   app,
@@ -263,8 +288,10 @@ export default {
   getFocusedWebContents,
   getFocusedWindow,
   getGlobal,
+  Menu,
   nativeImage,
   require,
+  screen,
   session,
   webContents,
 }

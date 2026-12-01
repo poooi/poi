@@ -1,0 +1,212 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+
+import { Icon } from '@blueprintjs/core'
+import React, { useState } from 'react'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
+import { styled } from 'styled-components'
+import i18next from 'views/env-parts/i18next'
+
+import { createMockPlugin } from '../../../.storybook/fixtures/builders'
+import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { PluginDropdownContent } from './plugin-dropdown-content'
+
+const Frame = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+`
+
+// Favourites are sorted first by the parent; the active one keeps its tab open.
+const dashboardPlugin = createMockPlugin({
+  author: 'poi team',
+  displayIcon: <Icon icon="dashboard" />,
+  displayName: 'Dashboard',
+  id: 'dashboard',
+  name: 'Dashboard',
+  packageName: 'poi-plugin-dashboard',
+  priority: 0,
+})
+
+const fleetViewerPlugin = createMockPlugin({
+  author: 'poi team',
+  displayIcon: <Icon icon="floppy-disk" />,
+  displayName: 'Fleet Viewer',
+  id: 'fleet-viewer',
+  name: 'Fleet Viewer',
+  packageName: 'poi-plugin-fleet-viewer',
+  priority: 10,
+})
+
+const windowMapPlugin = createMockPlugin({
+  author: 'poi team',
+  displayIcon: <Icon icon="map" />,
+  displayName: 'Map Overlay',
+  id: 'window-map',
+  name: 'Map Overlay',
+  packageName: 'poi-plugin-window-map',
+  priority: 20,
+})
+
+const legacyToolsPlugin = createMockPlugin({
+  author: 'poi team',
+  displayIcon: <Icon icon="wrench" />,
+  displayName: 'Legacy Tools',
+  id: 'legacy-tools',
+  name: 'Legacy Tools',
+  packageName: 'poi-plugin-legacy-tools',
+  priority: 30,
+})
+
+// The parent filters disabled plugins out of `listedPlugins`; passing one here
+// proves the menu renders whatever list it is given without crashing.
+const disabledPlugin = createMockPlugin({
+  author: 'poi team',
+  displayIcon: <Icon icon="ban-circle" />,
+  displayName: 'Disabled Plugin',
+  enabled: false,
+  id: 'disabled-plugin',
+  name: 'Disabled Plugin',
+  packageName: 'poi-plugin-disabled',
+  priority: 40,
+})
+
+const listedPlugins = [
+  dashboardPlugin,
+  fleetViewerPlugin,
+  windowMapPlugin,
+  legacyToolsPlugin,
+  disabledPlugin,
+]
+
+const windowModeIds = new Set([windowMapPlugin.id])
+
+const ContentHarness = () => {
+  const [lastAction, setLastAction] = useState('none')
+
+  // Legacy plugins supply their own click handler instead of opening a tab.
+  const plugins = listedPlugins.map((plugin) =>
+    plugin.id === legacyToolsPlugin.id
+      ? { ...plugin, handleClick: () => setLastAction(`legacy:${plugin.id}`) }
+      : plugin,
+  )
+
+  return (
+    <Frame>
+      <PluginDropdownContent
+        plugins={plugins}
+        activeMainTab={dashboardPlugin.id}
+        isWindowMode={(plugin) => windowModeIds.has(plugin.id)}
+        onOpenWindow={(plugin) => setLastAction(`window:${plugin.id}`)}
+        onSelectTab={(id) => setLastAction(`tab:${id}`)}
+        handlePluginPin={(plugin) => setLastAction(`pin:${plugin.id}`)}
+      />
+      <output data-testid="last-action">{lastAction}</output>
+    </Frame>
+  )
+}
+
+const meta = {
+  parameters: {
+    layout: 'centered',
+    portState: createPresetPortState({
+      config: {
+        poi: {
+          plugin: {
+            favorite: { dashboard: true },
+            windowmode: { 'window-map': true },
+          },
+        },
+      },
+    }),
+  },
+  title: 'Chrome/TabArea/PluginDropdownContent',
+} satisfies Meta
+
+export default meta
+
+type Story = StoryObj<typeof meta>
+
+const getRow = (canvasElement: HTMLElement, name: string): HTMLElement => {
+  const row = within(canvasElement).getByText(name).closest('.bp6-menu-item')
+  expect(row).toBeInstanceOf(HTMLElement)
+  if (!(row instanceof HTMLElement)) throw new Error(`plugin row "${name}" was not rendered`)
+  return row
+}
+
+export const PluginGrid = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    // Every mode paints its own status icon: favourite and pinned/tabbed
+    // plugins in place, plus the new-window marker for legacy handlers.
+    const dashboardRow = getRow(canvasElement, 'Dashboard')
+    expect(dashboardRow.querySelector('[data-icon="star"]')).not.toBeNull()
+    expect(dashboardRow.id).toBe('')
+
+    const fleetRow = getRow(canvasElement, 'Fleet Viewer')
+    expect(fleetRow.querySelector('[data-icon="applications"]')).toBeNull()
+
+    const mapRow = getRow(canvasElement, 'Map Overlay')
+    expect(mapRow.querySelector('[data-icon="applications"]')).not.toBeNull()
+
+    const legacyRow = getRow(canvasElement, 'Legacy Tools')
+    expect(legacyRow.querySelector('[data-icon="open-application"]')).not.toBeNull()
+
+    expect(canvas.getByText('Disabled Plugin')).toBeVisible()
+
+    await userEvent.click(getRow(canvasElement, 'Fleet Viewer'))
+    await waitFor(() =>
+      expect(canvas.getByTestId('last-action').textContent).toBe('tab:fleet-viewer'),
+    )
+
+    await userEvent.click(getRow(canvasElement, 'Map Overlay'))
+    await waitFor(() =>
+      expect(canvas.getByTestId('last-action').textContent).toBe('window:window-map'),
+    )
+
+    await userEvent.click(getRow(canvasElement, 'Legacy Tools'))
+    await waitFor(() =>
+      expect(canvas.getByTestId('last-action').textContent).toBe('legacy:legacy-tools'),
+    )
+
+    // Right-clicking a row marks it a favourite, which the grid re-renders.
+    fireEvent.contextMenu(getRow(canvasElement, 'Fleet Viewer'))
+    const favourite = await within(document.body).findByText(i18next.t('setting:Favorite'))
+    await userEvent.click(favourite)
+    await waitFor(() =>
+      expect(
+        getRow(canvasElement, 'Fleet Viewer').querySelector('[data-icon="star"]'),
+      ).not.toBeNull(),
+    )
+  },
+  render: () => <ContentHarness />,
+} satisfies Story
+
+export const Empty = {
+  parameters: {
+    a11y: {
+      // Production renders a NonIdealState (h4 heading) directly inside the
+      // Menu's role="menu" list, which axe reports as aria-required-children.
+      // Legacy markup, left as-is.
+      test: 'todo',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.getByText(i18next.t('setting:No plugin found'))).toBeVisible()
+    expect(canvas.getByText(i18next.t('setting:Install plugins in settings'))).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <PluginDropdownContent
+        plugins={[]}
+        activeMainTab=""
+        isWindowMode={() => false}
+        onOpenWindow={() => undefined}
+        onSelectTab={() => undefined}
+        handlePluginPin={() => undefined}
+      />
+    </Frame>
+  ),
+} satisfies Story
