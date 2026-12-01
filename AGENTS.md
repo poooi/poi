@@ -45,6 +45,8 @@ poi is an Electron-based game assistant for Kantai Collection (KanColle). It use
 - **ESLint** with Prettier for code formatting
 - **npm** as the package manager
 
+KanColle itself offers very limited accessibility support, so accessibility (a11y) is a low priority for poi.
+
 ## Project Structure
 
 ### Key Directories
