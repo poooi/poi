@@ -14,6 +14,10 @@ const Frame = styled.div`
   width: 580px;
 `
 
+const expectEnglishMainLabel = (key: string) => {
+  expect(i18next.getResource('en-US', 'main', key)).toBe(key)
+}
+
 const base = createMockAirbase({
   api_action_kind: AirbaseActionKind.Sortie,
   api_area_id: 6,
@@ -203,6 +207,8 @@ export const AirDefenseMode = {
   play: async ({ canvasElement }) => {
     await expectIconsLoaded(canvasElement)
 
+    expectEnglishMainLabel('Defense')
+
     const tag = getStatusTag(canvasElement)
     expect(tag).toHaveTextContent(i18next.t('main:Defense'))
     expect(tag).toHaveClass('bp6-intent-warning')
@@ -226,6 +232,8 @@ export const FatiguedAndDepleted = {
 
     // Retreat keeps the third action tag covered while the squadron shows
     // fatigue glow, relocation opacity, and depleted slot counts.
+    expectEnglishMainLabel('Retreat')
+
     const tag = getStatusTag(canvasElement)
     expect(tag).toHaveTextContent(i18next.t('main:Retreat'))
     expect(tag).toHaveClass('bp6-intent-primary')
@@ -263,6 +271,8 @@ export const CompactMode = {
   },
   play: async ({ canvasElement }) => {
     await expectIconsLoaded(canvasElement)
+
+    expectEnglishMainLabel('Rest')
 
     const tag = getStatusTag(canvasElement)
     expect(tag).toHaveTextContent(i18next.t('main:Rest'))

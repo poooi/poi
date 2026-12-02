@@ -196,12 +196,9 @@ const getTooltipLabels = (): string[] =>
     (label) => label.textContent ?? '',
   )
 
-// Production renders these labels through <Trans>. The en-US locale is missing
-// the Fatigued / Relocating entries, so react-i18next leaves the namespaced key
-// in the DOM there; other locales translate it. Mirror that lookup so the
-// assertion stays locale-safe without hiding the missing-translation gap.
-const mainLabel = (key: string): string =>
-  i18next.exists(`main:${key}`) ? i18next.t(`main:${key}`) : `main:${key}`
+const expectEnglishMainLabel = (key: string) => {
+  expect(i18next.getResource('en-US', 'main', key)).toBe(key)
+}
 
 const meta = {
   args: {
@@ -235,8 +232,7 @@ export const Available = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      const labels = getTooltipLabels()
-      expect(labels).toContain(mainLabel('Ready'))
+      expect(getTooltipLabels()).toContain(i18next.t('main:Ready'))
     })
     // The area name comes from the resources namespace; keep the active locale
     // in the expectation instead of hardcoding Japanese.
@@ -282,7 +278,7 @@ export const NeedsSupply = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      expect(getTooltipLabels()).toContain(mainLabel('Resupply Needed'))
+      expect(getTooltipLabels()).toContain(i18next.t('main:Resupply Needed'))
     })
   },
   render: renderButton,
@@ -307,14 +303,21 @@ export const LandbaseButtonStates = {
     expect(buttons[0]).toHaveClass('bp6-intent-danger')
     expect(buttons[2]).toBeDisabled()
 
+    expectEnglishMainLabel('Fatigued')
+    expectEnglishMainLabel('Relocating')
+
     await userEvent.hover(buttons[0])
     await waitFor(() => {
       const labels = getTooltipLabels()
-      expect(labels).toContain(mainLabel('Ready'))
-      expect(labels).toContain(mainLabel('Resupply Needed'))
-      expect(labels).toContain(mainLabel('Fatigued'))
-      expect(labels).toContain(mainLabel('Relocating'))
-      expect(labels).toContain(mainLabel('Empty Slot'))
+      expect(labels).toEqual(
+        expect.arrayContaining([
+          i18next.t('main:Ready'),
+          i18next.t('main:Resupply Needed'),
+          i18next.t('main:Fatigued'),
+          i18next.t('main:Relocating'),
+          i18next.t('main:Empty Slot'),
+        ]),
+      )
     })
     expect(document.body.textContent).toContain(`[6] ${i18next.t('resources:中部海域')}`)
 

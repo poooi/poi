@@ -1,6 +1,6 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Intent, Tag } from '@blueprintjs/core'
+import { Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
 import React, { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -20,7 +20,7 @@ export const OASWIndicator = memo(({ shipId }: OASWIndicatorProps) => {
       createSelector(
         [shipDataSelectorFactory(shipId), shipEquipDataSelectorFactory(shipId)],
         (shipPair, _equips = []) => {
-          if (!shipPair) return false
+          if (!shipPair) return { asw: 0, eligible: false }
           const [_ship, $ship] = shipPair
           const ship = { ...$ship, ..._ship }
           const equips = _equips
@@ -29,18 +29,23 @@ export const OASWIndicator = memo(({ shipId }: OASWIndicatorProps) => {
               const [_e, $e] = e
               return { ...$e, ..._e }
             })
-          return isOASW(ship, equips)
+          return {
+            asw: ship.api_taisen?.[0] ?? 0,
+            eligible: isOASW(ship, equips),
+          }
         },
       ),
     [shipId],
   )
-  const oasw = useSelector((state: RootState) => selector(state))
+  const { asw, eligible } = useSelector((state: RootState) => selector(state))
 
-  return oasw ? (
+  return eligible ? (
     <ShipLabel className="ship-skill-indicator ship-oasw" isTag>
-      <Tag minimal intent={Intent.PRIMARY}>
-        {t('main:OASW')}
-      </Tag>
+      <Tooltip position={Position.TOP} content={t('main:OASW Eligible', { asw })}>
+        <Tag minimal intent={Intent.PRIMARY}>
+          {t('main:OASW')}
+        </Tag>
+      </Tooltip>
     </ShipLabel>
   ) : null
 })

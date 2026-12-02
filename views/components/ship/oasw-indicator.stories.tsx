@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
@@ -34,9 +34,13 @@ export const OASWEligible = {
     expect(tag).toHaveTextContent(i18next.t('main:OASW'))
     expect(tag).toHaveClass('bp6-intent-primary')
 
-    // Product gap (poi#2775): unlike AACI and AAPB, the OASW badge has no
-    // Tooltip in production (`oasw-indicator.tsx`), so there is no detail
-    // popover to assert. Preserve the badge-only behaviour.
+    if (!(tag instanceof HTMLElement)) return
+    await userEvent.hover(tag)
+    await waitFor(() => {
+      expect(
+        within(document.body).getByText(i18next.t('main:OASW Eligible', { asw: 105 })),
+      ).toBeVisible()
+    })
   },
 } satisfies Story
 
@@ -45,7 +49,8 @@ export const OASWNotEligible = {
     shipId: 3,
   },
   play: async ({ canvasElement }) => {
-    // Akagi Kai Ni has no sonar or ASW aircraft equipped.
+    // Akagi Kai Ni has no sonar or ASW aircraft equipped, so the badge and its
+    // hover detail stay absent.
     expect(canvasElement.querySelector('.ship-oasw')).toBeNull()
     expect(within(canvasElement).queryByText(i18next.t('main:OASW'))).toBeNull()
   },

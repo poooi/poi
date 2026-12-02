@@ -167,6 +167,48 @@ const hoverTooltip = async (target: Element | null, matcher: TextMatch): Promise
   return getTooltipContaining(matcher)
 }
 
+// Hover the element a real cursor would hit at the target's centre. This keeps
+// larger overlays from silently covering a field while userEvent.hover still
+// dispatches directly onto the covered target.
+const getHitTestedElement = async (
+  target: Element | null,
+  expectedSelector: string,
+): Promise<HTMLElement> => {
+  expect(target).toBeInstanceOf(HTMLElement)
+  if (!(target instanceof HTMLElement)) throw new Error('hit-test target was not rendered')
+  target.scrollIntoView({ block: 'center', inline: 'center' })
+
+  const hitRef: { current: Element | null } = { current: null }
+  await waitFor(() => {
+    const rect = target.getBoundingClientRect()
+    expect(rect.width).toBeGreaterThan(0)
+    expect(rect.height).toBeGreaterThan(0)
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(window.innerWidth)
+    expect(y).toBeLessThanOrEqual(window.innerHeight)
+    const hit = document.elementFromPoint(x, y)
+    hitRef.current = hit
+    expect(hit).toBeInstanceOf(HTMLElement)
+    if (!(hit instanceof HTMLElement)) return
+    expect(hit.closest(expectedSelector)).toBeInstanceOf(HTMLElement)
+  })
+  const hit = hitRef.current
+  if (!(hit instanceof HTMLElement)) throw new Error('no element was hit-tested')
+  return hit
+}
+
+const hoverHitTestedTooltip = async (
+  target: Element | null,
+  expectedSelector: string,
+  matcher: TextMatch,
+): Promise<HTMLElement> => {
+  const hit = await getHitTestedElement(target, expectedSelector)
+  return hoverTooltip(hit, matcher)
+}
+
 export const HealthySparkled = {
   parameters: {
     a11y: {
@@ -183,8 +225,11 @@ export const HealthySparkled = {
     expect(canvas.getByText(i18next.t('resources:秋月改'))).toBeVisible()
     expect(within(row).getByText('37 / 37')).toBeVisible()
     expect(within(row).getByText('85')).toBeVisible()
+    expect(within(row).getByText(i18next.t('main:Lv', { level: 99 }))).toBeVisible()
     expect(row.querySelector('.ship-cond.poi-ship-cond-53')).toBeInstanceOf(HTMLElement)
-    expect(row.querySelector('.ship-exp')?.textContent).toContain('29011')
+    expect(row.querySelector('.ship-exp')?.textContent).toBe(
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
 
     // Akizuki Kai's real loadout is AACI and OASW capable.
     expect(within(row).getByText(i18next.t('main:AACI'))).toBeVisible()
@@ -192,6 +237,32 @@ export const HealthySparkled = {
 
     // Sparkled, fully supplied and untagged: no status label is shown.
     expect(row.querySelectorAll('.status-label .bp6-tag')).toHaveLength(0)
+
+    // HP, experience and condition each expose their own detail tooltip. Resolve
+    // each target through elementFromPoint so the always-mounted repair overlay
+    // cannot silently cover the field tooltip.
+    const hpTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-hp'),
+      '.ship-hp',
+      i18next.t('main:HP'),
+    )
+    expect(hpTip.textContent).toContain('37 / 37')
+
+    const expTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-exp'),
+      '.ship-exp',
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
+    expect(expTip.textContent).toContain(i18next.t('main:Lv', { level: 99 }))
+    expect(expTip.textContent).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
+    expect(expTip.textContent).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
+
+    const condTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-cond'),
+      '.ship-cond',
+      i18next.t('main:Morale'),
+    )
+    expect(condTip.textContent).toContain('85')
 
     await expectImagesLoaded(row)
   },
@@ -229,6 +300,22 @@ export const HeavyDamage = {
     const statusTip = await hoverTooltip(statusTags[0], i18next.t('main:Resupply Needed'))
     expect(statusTip.textContent).toContain(i18next.t('main:Resupply Needed'))
     expect(statusTip.textContent).toContain(getEventShipTagDescription())
+
+    // The disabled repair overlay must not intercept the damaged row's fields.
+    const hpTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-hp'),
+      '.ship-hp',
+      i18next.t('main:HP'),
+    )
+    expect(hpTip.textContent).toContain('12 / 98')
+    expect(hpTip.textContent).not.toContain(i18next.t('main:Repair Time'))
+
+    const condTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-cond'),
+      '.ship-cond',
+      i18next.t('main:Morale'),
+    )
+    expect(condTip.textContent).toContain('20')
 
     // Fuel / ammo tooltips include the resupply penalty for a Lv.125 ship.
     const [fuelBar, ammoBar] = Array.from(row.querySelectorAll('.ship-fb-item'))
@@ -282,8 +369,32 @@ export const RepairingAndResupplyNeeded = {
     expect(statusTip.textContent).toContain(i18next.t('main:Repairing'))
     expect(statusTip.textContent).toContain(i18next.t('main:Resupply Needed'))
 
-    // HP / cond share the production repair-time overlay while the ship is in dock.
-    const repairTip = await hoverTooltip(row.querySelector('.ship-stat'), '01:30:00')
+    // Damaged rows keep both the field-specific details and the repair time.
+    // HP and condition are hit-tested above the overlay, while the progress bar
+    // still exposes the overlay itself.
+    const hpTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-hp'),
+      '.ship-hp',
+      i18next.t('main:HP'),
+    )
+    expect(hpTip.textContent).toContain('60 / 81')
+    expect(hpTip.textContent).toContain(i18next.t('main:Repair Time'))
+    expect(hpTip.textContent).toContain('01:30:00')
+
+    const condTip = await hoverHitTestedTooltip(
+      row.querySelector('.ship-cond'),
+      '.ship-cond',
+      i18next.t('main:Morale'),
+    )
+    expect(condTip.textContent).toContain('49')
+    expect(condTip.textContent).toContain(i18next.t('main:Repair Time'))
+    expect(condTip.textContent).toContain('01:30:00')
+
+    const repairTip = await hoverHitTestedTooltip(
+      row.querySelector('.hp-progress'),
+      '.ship-stat',
+      '01:30:00',
+    )
     expect(repairTip.textContent).toContain(i18next.t('main:Repair Time'))
 
     await expectImagesLoaded(row)
@@ -393,7 +504,10 @@ export const WithAvatarToggle = {
     // Without the avatar the same row shows the name and exp columns again.
     expect(plainRow.querySelector('.ship-avatar')).toBeNull()
     expect(within(plainRow).getByText(i18next.t('resources:秋月改'))).toBeVisible()
-    expect(plainRow.querySelector('.ship-exp')?.textContent).toContain('29011')
+    expect(within(plainRow).getByText(i18next.t('main:Lv', { level: 99 }))).toBeVisible()
+    expect(plainRow.querySelector('.ship-exp')?.textContent).toBe(
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
 
     // The compact row's tooltip is the production replacement for the hidden
     // name / exp columns.
@@ -401,8 +515,9 @@ export const WithAvatarToggle = {
       avatarRow.querySelector('.ship-basic'),
       i18next.t('resources:秋月改'),
     )
-    expect(tooltip.textContent).toContain('29011')
-    expect(tooltip.textContent).toContain('99')
+    expect(tooltip.textContent).toContain(i18next.t('main:Lv', { level: 99 }))
+    expect(tooltip.textContent).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
+    expect(tooltip.textContent).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
 
     await expectImagesLoaded(avatarRow)
     await expectImagesLoaded(plainRow)

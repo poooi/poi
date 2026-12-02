@@ -16,6 +16,7 @@ import {
   ShipCond,
   ShipFB,
   ShipHP,
+  ShipHPTooltip,
   ShipHPProgress,
   ShipIndicators,
   ShipItem,
@@ -24,6 +25,7 @@ import {
   ShipSlot,
   ShipStatWToolTip,
   ShipSubText,
+  ShipSubTextTooltip,
   StatusLabelContainer,
   ShipStatusContainer,
 } from 'views/components/ship-parts/styled-components'
@@ -125,9 +127,38 @@ export const ShipRow = memo(
           ` (-${Math.max(1, Math.floor((apiBullMax - apiBull) * (apiLv > 99 ? 0.85 : 1)))})`}
       </span>
     )
+    const repairTip =
+      apiNdockTime > 0 ? (
+        <div>
+          {t('main:Repair Time')}: {resolveTime(apiNdockTime / 1000)}
+        </div>
+      ) : null
+    const hpTip = (
+      <div>
+        <div>
+          {t('main:HP')}: {apiNowhp} / {apiMaxhp}
+        </div>
+        {repairTip}
+      </div>
+    )
+    const expTip = (
+      <div>
+        <div>{t('main:Lv', { level: apiLv || '??' })}</div>
+        {apiExp[0] > 0 && <div>{t('main:TotalExp', { exp: apiExp[0] })}</div>}
+        {apiExp[1] > 0 && <div>{t('main:NextExp', { nextExp: apiExp[1] })}</div>}
+      </div>
+    )
+    const condTip = (
+      <div>
+        <div>
+          {t('main:Morale')}: {apiCond}
+        </div>
+        {repairTip}
+      </div>
+    )
     const shipBasicContent = (
       <>
-        <span className="ship-lv">Lv. {apiLv || '??'}</span>
+        <span className="ship-lv">{t('main:Lv', { level: apiLv || '??' })}</span>
         <ShipLabel className="ship-type">
           {$shipTypes[apiStype]?.api_name ? t(`resources:${$shipTypes[apiStype].api_name}`) : '??'}
         </ShipLabel>
@@ -157,9 +188,9 @@ export const ShipRow = memo(
         content={
           <div className="ship-tooltip-info">
             <div>{apiName ? t(`resources:${apiName}`) : '??'}</div>
-            <div>
-              Lv. {apiLv || '??'} Next. {apiExp[1]}
-            </div>
+            <div>{t('main:Lv', { level: apiLv || '??' })}</div>
+            {apiExp[0] > 0 && <div>{t('main:TotalExp', { exp: apiExp[0] })}</div>}
+            {apiExp[1] > 0 && <div>{t('main:NextExp', { nextExp: apiExp[1] })}</div>}
           </div>
         }
       >
@@ -203,22 +234,28 @@ export const ShipRow = memo(
               <ShipName className="ship-name" avatar={enableAvatar}>
                 {apiName ? t(`resources:${apiName}`, { keySeparator: 'chiba' }) : '??'}
               </ShipName>
-              <ShipSubText className="ship-exp" avatar={enableAvatar}>
-                Next. {apiExp[1]}
-              </ShipSubText>
+              <ShipSubTextTooltip content={expTip} position={Position.TOP} targetTagName="div">
+                <ShipSubText className="ship-exp" avatar={enableAvatar}>
+                  {t('main:NextExp', { nextExp: apiExp[1] })}
+                </ShipSubText>
+              </ShipSubTextTooltip>
             </>
           )}
 
-          <ShipHP className="ship-hp" style={labelStatusStyle}>
-            {apiNowhp} / {apiMaxhp}
-          </ShipHP>
+          <ShipHPTooltip content={hpTip} position={Position.TOP}>
+            <ShipHP className="ship-hp" style={labelStatusStyle}>
+              {apiNowhp} / {apiMaxhp}
+            </ShipHP>
+          </ShipHPTooltip>
 
           <StatusLabelContainer className="status-label">
             <StatusLabel label={labelStatus} />
           </StatusLabelContainer>
 
           <ShipStatusContainer className="status-cond" style={labelStatusStyle}>
-            <ShipCond className={`ship-cond ${getCondStyle(apiCond)}`}>{apiCond}</ShipCond>
+            <Tooltip content={condTip} position={Position.TOP}>
+              <ShipCond className={`ship-cond ${getCondStyle(apiCond)}`}>{apiCond}</ShipCond>
+            </Tooltip>
           </ShipStatusContainer>
 
           <ShipHPProgress className="hp-progress" style={labelStatusStyle}>
