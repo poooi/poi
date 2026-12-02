@@ -50,7 +50,6 @@ export default defineConfig({
           browser: {
             api: {
               host: '127.0.0.1',
-              port: 64000,
             },
             enabled: true,
             headless: true,

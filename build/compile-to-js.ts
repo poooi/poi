@@ -12,6 +12,13 @@ const changeExt = (srcPath: string, ext: string) => {
   return path.join(srcDir, srcBasename + ext)
 }
 
+// Root-level TypeScript tool configs (vitest.config.ts, vite.config.ts,
+// playwright.config.ts, ...) are never application sources. Keep them out of
+// stage 1 without excluding application entry points such as app.ts.
+const isRootLevelToolConfig = (appDir: string, filePath: string): boolean =>
+  path.resolve(path.dirname(filePath)) === path.resolve(appDir) &&
+  /\.config\.tsx?$/i.test(path.basename(filePath))
+
 const compileToJs = (appDir: string, dontRemove: boolean) => {
   log(`Compiling ${appDir}`)
   const targetExts = ['.es', '.ts', '.tsx']
@@ -29,7 +36,7 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
     ],
   }
 
-  const skippedFilePatterns = [/\.stories\.[jt]sx?$/, /(^|[\\/])vitest\.config\.ts$/]
+  const skippedFilePatterns = [/\.stories\.[jt]sx?$/]
 
   // `overrides` carries the preset-react config (scoped away from plain .ts files).
   // Its external-plugin-files entry never matches here: staged files live under
@@ -42,7 +49,9 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
     walker.on('file', (root, fileStats, next) => {
       const extname = path.extname(fileStats.name).toLowerCase()
       const relativePath = path.join(root, fileStats.name)
-      const skipped = skippedFilePatterns.some((pattern) => pattern.test(relativePath))
+      const skipped =
+        skippedFilePatterns.some((pattern) => pattern.test(relativePath)) ||
+        isRootLevelToolConfig(appDir, relativePath)
       if (!skipped && targetExts.includes(extname)) {
         tasks.push(async () => {
           const srcPath = path.join(root, fileStats.name)

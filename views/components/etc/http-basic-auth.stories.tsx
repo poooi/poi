@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Button } from '@blueprintjs/core'
 import React from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import i18next from 'views/env-parts/i18next'
 
-import { emitRendererEvent } from '../../../.storybook/shims/electron'
+import { emitRendererEvent, ipcRenderer } from '../../../.storybook/shims/electron'
 import BasicAuth from './http-basic-auth'
 
 const Harness = styled.div`
@@ -32,6 +32,10 @@ const getDialog = (): HTMLElement => {
   return dialog
 }
 
+const waitForClosedDialog = async (): Promise<void> => {
+  await waitFor(() => expect(document.body.querySelector('.bp6-dialog')).toBeNull())
+}
+
 const openDialog = async (canvasElement: HTMLElement): Promise<HTMLElement> => {
   await userEvent.click(
     within(canvasElement).getByRole('button', { name: 'Simulate authentication request' }),
@@ -47,6 +51,23 @@ const openDialog = async (canvasElement: HTMLElement): Promise<HTMLElement> => {
 const getInputs = (dialog: HTMLElement) => {
   const username = within(dialog).getByPlaceholderText(i18next.t('others:Username'))
   const password = within(dialog).getByPlaceholderText(i18next.t('others:Password'))
+  expect(username).toBeInstanceOf(HTMLInputElement)
+  expect(password).toBeInstanceOf(HTMLInputElement)
+  if (!(username instanceof HTMLInputElement) || !(password instanceof HTMLInputElement)) {
+    throw new Error('basic-auth inputs not rendered')
+  }
+  return { password, username }
+}
+
+const CREDENTIAL_USER = 'teitoku'
+const CREDENTIAL_PASSWORD = 'secret'
+
+const fillCredentials = async (dialog: HTMLElement) => {
+  const { password, username } = getInputs(dialog)
+  await userEvent.type(username, CREDENTIAL_USER)
+  await userEvent.type(password, CREDENTIAL_PASSWORD)
+  expect(username.value).toBe(CREDENTIAL_USER)
+  expect(password.value).toBe(CREDENTIAL_PASSWORD)
   return { password, username }
 }
 
@@ -61,7 +82,7 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const SubmitCredentials = {
+export const OpenPrompt = {
   parameters: {
     a11y: {
       // Production FormGroup labels are not associated with their inputs and
@@ -75,24 +96,78 @@ export const SubmitCredentials = {
     expect(within(dialog).getByText(i18next.t('others:Website requires login'))).toBeVisible()
 
     const { password, username } = getInputs(dialog)
-    expect(username).toBeInstanceOf(HTMLInputElement)
-    expect(password).toBeInstanceOf(HTMLInputElement)
-    if (!(username instanceof HTMLInputElement) || !(password instanceof HTMLInputElement)) return
+    expect(username.value).toBe('')
+    expect(password.value).toBe('')
     expect(password.type).toBe('password')
+  },
+  render: () => <HttpBasicAuthHarness />,
+} satisfies Story
 
-    await userEvent.type(username, 'teitoku')
-    await userEvent.type(password, 'secret')
-    expect(username.value).toBe('teitoku')
-    expect(password.value).toBe('secret')
+export const FilledCredentials = {
+  parameters: {
+    a11y: {
+      // Same production label association issue as OpenPrompt.
+      test: 'todo',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await openDialog(canvasElement)
+    await fillCredentials(dialog)
+  },
+  render: () => <HttpBasicAuthHarness />,
+} satisfies Story
 
-    await userEvent.click(within(dialog).getByRole('button', { name: i18next.t('others:Confirm') }))
-    await waitFor(() => expect(document.body.querySelector('.bp6-dialog')).toBeNull())
+export const ClosedIdle = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
 
-    // Submitting clears the fields, so the next request starts empty.
-    const reopened = await openDialog(canvasElement)
-    const inputs = getInputs(reopened)
-    expect(inputs.username).toHaveProperty('value', '')
-    expect(inputs.password).toHaveProperty('value', '')
+    expect(
+      canvas.getByRole('button', { name: 'Simulate authentication request' }),
+    ).toBeVisible()
+    expect(document.body.querySelector('.bp6-dialog')).toBeNull()
+    expect(
+      within(document.body).queryByText(i18next.t('others:Website requires login')),
+    ).toBeNull()
+  },
+  render: () => <HttpBasicAuthHarness />,
+} satisfies Story
+
+export const SubmitCredentials = {
+  parameters: {
+    a11y: {
+      // Same production label association issue as OpenPrompt.
+      test: 'todo',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const sendSpy = spyOn(ipcRenderer, 'send')
+
+    try {
+      const dialog = await openDialog(canvasElement)
+      await fillCredentials(dialog)
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: i18next.t('others:Confirm') }),
+      )
+      await waitForClosedDialog()
+
+      // Submitting hands the credentials to the main process, then clears the
+      // fields so the next request starts empty.
+      await waitFor(() =>
+        expect(sendSpy).toHaveBeenCalledWith(
+          'basic-auth-info',
+          CREDENTIAL_USER,
+          CREDENTIAL_PASSWORD,
+        ),
+      )
+
+      const reopened = await openDialog(canvasElement)
+      const inputs = getInputs(reopened)
+      expect(inputs.username.value).toBe('')
+      expect(inputs.password.value).toBe('')
+    } finally {
+      sendSpy.mockRestore()
+    }
   },
   render: () => <HttpBasicAuthHarness />,
 } satisfies Story
@@ -100,25 +175,23 @@ export const SubmitCredentials = {
 export const CancelKeepsCredentials = {
   parameters: {
     a11y: {
-      // Same production label association issue as SubmitCredentials.
+      // Same production label association issue as OpenPrompt.
       test: 'todo',
     },
   },
   play: async ({ canvasElement }) => {
     const dialog = await openDialog(canvasElement)
-    const { password, username } = getInputs(dialog)
-    await userEvent.type(username, 'teitoku')
-    await userEvent.type(password, 'secret')
+    await fillCredentials(dialog)
 
     await userEvent.click(within(dialog).getByRole('button', { name: i18next.t('others:Cancel') }))
-    await waitFor(() => expect(document.body.querySelector('.bp6-dialog')).toBeNull())
+    await waitForClosedDialog()
 
     // Cancelling only dismisses the prompt; the typed values are still there if
     // the site asks again.
     const reopened = await openDialog(canvasElement)
     const inputs = getInputs(reopened)
-    expect(inputs.username).toHaveProperty('value', 'teitoku')
-    expect(inputs.password).toHaveProperty('value', 'secret')
+    expect(inputs.username.value).toBe(CREDENTIAL_USER)
+    expect(inputs.password.value).toBe(CREDENTIAL_PASSWORD)
   },
   render: () => <HttpBasicAuthHarness />,
 } satisfies Story
