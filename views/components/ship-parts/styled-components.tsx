@@ -335,6 +335,7 @@ export const ShipHPTooltip = styled(Tooltip)`
   grid-column: 3 / 4;
   grid-row: 2 / 4;
   align-self: flex-end;
+  z-index: 101;
 `
 
 export const ShipStatWToolTip = styled(Tooltip)`
@@ -366,6 +367,7 @@ export const ShipStatusContainer = styled.div`
   grid-column: 5 / 6;
   grid-row: 2 / 4;
   place-self: flex-end flex-end;
+  z-index: 101;
 `
 
 export const ShipHPProgress = styled.div`

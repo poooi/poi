@@ -127,9 +127,18 @@ export const ShipRow = memo(
           ` (-${Math.max(1, Math.floor((apiBullMax - apiBull) * (apiLv > 99 ? 0.85 : 1)))})`}
       </span>
     )
+    const repairTip =
+      apiNdockTime > 0 ? (
+        <div>
+          {t('main:Repair Time')}: {resolveTime(apiNdockTime / 1000)}
+        </div>
+      ) : null
     const hpTip = (
       <div>
-        {t('main:HP')}: {apiNowhp} / {apiMaxhp}
+        <div>
+          {t('main:HP')}: {apiNowhp} / {apiMaxhp}
+        </div>
+        {repairTip}
       </div>
     )
     const expTip = (
@@ -141,7 +150,10 @@ export const ShipRow = memo(
     )
     const condTip = (
       <div>
-        {t('main:Morale')}: {apiCond}
+        <div>
+          {t('main:Morale')}: {apiCond}
+        </div>
+        {repairTip}
       </div>
     )
     const shipBasicContent = (
