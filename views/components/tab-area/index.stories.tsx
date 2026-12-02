@@ -106,7 +106,8 @@ export const DoubleTabbedDefault = {
     expect(canvas.getByRole('tab', { name: i18next.t('main:Overview') })).toBeVisible()
     expect(canvas.getByRole('tab', { name: i18next.t('main:Fleet') })).toBeVisible()
     expect(canvas.getByRole('tab', { name: i18next.t('setting:Settings') })).toBeVisible()
-    expect(canvas.getByRole('button', { name: 'Dashboard' })).toBeVisible()
+    const pluginButton = canvas.getByRole('button', { name: 'Dashboard' })
+    expect(pluginButton).toBeVisible()
     expect(canvas.getByText('Dashboard plugin content')).toBeVisible()
     expect(getPositionerVisibility(getPane(canvasElement, '.main-view'))).toBe('visible')
 
@@ -122,13 +123,20 @@ export const DoubleTabbedDefault = {
     expect(canvas.getByText('Dashboard plugin content')).toBeVisible()
 
     // The right drawer switches only the plugin side of the double layout.
-    await userEvent.click(canvas.getByRole('button', { name: 'Dashboard' }))
+    await userEvent.click(pluginButton)
     await waitFor(() =>
       expect(
         canvas.getByText(i18next.t('main:Right-click a plugin for more options')),
       ).toBeVisible(),
     )
-    await userEvent.click(canvas.getByText('Quest Tracker'))
+    // The composed shell also mounts the hidden Settings pane, which lists the
+    // same plugins. Scope the click to the right panel's open menu and use its
+    // menuitem instead of matching the plugin name anywhere in the document.
+    const pluginPanel = pluginButton.closest('.poi-tab-container')
+    expect(pluginPanel).toBeInstanceOf(HTMLElement)
+    if (!(pluginPanel instanceof HTMLElement)) throw new Error('right panel not rendered')
+    const pluginMenu = within(pluginPanel).getByRole('menu')
+    await userEvent.click(within(pluginMenu).getByRole('menuitem', { name: 'Quest Tracker' }))
     await waitFor(() => expect(getStore('ui.activePluginName')).toBe(questsPlugin.id))
     await waitFor(() => expect(canvas.getByText('Quest tracker content')).toBeVisible())
     expect(getStore('ui.activeMainTab')).toBe('ship-view')
