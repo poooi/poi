@@ -65,6 +65,8 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
         { find: /^path$/, replacement: path.join(shims, 'path.ts') },
         { find: /^cson$/, replacement: path.join(shims, 'cson.ts') },
         { find: /^glob$/, replacement: path.join(shims, 'glob.ts') },
+        { find: /^assert$/, replacement: path.join(shims, 'assert.ts') },
+        { find: /^node:assert$/, replacement: path.join(shims, 'assert.ts') },
         { find: /^node-fetch$/, replacement: path.join(shims, 'node-fetch.ts') },
         { find: /^crypto$/, replacement: path.join(shims, 'crypto.ts') },
         { find: /^os-name$/, replacement: path.join(shims, 'node-fallbacks.ts') },
@@ -88,19 +90,19 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
       // them here as well as in shims/globals so a story chunk that is loaded
       // before the preview module cannot crash on `process is not defined`.
       global: 'globalThis',
-      process: JSON.stringify({
+      process: `({
         arch: 'x64',
-        env: {
-          NODE_ENV: process.env.NODE_ENV ?? 'development',
-        },
+        cwd: () => '/',
+        env: { NODE_ENV: ${JSON.stringify(process.env.NODE_ENV ?? 'development')} },
         platform: 'win32',
+        version: '22.18.0',
         versions: {
           chrome: '142.0.0.0',
           electron: '44.0.0',
           node: '22.18.0',
           react: '18.3.1',
         },
-      }),
+      })`,
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime', 'styled-components'],
