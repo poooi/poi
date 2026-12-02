@@ -239,6 +239,7 @@ const ShipResultRow = ({
   shipTagColor,
   inRepair,
   onSearchEquips,
+  active,
 }: {
   entry: ShipEntry
   position: SelectorPosition | RemodelPosition | undefined
@@ -247,6 +248,7 @@ const ShipResultRow = ({
   shipTagColor: string[]
   inRepair: boolean
   onSearchEquips: (entry: ShipEntry) => void
+  active: boolean
 }) => {
   const { t } = useTranslation('main')
   const { ship, $ship } = entry
@@ -257,7 +259,11 @@ const ShipResultRow = ({
   const labelStatusStyle = getStatusStyle(labelStatus)
 
   return (
-    <ResultRow>
+    <ResultRow
+      $active={active}
+      aria-current={active ? 'true' : undefined}
+      data-global-search-active={active ? 'true' : undefined}
+    >
       <ShipTile $avatar={enableAvatar}>
         {enableAvatar && (
           <>
@@ -346,7 +352,12 @@ const GlobalSearchPanel = ({
   const [airbaseTab, setAirbaseTab] = useState(0)
   const [equipScope, setEquipScope] = useState<EquipScope | null>(initialEquipScope ?? null)
   const [equipSlot, setEquipSlot] = useState<SlotTarget | null>(null)
+  // The highlighted row is stored by result identity rather than index: editing
+  // the query or changing a filter can remove rows above it, and the highlight
+  // should stay on the result the user can actually see (or disappear with it).
+  const [activeKey, setActiveKey] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   const shipEntries = useSelector(shipEntriesSelector)
   const equipEntries = useSelector(equipEntriesSelector)
@@ -487,6 +498,7 @@ const GlobalSearchPanel = ({
   const changeMode = useCallback(
     (next: string) => {
       if (!isSearchMode(next)) return
+      setActiveKey(null)
       setQuery('')
       setMode(next)
     },
@@ -494,6 +506,7 @@ const GlobalSearchPanel = ({
   )
 
   const searchEquipsFor = useCallback((entry: ShipEntry) => {
+    setActiveKey(null)
     setEquipScope({
       shipMstId: entry.$ship.api_id,
       shipMemId: entry.ship.api_id,
@@ -514,8 +527,77 @@ const GlobalSearchPanel = ({
   const results = mode === 'ship' ? shipResults : airbaseScene ? airbaseResults : equipResults
   const allTabsOn = activeTabs.length === allTabIds.length
 
+  const resultKeys = useMemo((): string[] => {
+    if (mode === 'ship') return shipResults.map(({ entry }) => `ship:${entry.ship.api_id}`)
+    if (airbaseScene) return airbaseResults.map(({ entry }) => `equip:${entry.equip.api_id}`)
+    return equipResults.map(({ entry }) => `equip:${entry.equip.api_id}`)
+  }, [mode, airbaseScene, shipResults, equipResults, airbaseResults])
+
+  const highlightedIndex = useMemo(
+    () => (activeKey == null ? -1 : resultKeys.indexOf(activeKey)),
+    [activeKey, resultKeys],
+  )
+
+  // The caret stays in the search box while the list is navigated, so keep the
+  // highlighted row in view as the selection moves below the fold.
+  useEffect(() => {
+    if (highlightedIndex < 0) return
+    panelRef.current
+      ?.querySelector<HTMLElement>('[data-global-search-active="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [highlightedIndex, activeKey])
+
+  const moveHighlight = useCallback(
+    (delta: number) => {
+      if (resultKeys.length === 0) return
+      const next =
+        highlightedIndex < 0
+          ? delta > 0
+            ? 0
+            : resultKeys.length - 1
+          : (highlightedIndex + delta + resultKeys.length) % resultKeys.length
+      setActiveKey(resultKeys[next] ?? null)
+    },
+    [highlightedIndex, resultKeys],
+  )
+
+  /**
+   * Runs the highlighted row's existing action. Only ship rows have one: the
+   * same equipment lookup as the row's button. Equipment rows are a lookup aid
+   * with nothing to open, so Enter leaves them and the panel alone.
+   */
+  const activateHighlighted = useCallback((): boolean => {
+    if (highlightedIndex < 0 || mode !== 'ship') return false
+    const result = shipResults[highlightedIndex]
+    if (!result) return false
+    searchEquipsFor(result.entry)
+    return true
+  }, [highlightedIndex, mode, searchEquipsFor, shipResults])
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // The IME owns these keys while a candidate window is open, including the
+    // Escape that cancels it. 229 is the legacy signal Chromium still emits for
+    // the same state.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+
+    if (e.key === 'Escape') {
+      onClose()
+      return
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (resultKeys.length === 0) return
+      e.preventDefault()
+      moveHighlight(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    if (e.key === 'Enter' && activateHighlighted()) {
+      e.preventDefault()
+    }
+  }
+
   return (
     <Panel
+      ref={panelRef}
       $closing={closing}
       $noAnimation={noAnimation}
       onMouseDown={(e: React.MouseEvent) => e.stopPropagation()}
@@ -538,9 +620,7 @@ const GlobalSearchPanel = ({
             placeholder={t('main:Search by name or romaji')}
             value={query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
-            onKeyDown={(e: React.KeyboardEvent) => {
-              if (e.key === 'Escape') onClose()
-            }}
+            onKeyDown={handleSearchKeyDown}
             rightElement={
               query ? (
                 <Tooltip content={t('main:Clear search')} position={Position.TOP}>
@@ -548,6 +628,7 @@ const GlobalSearchPanel = ({
                     minimal
                     icon="small-cross"
                     onClick={() => {
+                      setActiveKey(null)
                       setQuery('')
                       inputRef.current?.focus()
                     }}
@@ -741,7 +822,7 @@ const GlobalSearchPanel = ({
         {results.length === 0 ? (
           <Empty>{t('main:No matching entry')}</Empty>
         ) : mode === 'ship' ? (
-          shipResults.map(({ entry, position }) => (
+          shipResults.map(({ entry, position }, index) => (
             <ShipResultRow
               key={entry.ship.api_id}
               entry={entry}
@@ -751,11 +832,17 @@ const GlobalSearchPanel = ({
               shipTagColor={shipTagColor}
               inRepair={inRepair.has(entry.ship.api_id)}
               onSearchEquips={searchEquipsFor}
+              active={index === highlightedIndex}
             />
           ))
         ) : !airbaseScene ? (
-          equipResults.map(({ entry, position }) => (
-            <ResultRow key={entry.equip.api_id}>
+          equipResults.map(({ entry, position }, index) => (
+            <ResultRow
+              key={entry.equip.api_id}
+              $active={index === highlightedIndex}
+              aria-current={index === highlightedIndex ? 'true' : undefined}
+              data-global-search-active={index === highlightedIndex ? 'true' : undefined}
+            >
               <RowIcon slotitemId={entry.$equip.api_type?.[3]} alt="" />
               <Name title={entry.$equip.api_name}>
                 {translateName(entry.$equip.api_name) || entry.$equip.api_name}
@@ -772,10 +859,15 @@ const GlobalSearchPanel = ({
             </ResultRow>
           ))
         ) : (
-          airbaseResults.map(({ entry, position }) => {
+          airbaseResults.map(({ entry, position }, index) => {
             const deployment = airbaseDeployments.get(entry.equip.api_id)
             return (
-              <ResultRow key={entry.equip.api_id}>
+              <ResultRow
+                key={entry.equip.api_id}
+                $active={index === highlightedIndex}
+                aria-current={index === highlightedIndex ? 'true' : undefined}
+                data-global-search-active={index === highlightedIndex ? 'true' : undefined}
+              >
                 <RowIcon slotitemId={entry.$equip.api_type?.[3]} alt="" />
                 <Name title={entry.$equip.api_name}>
                   {translateName(entry.$equip.api_name) || entry.$equip.api_name}
@@ -854,6 +946,9 @@ export const GlobalSearch = () => {
   useEffect(() => {
     if (state !== 'open') return
     const handleKeyDown = (e: KeyboardEvent) => {
+      // An open IME candidate window consumes Escape itself; dismissing the
+      // panel here would also throw away the text being composed.
+      if (e.isComposing || e.keyCode === 229) return
       if (e.key === 'Escape') handleClose()
     }
     window.addEventListener('keydown', handleKeyDown)

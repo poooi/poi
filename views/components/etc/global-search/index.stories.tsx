@@ -53,6 +53,11 @@ const withEnglishShipNames = async (run: () => Promise<void>): Promise<void> => 
 const getBackdrop = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('.global-search-backdrop')
 
+/** The row Enter would activate, once arrow-key navigation has highlighted one. */
+const getActiveResult = (canvasElement: HTMLElement): HTMLElement | null =>
+  getBackdrop(canvasElement)?.querySelector<HTMLElement>('[data-global-search-active="true"]') ??
+  null
+
 const openSearch = async (
   canvasElement: HTMLElement,
   mode: SearchMode,
@@ -216,14 +221,26 @@ export const NoMatchResult = {
 
 /**
  * The configured shortcut (CmdOrCtrl+F) opens the panel, the same shortcut
- * closes it, and Escape dismisses it from the focused search box.
- *
- * Arrow-key highlighting and Enter activation are not implemented; they are
- * tracked in poi#2764 and this story deliberately leaves that gap untouched.
+ * closes it, and Escape dismisses it from the focused search box. Arrow keys
+ * highlight a result with the caret still in the search box, Enter runs that
+ * row's existing equipment lookup, and IME composition keeps its own keys.
  */
 export const KeyboardNavigation = {
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
     const shortcut = '{Control>}f{/Control}'
+
+    await userEvent.keyboard(shortcut)
+    await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
+    const firstInput = getBackdrop(canvasElement)?.querySelector('input')
+    expect(firstInput).toBeInstanceOf(HTMLInputElement)
+    if (!(firstInput instanceof HTMLInputElement)) {
+      throw new Error('global search input not rendered')
+    }
+    await waitFor(() => expect(document.activeElement).toBe(firstInput))
+
+    await userEvent.keyboard(shortcut)
+    await waitForClosed(canvasElement)
 
     await userEvent.keyboard(shortcut)
     await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
@@ -231,15 +248,87 @@ export const KeyboardNavigation = {
     expect(input).toBeInstanceOf(HTMLInputElement)
     if (!(input instanceof HTMLInputElement)) throw new Error('global search input not rendered')
     await waitFor(() => expect(document.activeElement).toBe(input))
+    expect(getActiveResult(canvasElement)).toBeNull()
 
-    await userEvent.keyboard(shortcut)
+    // A candidate window owns ArrowDown, so the list must not move underneath
+    // the text being composed.
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+        key: 'ArrowDown',
+      }),
+    )
+    expect(getActiveResult(canvasElement)).toBeNull()
+
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(getActiveResult(canvasElement)).toBeInstanceOf(HTMLElement))
+    expect(getActiveResult(canvasElement)?.textContent).toContain(resourceName('大和改二'))
+    const highlightedRow = getActiveResult(canvasElement)
+    if (!(highlightedRow instanceof HTMLElement)) throw new Error('no highlighted search result')
+    expect(getComputedStyle(highlightedRow).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    // The same guard applies to the Enter that would otherwise confirm an IME
+    // candidate as a selection.
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+        key: 'Enter',
+      }),
+    )
+    expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement)
+    expect(getActiveResult(canvasElement)?.textContent).toContain(resourceName('大和改二'))
+
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() =>
+      expect(getActiveResult(canvasElement)?.textContent).toContain(resourceName('赤城改二')),
+    )
+
+    // Editing the query changes the result set; the highlight follows the row,
+    // so a row filtered out leaves nothing selected rather than a stale index.
+    await userEvent.type(input, '大和')
+    expect(await canvas.findByText(shownCount(1))).toBeVisible()
+    expect(getActiveResult(canvasElement)).toBeNull()
+
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() =>
+      expect(getActiveResult(canvasElement)?.textContent).toContain(resourceName('大和改二')),
+    )
+    await userEvent.keyboard('{Enter}')
+
+    await waitFor(() => {
+      expect(
+        canvas.getByText(
+          i18next.t('main:Equippable by {{name}}', { name: resourceName('大和改二') }),
+        ),
+      ).toBeVisible()
+    })
+    // Yamato Kai Ni has five normal slots and no reinforcement expansion.
+    expect(canvas.getByRole('radio', { name: '5' })).toBeInstanceOf(HTMLElement)
+    expect(canvas.queryByRole('radio', { name: i18next.t('main:Ex') })).toBeNull()
+
+    await userEvent.keyboard('{Escape}')
     await waitForClosed(canvasElement)
 
+    // With no rows there is nothing to highlight, and Enter/ArrowDown must not
+    // dismiss the panel or open a scoped search from a stale selection.
     await userEvent.keyboard(shortcut)
     await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
-    await waitFor(() =>
-      expect(getBackdrop(canvasElement)?.querySelector('input')).toBeInstanceOf(HTMLInputElement),
-    )
+    const emptyInput = getBackdrop(canvasElement)?.querySelector('input')
+    expect(emptyInput).toBeInstanceOf(HTMLInputElement)
+    if (!(emptyInput instanceof HTMLInputElement)) throw new Error('global search input not rendered')
+    await waitFor(() => expect(document.activeElement).toBe(emptyInput))
+
+    await userEvent.type(emptyInput, 'zzzz')
+    expect(await canvas.findByText(i18next.t('main:No matching entry'))).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(getActiveResult(canvasElement)).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement)
+    expect(canvas.getByText(i18next.t('main:No matching entry'))).toBeVisible()
 
     await userEvent.keyboard('{Escape}')
     await waitForClosed(canvasElement)
