@@ -6,6 +6,9 @@
   "scripts": {
     "test": "vitest run --project unit",
     "test:storybook": "vitest run --project storybook",
+    "test:smoke:dev": "cross-env POI_SMOKE_TARGET=dev vitest run --project smoke",
+    "test:smoke:compiled": "cross-env POI_SMOKE_TARGET=compiled vitest run --project smoke",
+    "test:smoke:packaged": "cross-env POI_SMOKE_TARGET=packaged vitest run --project smoke",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "deploy:nightlies": "gulp deploy_nightlies",

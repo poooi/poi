@@ -31,6 +31,7 @@ const compileToJs = (appDir: string, dontRemove: boolean) => {
       'assets',
       '__tests__',
       '__mocks__',
+      '(^|[\\\\/])tests([\\\\/]|$)',
       '(^|[\\\\/])\\.storybook([\\\\/]|$)',
       '(^|[\\\\/])storybook-static([\\\\/]|$)',
     ],

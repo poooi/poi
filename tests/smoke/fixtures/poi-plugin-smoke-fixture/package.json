@@ -1,0 +1,8 @@
+{
+  "name": "poi-plugin-smoke-fixture",
+  "version": "1.0.0",
+  "main": "index.js",
+  "poiPlugin": {
+    "name": "Smoke Fixture"
+  }
+}

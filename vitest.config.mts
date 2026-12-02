@@ -38,7 +38,20 @@ export default defineConfig({
           clearMocks: true,
           setupFiles: ['./setup-tests.ts'],
           include: ['**/__tests__/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
-          exclude: ['**/node_modules/**', '**/app_compiled/**', '**/storybook-static/**'],
+          exclude: [
+            '**/node_modules/**',
+            '**/app_compiled/**',
+            '**/storybook-static/**',
+            'tests/smoke/**',
+          ],
+        },
+      },
+      {
+        test: {
+          name: 'smoke',
+          environment: 'node',
+          include: ['tests/smoke/**/*.spec.ts'],
+          testTimeout: 120_000,
         },
       },
       {

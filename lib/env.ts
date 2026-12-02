@@ -8,6 +8,14 @@
 import { app } from 'electron'
 import path from 'path'
 
+if (app.commandLine.hasSwitch('app-data-dir')) {
+  const appData = app.commandLine.getSwitchValue('app-data-dir')
+  if (!path.isAbsolute(appData)) {
+    throw new Error('--app-data-dir must be an absolute path')
+  }
+  app.setPath('appData', appData)
+}
+
 export const POI_VERSION = app.getVersion()
 export const ROOT = path.join(__dirname, '..')
 export const EXECROOT = path.join(process.execPath, '..')
