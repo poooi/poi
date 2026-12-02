@@ -159,7 +159,7 @@ const config: Linter.Config[] = [
     files: [
       '**/*.stories.tsx',
       '.storybook/**/*.{ts,tsx}',
-      'vitest.config.ts',
+      'vitest.config.mts',
     ],
     languageOptions: {
       parserOptions: {

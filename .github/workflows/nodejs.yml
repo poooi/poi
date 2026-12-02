@@ -40,6 +40,6 @@ jobs:
       - name: Install Chromium
         run: npx --no-install playwright install --with-deps chromium
       - name: Storybook browser tests
-        run: npm run test:storybook
+        run: npm run test:storybook -- --coverage.include="views/components/**/*.[jt]s?(x)"
       - name: Build Storybook
         run: npm run build-storybook

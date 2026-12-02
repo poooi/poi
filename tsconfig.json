@@ -29,7 +29,7 @@
     "eslint.config.mts",
     "app_compiled",
     ".storybook",
-    "vitest.config.ts",
+    "vitest.config.mts",
     "**/*.stories.tsx"
   ]
 }

@@ -1,3 +1,6 @@
+const BrowserURL = globalThis.URL
+export { BrowserURL as URL }
+
 const normalizeAssetPath = (filePath: string): string => {
   const normalized = filePath.replace(/\\/g, '/')
   const assetIndex = normalized.indexOf('assets/')
