@@ -47,6 +47,9 @@ const createEmitter = () => {
       listeners.set(event, eventListeners)
       return undefined
     },
+    // `ControlledTabArea` registers its main-window IPC bridge on mount. The
+    // browser shim only needs to accept the same surface, not route messages.
+    register: (_scope: string, _opts: Record<string, unknown>) => undefined,
     removeAllListeners: (event?: string) => {
       if (event) listeners.delete(event)
       else listeners.clear()
@@ -56,6 +59,8 @@ const createEmitter = () => {
       listeners.get(event)?.delete(listener)
       return undefined
     },
+    unregister: (_scope: string, _keys: string | string[] | object) => undefined,
+    unregisterAll: (_scope: string) => undefined,
   }
 }
 

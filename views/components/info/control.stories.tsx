@@ -7,6 +7,7 @@ import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { emitRendererEvent, ipcRenderer } from '../../../.storybook/shims/electron'
 import { PoiControl } from './control'
 
 // `poi-control` is a 120px flex item in the info bar, widening to 270px.
@@ -17,9 +18,44 @@ const Frame = styled.div`
   width: 320px;
 `
 
+const mutedPortState = createPresetPortState({
+  config: { poi: { content: { muted: true } } },
+})
+
+const editablePortState = createPresetPortState({
+  config: { poi: { layout: { editable: true } } },
+})
+
+/**
+ * `process.platform` is read from the story shim when the component mounts.
+ * Layout effects finish before the child's passive effects, so PoiControl
+ * registers its Touch Bar listener under the chosen platform, and the value is
+ * restored as soon as the story unmounts.
+ */
+const PlatformHarness = ({
+  children,
+  platform,
+}: {
+  children: React.ReactNode
+  platform: 'darwin' | 'win32'
+}) => {
+  React.useLayoutEffect(() => {
+    Reflect.set(globalThis, '__POI_STORY_PLATFORM__', platform)
+    return () => {
+      Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
+    }
+  }, [platform])
+  return <>{children}</>
+}
+
 const meta = {
   component: PoiControl,
   parameters: {
+    a11y: {
+      // The production toolbar's expand/collapse chevron is an icon-only Button
+      // without a name (axe button-name). Legacy markup, left as-is.
+      test: 'todo',
+    },
     layout: 'centered',
     portState: createPresetPortState(),
   },
@@ -37,36 +73,31 @@ const getButton = (canvasElement: HTMLElement, name: string): HTMLElement => {
   return button
 }
 
-export const ToggleControls = {
-  parameters: {
-    a11y: {
-      // The production toolbar's expand/collapse chevron is an icon-only Button
-      // without a name (axe button-name). Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
+const expectIcon = (button: HTMLElement, icon: string) => {
+  expect(button.querySelector(`[data-icon="${icon}"]`)).not.toBeNull()
+}
+
+const renderControl = () => (
+  <Frame>
+    <PoiControl />
+  </Frame>
+)
+
+export const DefaultToolbar = {
   play: async ({ canvasElement }) => {
-    // Volume starts unmuted, so the button offers to mute.
-    await userEvent.click(getButton(canvasElement, i18next.t('others:Volume off')))
-    await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(true))
-    const muteButton = getButton(canvasElement, i18next.t('others:Volume on'))
-    expect(muteButton.querySelector('[data-icon="volume-off"]')).not.toBeNull()
-
-    await userEvent.click(muteButton)
-    await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(false))
-    const unmuteButton = getButton(canvasElement, i18next.t('others:Volume off'))
-    expect(unmuteButton.querySelector('[data-icon="volume-up"]')).not.toBeNull()
-
-    // Panel locking toggles the editable flag the layout listens to.
-    await userEvent.click(getButton(canvasElement, i18next.t('others:Unlock panel')))
-    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(true))
-    const lockButton = getButton(canvasElement, i18next.t('others:Lock panel'))
-    expect(lockButton.querySelector('[data-icon="unlock"]')).not.toBeNull()
-
-    await userEvent.click(lockButton)
-    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(false))
-    const unlockButton = getButton(canvasElement, i18next.t('others:Unlock panel'))
-    expect(unlockButton.querySelector('[data-icon="lock"]')).not.toBeNull()
+    // Every production control is present with its translated tooltip name.
+    for (const name of [
+      i18next.t('others:Developer Tools'),
+      i18next.t('others:Take a screenshot'),
+      i18next.t('others:Volume off'),
+      i18next.t('others:Open cache dir'),
+      i18next.t('others:Open screenshot dir'),
+      i18next.t('others:Auto adjust'),
+      i18next.t('others:Unlock panel'),
+      i18next.t('others:Refresh game'),
+    ]) {
+      expect(getButton(canvasElement, name)).toBeInstanceOf(HTMLElement)
+    }
 
     // The chevron expands the toolbar.
     const buttons = canvasElement.querySelectorAll('poi-control button')
@@ -74,22 +105,95 @@ export const ToggleControls = {
     expect(chevron).toBeInstanceOf(HTMLElement)
     if (!(chevron instanceof HTMLElement)) return
     await userEvent.click(chevron)
-    expect(chevron.querySelector('[data-icon="chevron-left"]')).not.toBeNull()
+    expectIcon(chevron, 'chevron-left')
+    await userEvent.click(chevron)
+    expectIcon(chevron, 'chevron-right')
+  },
+  render: renderControl,
+} satisfies Story
+
+export const MutedAndLocked = {
+  parameters: {
+    portState: mutedPortState,
+  },
+  play: async ({ canvasElement }) => {
+    // Volume starts muted, so the button offers to unmute.
+    const unmuteButton = getButton(canvasElement, i18next.t('others:Volume on'))
+    expectIcon(unmuteButton, 'volume-off')
+
+    await userEvent.click(unmuteButton)
+    await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(false))
+    expectIcon(getButton(canvasElement, i18next.t('others:Volume off')), 'volume-up')
+
+    // A locked layout offers to unlock, then can be locked again.
+    const unlockButton = getButton(canvasElement, i18next.t('others:Unlock panel'))
+    expectIcon(unlockButton, 'lock')
+    await userEvent.click(unlockButton)
+    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(true))
+
+    const lockButton = getButton(canvasElement, i18next.t('others:Lock panel'))
+    expectIcon(lockButton, 'unlock')
+    await userEvent.click(lockButton)
+    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(false))
+    expectIcon(getButton(canvasElement, i18next.t('others:Unlock panel')), 'lock')
+  },
+  render: renderControl,
+} satisfies Story
+
+export const EditableModeActive = {
+  parameters: {
+    portState: editablePortState,
+  },
+  play: async ({ canvasElement }) => {
+    const lockButton = getButton(canvasElement, i18next.t('others:Lock panel'))
+    expectIcon(lockButton, 'unlock')
+
+    await userEvent.click(lockButton)
+    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(false))
+    expectIcon(getButton(canvasElement, i18next.t('others:Unlock panel')), 'lock')
+  },
+  render: renderControl,
+} satisfies Story
+
+export const MacOSPlatform = {
+  play: async ({ canvasElement }) => {
+    // The story harness mounted PoiControl under the darwin shim platform.
+    expect(process.platform).toBe('darwin')
+
+    // On macOS the toolbar also listens to Touch Bar IPC. Deliver the same
+    // volume/edit events the main process sends and verify the real handlers.
+    emitRendererEvent('touchbar', 'volume')
+    await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(true))
+    expectIcon(getButton(canvasElement, i18next.t('others:Volume on')), 'volume-off')
+
+    emitRendererEvent('touchbar', 'edit')
+    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(true))
+    expectIcon(getButton(canvasElement, i18next.t('others:Lock panel')), 'unlock')
+
+    // Lock again to clear the one-minute auto-lock timer scheduled by unlock.
+    await userEvent.click(getButton(canvasElement, i18next.t('others:Lock panel')))
+    await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(false))
+
+    // Detach the Touch Bar listener and restore the default platform as soon
+    // as the macOS assertions finish, so a lazily loaded next story cannot
+    // observe either the override or a stale listener.
+    ipcRenderer.removeAllListeners('touchbar')
+    Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
   },
   render: () => (
-    <Frame>
-      <PoiControl />
-    </Frame>
+    <PlatformHarness platform="darwin">
+      <Frame>
+        <PoiControl />
+      </Frame>
+    </PlatformHarness>
   ),
 } satisfies Story
 
+/**
+ * A separate hover-only scenario is useful because the alternate action is
+ * otherwise hidden behind right click in production.
+ */
 export const AlternateActions = {
-  parameters: {
-    a11y: {
-      // Same production icon-only expand chevron as ToggleControls.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const devTools = getButton(canvasElement, i18next.t('others:Developer Tools'))
     await userEvent.hover(devTools)
@@ -107,9 +211,5 @@ export const AlternateActions = {
     await userEvent.click(alternate)
     expect(alternate).toBeInstanceOf(HTMLElement)
   },
-  render: () => (
-    <Frame>
-      <PoiControl />
-    </Frame>
-  ),
+  render: renderControl,
 } satisfies Story

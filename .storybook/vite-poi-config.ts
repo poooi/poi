@@ -90,11 +90,13 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
       // them here as well as in shims/globals so a story chunk that is loaded
       // before the preview module cannot crash on `process is not defined`.
       global: 'globalThis',
+      // The platform stays runtime-switchable so platform-specific stories can
+      // set `globalThis.__POI_STORY_PLATFORM__` before mounting a component.
       process: `({
         arch: 'x64',
         cwd: () => '/',
         env: { NODE_ENV: ${JSON.stringify(process.env.NODE_ENV ?? 'development')} },
-        platform: 'win32',
+        platform: globalThis.__POI_STORY_PLATFORM__ ?? 'win32',
         version: '22.18.0',
         versions: {
           chrome: '142.0.0.0',

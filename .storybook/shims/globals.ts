@@ -16,6 +16,8 @@ setGlobal('APPDATA_PATH', 'appdata')
 setGlobal('PLUGIN_PATH', 'appdata/plugins')
 setGlobal('PLUGIN_EXTRA_PATH', 'appdata/plugins-extra')
 setGlobal('DEFAULT_CACHE_PATH', 'cache')
+// `process.platform` reads this value; platform stories switch it per mount.
+setGlobal('__POI_STORY_PLATFORM__', 'win32')
 
 window.ROOT = ''
 window.EXROOT = 'exroot'

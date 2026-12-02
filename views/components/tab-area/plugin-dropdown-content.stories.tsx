@@ -8,7 +8,7 @@ import i18next from 'views/env-parts/i18next'
 
 import { createMockPlugin } from '../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
-import { PluginDropdownContent } from './plugin-dropdown-content'
+import { NoPluginPlaceholder, PluginDropdownContent } from './plugin-dropdown-content'
 
 const Frame = styled.div`
   display: flex;
@@ -114,6 +114,9 @@ const meta = {
         poi: {
           plugin: {
             favorite: { dashboard: true },
+            pin: {
+              'window-map': { deltaX: 0, deltaY: 0, height: 600, width: 800 },
+            },
             windowmode: { 'window-map': true },
           },
         },
@@ -134,25 +137,26 @@ const getRow = (canvasElement: HTMLElement, name: string): HTMLElement => {
   return row
 }
 
-export const PluginGrid = {
+export const DisabledAndPinnedItems = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    // Every mode paints its own status icon: favourite and pinned/tabbed
-    // plugins in place, plus the new-window marker for legacy handlers.
+    // Every mode paints its own status icon, including favourite and pinned.
     const dashboardRow = getRow(canvasElement, 'Dashboard')
     expect(dashboardRow.querySelector('[data-icon="star"]')).not.toBeNull()
     expect(dashboardRow.id).toBe('')
 
-    const fleetRow = getRow(canvasElement, 'Fleet Viewer')
-    expect(fleetRow.querySelector('[data-icon="applications"]')).toBeNull()
+    expect(getRow(canvasElement, 'Fleet Viewer').querySelector('[data-icon="star"]')).toBeNull()
+    expect(
+      getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="applications"]'),
+    ).not.toBeNull()
+    expect(getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="pin"]')).not.toBeNull()
+    expect(
+      getRow(canvasElement, 'Legacy Tools').querySelector('[data-icon="open-application"]'),
+    ).not.toBeNull()
 
-    const mapRow = getRow(canvasElement, 'Map Overlay')
-    expect(mapRow.querySelector('[data-icon="applications"]')).not.toBeNull()
-
-    const legacyRow = getRow(canvasElement, 'Legacy Tools')
-    expect(legacyRow.querySelector('[data-icon="open-application"]')).not.toBeNull()
-
+    // Disabled plugins are normally filtered by the parent, but the menu still
+    // renders one safely if it is handed in.
     expect(canvas.getByText('Disabled Plugin')).toBeVisible()
 
     await userEvent.click(getRow(canvasElement, 'Fleet Viewer'))
@@ -179,34 +183,29 @@ export const PluginGrid = {
         getRow(canvasElement, 'Fleet Viewer').querySelector('[data-icon="star"]'),
       ).not.toBeNull(),
     )
+
+    // A pinned window plugin offers the inverse action in the same menu.
+    fireEvent.contextMenu(getRow(canvasElement, 'Map Overlay'))
+    const unpin = await within(document.body).findByText(i18next.t('setting:Unpin'))
+    await userEvent.click(unpin)
+    await waitFor(() =>
+      expect(canvas.getByTestId('last-action').textContent).toBe('pin:window-map'),
+    )
   },
   render: () => <ContentHarness />,
 } satisfies Story
 
-export const Empty = {
-  parameters: {
-    a11y: {
-      // Production renders a NonIdealState (h4 heading) directly inside the
-      // Menu's role="menu" list, which axe reports as aria-required-children.
-      // Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
+export const EmptyNoPlugins = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(canvas.getByText(i18next.t('setting:No plugin found'))).toBeVisible()
     expect(canvas.getByText(i18next.t('setting:Install plugins in settings'))).toBeVisible()
+    expect(canvasElement.querySelector('#no-plugin')).toBeInstanceOf(HTMLElement)
+    expect(canvasElement.querySelector('.bp6-menu')).toBeNull()
   },
   render: () => (
     <Frame>
-      <PluginDropdownContent
-        plugins={[]}
-        activeMainTab=""
-        isWindowMode={() => false}
-        onOpenWindow={() => undefined}
-        onSelectTab={() => undefined}
-        handlePluginPin={() => undefined}
-      />
+      <NoPluginPlaceholder />
     </Frame>
   ),
 } satisfies Story

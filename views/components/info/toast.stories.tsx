@@ -20,28 +20,47 @@ const Frame = styled.div`
   width: 520px;
 `
 
-const ToastHarness = () => (
-  <Frame>
-    <Button
-      onClick={() =>
-        window.toast(i18next.t('others:Resources'), {
-          title: i18next.t('main:Got it'),
-          type: 'success',
-        })
-      }
-      text="Success toast"
-    />
-    <Button
-      onClick={() => window.toast(i18next.t('main:Attention!'), { type: 'warning' })}
-      text="Warning toast"
-    />
-    <Button
-      onClick={() => window.toast(i18next.t('main:is heavily damaged!'), { type: 'error' })}
-      text="Error toast"
-    />
-    <PoiToast />
-  </Frame>
-)
+const ToastHarness = () => {
+  const [actionCount, setActionCount] = React.useState(0)
+
+  return (
+    <Frame>
+      <Button
+        onClick={() =>
+          window.toast(i18next.t('others:Resources'), {
+            title: i18next.t('main:Got it'),
+            type: 'success',
+          })
+        }
+        text="Success toast"
+      />
+      <Button
+        onClick={() => window.toast(i18next.t('main:Attention!'), { type: 'warning' })}
+        text="Warning toast"
+      />
+      <Button
+        onClick={() => window.toast(i18next.t('main:is heavily damaged!'), { type: 'error' })}
+        text="Error toast"
+      />
+      <Button
+        onClick={() =>
+          window.toast(i18next.t('others:Resources'), {
+            action: {
+              onClick: () => setActionCount((count) => count + 1),
+              text: i18next.t('others:Confirm'),
+            },
+            // Keep the toast on screen while the play function counts toasts.
+            timeout: 0,
+            type: 'success',
+          })
+        }
+        text="Action toast"
+      />
+      <output data-testid="action-count">{actionCount}</output>
+      <PoiToast />
+    </Frame>
+  )
+}
 
 const getToast = (message: string): HTMLElement => {
   const toasts = Array.from(document.body.querySelectorAll('.bp6-toast'))
@@ -63,7 +82,7 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const Intents = {
+export const SuccessToast = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
@@ -71,6 +90,13 @@ export const Intents = {
     const success = await waitFor(() => getToast(i18next.t('others:Resources')))
     expect(success).toHaveClass('bp6-intent-success')
     expect(success.querySelector('strong')?.textContent).toBe(i18next.t('main:Got it'))
+  },
+  render: () => <ToastHarness />,
+} satisfies Story
+
+export const WarningAndDangerToasts = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
 
     await userEvent.click(canvas.getByRole('button', { name: 'Warning toast' }))
     const warning = await waitFor(() => getToast(i18next.t('main:Attention!')))
@@ -80,19 +106,30 @@ export const Intents = {
     await userEvent.click(canvas.getByRole('button', { name: 'Error toast' }))
     const errorToast = await waitFor(() => getToast(i18next.t('main:is heavily damaged!')))
     expect(errorToast).toHaveClass('bp6-intent-danger')
+    expect(warning).toBeInstanceOf(HTMLElement)
   },
   render: () => <ToastHarness />,
 } satisfies Story
 
-export const EmptyMessageIgnored = {
+export const InteractiveTrigger = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const before = document.body.querySelectorAll('.bp6-toast').length
+
+    // `window.toast` is the production trigger and forwards the action button.
+    await userEvent.click(canvas.getByRole('button', { name: 'Action toast' }))
+    const actionToast = await waitFor(() => getToast(i18next.t('others:Resources')))
+    expect(actionToast).toHaveClass('bp6-intent-success')
+
+    const action = within(actionToast).getByRole('button', {
+      name: i18next.t('others:Confirm'),
+    })
+    await userEvent.click(action)
+    expect(canvas.getByTestId('action-count').textContent).toBe('1')
 
     // The component ignores empty messages instead of rendering an empty toast.
+    const before = document.body.querySelectorAll('.bp6-toast').length
     window.toast('')
     await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
-
     await waitFor(() => expect(getToast(i18next.t('others:Resources'))).toBeInstanceOf(HTMLElement))
     expect(document.body.querySelectorAll('.bp6-toast').length).toBe(before + 1)
   },

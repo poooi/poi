@@ -155,7 +155,7 @@ const getPositionerVisibility = (pane: HTMLElement): string => {
   return getComputedStyle(positioner).contentVisibility
 }
 
-export const TabSwitching = {
+export const SingleTabbedMode = {
   parameters: {
     a11y: {
       // The production nav renders an icon-only plugin drawer button and an
