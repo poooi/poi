@@ -17,6 +17,23 @@ setGlobal('PLUGIN_PATH', 'appdata/plugins')
 setGlobal('PLUGIN_EXTRA_PATH', 'appdata/plugins-extra')
 setGlobal('DEFAULT_CACHE_PATH', 'cache')
 
+// One writable process shim for the app, Vitest and browser dependencies.
+// Platform stories mutate `process.platform` directly and restore it after.
+const storyProcess = {
+  arch: 'x64',
+  cwd: () => '/',
+  env: { NODE_ENV: String(import.meta.env.MODE ?? 'development') },
+  platform: 'win32',
+  version: '22.18.0',
+  versions: {
+    chrome: '142.0.0.0',
+    electron: '44.0.0',
+    node: '22.18.0',
+    react: '18.3.1',
+  },
+}
+setGlobal('process', storyProcess)
+
 window.ROOT = ''
 window.EXROOT = 'exroot'
 window.APPDATA_PATH = 'appdata'

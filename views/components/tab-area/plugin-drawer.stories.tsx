@@ -56,6 +56,8 @@ const legacyPlugin = createMockPlugin({
   priority: 30,
 })
 
+// The parent sorts favourites first, then tabs, window plugins, and legacy
+// handlers. The drawer renders that order and marks each mode.
 const listedPlugins = [dashboardPlugin, questsPlugin, windowPlugin, legacyPlugin]
 
 const DrawerHarness = () => {
@@ -89,11 +91,21 @@ const DrawerHarness = () => {
 
 const meta = {
   parameters: {
+    a11y: {
+      // The context-menu hint uses the production icon-only dismiss Button
+      // (axe button-name); the empty state nests a NonIdealState inside the
+      // Menu's role="menu" list (axe aria-required-children). Legacy markup.
+      test: 'todo',
+    },
     layout: 'centered',
     portState: createPresetPortState({
       config: {
         poi: {
           plugin: {
+            favorite: { dashboard: true },
+            pin: {
+              'window-map': { deltaX: 0, deltaY: 0, height: 600, width: 800 },
+            },
             windowmode: { 'window-map': true },
           },
         },
@@ -117,29 +129,29 @@ const getRow = (canvasElement: HTMLElement, name: string): HTMLElement => {
 const getActions = (canvasElement: HTMLElement): string =>
   within(canvasElement).getByTestId('actions').textContent ?? ''
 
-export const OpenDrawer = {
-  globals: { vibrant: 'on' },
-  parameters: {
-    a11y: {
-      // The context-menu hint uses the production icon-only dismiss Button,
-      // whose meaning is only carried by a Tooltip (axe button-name).
-      test: 'todo',
-    },
-  },
+export const MultiplePluginsGrouped = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+    await waitFor(() => expect(getRow(canvasElement, 'Dashboard')).toBeVisible())
 
-    // The drawer reveals itself with a 0.2s animation.
-    await waitFor(() =>
-      expect(
-        canvas.getByText(i18next.t('main:Right-click a plugin for more options')),
-      ).toBeVisible(),
-    )
-    expect(getRow(canvasElement, 'Dashboard')).toBeVisible()
-    expect(getRow(canvasElement, 'Quest Tracker')).toBeVisible()
+    // Favourite, tabbed, window and legacy plugins keep their parent ordering.
+    expect(
+      Array.from(canvasElement.querySelectorAll('.bp6-menu-item')).map((row) =>
+        row.textContent?.trim(),
+      ),
+    ).toEqual(['Dashboard', 'Quest Tracker', 'Map Overlay', 'Legacy Tools'])
 
-    await userEvent.click(getRow(canvasElement, 'Quest Tracker'))
-    await waitFor(() => expect(getActions(canvasElement)).toContain('select:quests'))
+    expect(getRow(canvasElement, 'Dashboard').querySelector('[data-icon="star"]')).not.toBeNull()
+    expect(
+      getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="applications"]'),
+    ).not.toBeNull()
+    expect(getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="pin"]')).not.toBeNull()
+    expect(
+      getRow(canvasElement, 'Legacy Tools').querySelector('[data-icon="open-application"]'),
+    ).not.toBeNull()
+
+    // Tab plugins hand the selection to the tab area.
+    await userEvent.click(getRow(canvasElement, 'Dashboard'))
+    await waitFor(() => expect(getActions(canvasElement)).toContain('select:dashboard'))
 
     // Window plugins close the drawer and open a detached window.
     await userEvent.click(getRow(canvasElement, 'Map Overlay'))
@@ -148,9 +160,30 @@ export const OpenDrawer = {
       expect(getActions(canvasElement)).toContain('window:window-map')
     })
 
-    // Legacy plugins close the drawer and run their own click handler.
+    // Legacy plugins run their own click handler.
     await userEvent.click(getRow(canvasElement, 'Legacy Tools'))
     await waitFor(() => expect(getActions(canvasElement)).toContain('legacy:legacy-tools'))
+  },
+  render: () => <DrawerHarness />,
+} satisfies Story
+
+export const DrawerOpenWithVibrant = {
+  globals: { vibrant: 'on' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    // The drawer reveals itself with a 0.2s animation over the vibrant surface.
+    await waitFor(() =>
+      expect(
+        canvas.getByText(i18next.t('main:Right-click a plugin for more options')),
+      ).toBeVisible(),
+    )
+    expect(getRow(canvasElement, 'Dashboard')).toBeVisible()
+    expect(getRow(canvasElement, 'Quest Tracker')).toBeVisible()
+    expect(document.body.classList.contains('poi-vibrant')).toBe(true)
+
+    await userEvent.click(getRow(canvasElement, 'Quest Tracker'))
+    await waitFor(() => expect(getActions(canvasElement)).toContain('select:quests'))
 
     const dismiss = canvasElement.querySelector('.plugin-context-menu-hint button')
     expect(dismiss).toBeInstanceOf(HTMLElement)
@@ -166,7 +199,7 @@ export const OpenDrawer = {
   render: () => <DrawerHarness />,
 } satisfies Story
 
-export const Empty = {
+export const EmptyDrawer = {
   parameters: {
     a11y: {
       // Production renders a NonIdealState (h4 heading) directly inside the

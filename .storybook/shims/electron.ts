@@ -28,6 +28,9 @@ const DISPLAYS = [
 ]
 
 export const ipcRenderer = {
+  // Electron exposes both aliases; `control.tsx` uses `addListener` for the
+  // macOS Touch Bar channel while other renderer code uses `on`.
+  addListener,
   off: removeListener,
   on: (channel: string, listener: Listener) => addListener(channel, listener),
   once: (channel: string, listener: Listener) => addListener(channel, listener),

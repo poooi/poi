@@ -88,7 +88,7 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const PluginSwitching = {
+export const ActivePluginTab = {
   parameters: {
     a11y: {
       // The open drawer shows the production context-menu hint with an
