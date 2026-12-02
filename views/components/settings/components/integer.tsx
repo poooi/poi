@@ -58,7 +58,12 @@ export const IntegerConfig = ({
 
   const debouncedCommit = useMemo(() => debounce(commit, 200), [commit])
 
-  useEffect(() => () => debouncedCommit.cancel(), [debouncedCommit])
+  useEffect(
+    () => () => {
+      debouncedCommit.flush()
+    },
+    [debouncedCommit],
+  )
 
   const handleValueChange = useCallback(
     (valueAsNumber: number, valueAsString: string) => {
