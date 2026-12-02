@@ -117,11 +117,9 @@ const applyIconSet = (iconSet: string) => {
   )
 }
 
-type StoryPortState = Partial<RootState> | (() => Partial<RootState>)
-
 interface StoryFrameProps {
   Story: React.ComponentType
-  portState?: StoryPortState
+  portState?: Partial<RootState>
   theme: string
   vibrant: string
   locale: string
@@ -129,14 +127,7 @@ interface StoryFrameProps {
 }
 
 const StoryFrame = ({ Story, portState, theme, vibrant, locale, iconSet }: StoryFrameProps) => {
-  // A factory lets timing-sensitive fixtures build their deadlines when the
-  // story opens instead of when its module is first evaluated. Resolve it once
-  // per mount so re-renders keep the same store and reopening re-anchors it.
-  const resolvedPortState = useMemo(
-    () => (typeof portState === 'function' ? portState() : portState),
-    [portState],
-  )
-  const store = useMemo(() => createStoryStore(resolvedPortState), [resolvedPortState])
+  const store = useMemo(() => createStoryStore(portState), [portState])
 
   useEffect(() => {
     applyTheme(theme, vibrant)
@@ -168,7 +159,7 @@ const StoryFrame = ({ Story, portState, theme, vibrant, locale, iconSet }: Story
 }
 
 const withPoiProviders: Decorator = (Story, context) => {
-  const portState: StoryPortState | undefined = context.parameters.portState
+  const portState: Partial<RootState> | undefined = context.parameters.portState
   const theme = String(context.globals.theme ?? 'dark')
   const vibrant = String(context.globals.vibrant ?? 'off')
   const locale = String(context.globals.locale ?? 'en-US')

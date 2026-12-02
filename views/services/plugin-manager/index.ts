@@ -22,6 +22,14 @@ import { sortPlugins } from 'views/redux/plugins'
 import type { BundlePluginMeta, Plugin, NpmConfig } from './utils'
 
 import {
+  BROKEN,
+  DISABLED,
+  NEEDUPDATE,
+  VALID,
+  getStatusOfPlugin as getPluginStatus,
+  isMetRequirement as isPluginVersionMet,
+} from './status'
+import {
   readPlugin,
   enablePlugin,
   disablePlugin,
@@ -60,10 +68,10 @@ export interface PluginRepairResult {
 }
 
 class PluginManager extends EventEmitter {
-  readonly VALID = 0
-  readonly DISABLED = 1
-  readonly NEEDUPDATE = 2
-  readonly BROKEN = 3
+  readonly VALID = VALID
+  readonly DISABLED = DISABLED
+  readonly NEEDUPDATE = NEEDUPDATE
+  readonly BROKEN = BROKEN
 
   private operationQueue: Promise<unknown> = Promise.resolve()
 
@@ -124,9 +132,7 @@ class PluginManager extends EventEmitter {
   }
 
   isMetRequirement(plugin: Plugin): boolean {
-    if (!plugin.isRead) return false
-    const lowest = BUNDLED_PLUGINS[plugin.packageName]?.version ?? 'v0.0.0'
-    return semver.gte(plugin.version, lowest)
+    return isPluginVersionMet(plugin, BUNDLED_PLUGINS)
   }
 
   isEnabled(plugin: Plugin): boolean {
@@ -142,11 +148,7 @@ class PluginManager extends EventEmitter {
   }
 
   getStatusOfPlugin(plugin: Plugin): number {
-    if (plugin.isBroken || plugin.needRollback) return this.BROKEN
-    if (!plugin.isRead) return this.DISABLED
-    if (!this.isMetRequirement(plugin)) return this.NEEDUPDATE
-    if (!this.isEnabled(plugin)) return this.DISABLED
-    return this.VALID
+    return getPluginStatus(plugin, BUNDLED_PLUGINS)
   }
 
   async getPlugins(): Promise<Plugin[]> {

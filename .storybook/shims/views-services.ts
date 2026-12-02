@@ -1,19 +1,16 @@
 import type { BundlePluginMeta, Plugin } from 'views/services/plugin-manager/utils'
 
+import bundledPlugins from '../../assets/data/plugin.json'
+import {
+  BROKEN,
+  DISABLED,
+  NEEDUPDATE,
+  VALID,
+  getStatusOfPlugin as getPluginStatus,
+} from '../../views/services/plugin-manager/status'
+
 const noop = (): undefined => undefined
 const asyncNoop = async (): Promise<undefined> => undefined
-
-type StoryPluginStatus = {
-  enabled?: boolean
-  isBroken?: boolean
-  isRead?: boolean
-  needRollback?: boolean
-}
-
-const VALID = 0
-const DISABLED = 1
-const NEEDUPDATE = 2
-const BROKEN = 3
 
 // The settings plugin page registers lifecycle listeners on mount.
 const managerListeners = new Map<string, Set<(...args: unknown[]) => void>>()
@@ -33,12 +30,7 @@ const pluginManager = {
   DISABLED,
   NEEDUPDATE,
   VALID,
-  getStatusOfPlugin: (plugin: StoryPluginStatus): number => {
-    if (plugin.isBroken || plugin.needRollback) return BROKEN
-    if (plugin.isRead === false) return DISABLED
-    if (!plugin.enabled) return DISABLED
-    return VALID
-  },
+  getStatusOfPlugin: (plugin: Plugin): number => getPluginStatus(plugin, bundledPlugins),
   getPluginList: () => [],
   getPluginMeta: () => undefined,
   getInstalledPlugins: (): Plugin[] => [],
