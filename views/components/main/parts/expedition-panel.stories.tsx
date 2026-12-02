@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import React from 'react'
 import { Provider } from 'react-redux'
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
@@ -224,13 +224,14 @@ export const ReturningSoonWarning = {
     // Reopen six minutes later. A new key remounts the fixture and its lazy
     // store initializer, which must build fresh deadlines from the fake clock.
     const reopenedAt = mountedAt + 6 * 60_000
-    const clock = spyOn(Date, 'now').mockReturnValue(reopenedAt)
+    const realNow = Date.now
+    Date.now = () => reopenedAt
     try {
       await mount(<ReturningSoonFixture key="reopened" />)
       expectReturningSoonDeadlines(reopenedAt)
       expectReturningSoonWarning(canvasElement)
     } finally {
-      clock.mockRestore()
+      Date.now = realNow
     }
 
     // Restore the clock and leave the final mounted state interactive.
