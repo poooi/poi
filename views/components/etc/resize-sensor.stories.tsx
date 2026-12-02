@@ -18,13 +18,15 @@ const SmallWidth = 200
 const LargeWidth = 600
 const InitialWidth = 320
 
-const ResizeHarness = ({
-  initialWidth,
-  resizable = false,
-}: {
-  initialWidth: number
+interface ResizeHarnessProps {
+  initialWidth?: number
   resizable?: boolean
-}) => {
+}
+
+const ResizeHarness = ({
+  initialWidth = InitialWidth,
+  resizable = false,
+}: ResizeHarnessProps) => {
   const [width, setWidth] = useState(initialWidth)
   const [reportedWidth, setReportedWidth] = useState<number | null>(null)
 
@@ -75,18 +77,25 @@ const expectRenderedWidth = (canvasElement: HTMLElement, width: number) => {
 }
 
 const meta = {
-  component: ResizeSensor,
+  args: {
+    initialWidth: InitialWidth,
+  },
+  component: ResizeHarness,
   parameters: {
     layout: 'centered',
   },
   title: 'Foundation/ResizeSensor',
-} satisfies Meta<typeof ResizeSensor>
+} satisfies Meta<typeof ResizeHarness>
 
 export default meta
 
 type Story = StoryObj<typeof meta>
 
 export const DynamicWidthResize = {
+  args: {
+    initialWidth: SmallWidth,
+    resizable: true,
+  },
   play: async ({ canvasElement }) => {
     await expectReportedWidth(canvasElement, SmallWidth)
     expectRenderedWidth(canvasElement, SmallWidth)
@@ -107,10 +116,13 @@ export const DynamicWidthResize = {
     await expectReportedWidth(canvasElement, SmallWidth)
     expectRenderedWidth(canvasElement, SmallWidth)
   },
-  render: () => <ResizeHarness initialWidth={SmallWidth} resizable />,
+  render: (args) => <ResizeHarness {...args} />,
 } satisfies Story
 
 export const InitialMeasurement = {
+  args: {
+    initialWidth: InitialWidth,
+  },
   play: async ({ canvasElement }) => {
     // ResizeObserver's first callback reports the initial layout even though no
     // interaction has happened yet.
@@ -118,5 +130,5 @@ export const InitialMeasurement = {
     expectRenderedWidth(canvasElement, InitialWidth)
     expect(within(canvasElement).queryByRole('button', { name: 'Toggle width' })).toBeNull()
   },
-  render: () => <ResizeHarness initialWidth={InitialWidth} />,
+  render: (args) => <ResizeHarness {...args} />,
 } satisfies Story
