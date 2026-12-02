@@ -18,7 +18,7 @@ jobs:
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libopenjp2-tools rpm libarchive-tools
+          sudo apt-get install --no-install-recommends -y libopenjp2-tools rpm libarchive-tools xvfb xauth
           sudo snap install snapcraft --classic
 
       - name: Run shared build steps

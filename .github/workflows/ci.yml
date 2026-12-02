@@ -10,11 +10,15 @@ on:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        buildType: [x64, arm64]
+        include:
+          - buildType: x64
+            os: ubuntu-latest
+          - buildType: arm64
+            os: ubuntu-24.04-arm
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,7 +26,7 @@ jobs:
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libopenjp2-tools rpm libarchive-tools
+          sudo apt-get install --no-install-recommends -y libopenjp2-tools rpm libarchive-tools xvfb xauth
           sudo snap install snapcraft --classic
 
       - name: Run shared build steps
@@ -33,11 +37,15 @@ jobs:
           csc_key_password: ${{ secrets.CSC_KEY_PASSWORD }}
 
   macos:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        buildType: [x64, arm64]
+        include:
+          - buildType: x64
+            os: macos-15-intel
+          - buildType: arm64
+            os: macos-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

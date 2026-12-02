@@ -79,6 +79,34 @@ runs:
         APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.apple_app_specific_password }}
         APPLE_TEAM_ID: ${{ inputs.apple_team_id }}
 
+    - name: Smoke test unpacked app
+      shell: bash
+      run: |
+        case "$RUNNER_ARCH" in
+          X64) suffix= ;;
+          ARM64) suffix=-arm64 ;;
+          *) echo "::error::Unsupported smoke-test runner architecture $RUNNER_ARCH"; exit 1 ;;
+        esac
+
+        case "$RUNNER_OS" in
+          Linux) POI_PACKAGED_BIN="dist/linux${suffix}-unpacked/poi" ;;
+          macOS) POI_PACKAGED_BIN="dist/mac${suffix}/poi.app/Contents/MacOS/poi" ;;
+          Windows) POI_PACKAGED_BIN="dist/win${suffix}-unpacked/poi.exe" ;;
+          *) echo "::error::Unsupported smoke-test runner platform $RUNNER_OS"; exit 1 ;;
+        esac
+
+        if [[ ! -f "$POI_PACKAGED_BIN" ]]; then
+          echo "::error::Missing runnable packaged app: $POI_PACKAGED_BIN"
+          exit 1
+        fi
+        export POI_PACKAGED_BIN
+
+        if [[ "$RUNNER_OS" == Linux ]]; then
+          xvfb-run -a npm run test:smoke:packaged
+        else
+          npm run test:smoke:packaged
+        fi
+
     - name: Verify notarized macOS apps
       if: ${{ runner.os == 'macOS' && (inputs.require_notarization == 'true' || inputs.apple_id != '' || inputs.apple_app_specific_password != '' || inputs.apple_team_id != '') }}
       shell: bash
