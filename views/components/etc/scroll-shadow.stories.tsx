@@ -56,8 +56,6 @@ const Rows = ({ count, wide = false }: { count: number; wide?: boolean }) => {
   )
 }
 
-const HORIZONTAL_SCROLL_STEP = 40
-
 const getScroller = (canvasElement: HTMLElement): HTMLElement => {
   const host = within(canvasElement).getByTestId('scroll-shadow-host')
   const scroller = host.firstElementChild
@@ -154,15 +152,19 @@ export const HorizontalOverflow = {
     expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth)
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
 
-    // Horizontal scrolling is intentionally not shadowed; it must not disturb
-    // the vertical top/bottom indicators. Keep the offset inside the sentinel
-    // span: the production sentinels are only as wide as the scrollport, so
-    // moving them fully out of view would itself look like a vertical edge.
-    scroller.scrollLeft = HORIZONTAL_SCROLL_STEP
-    await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0))
+    await expectShadows(scroller, false, true)
+    const farRight = scroller.scrollWidth - scroller.clientWidth
+    scroller.scrollLeft = farRight
+    await settleObservers()
+    expect(scroller.scrollLeft).toBe(farRight)
+    expect(scroller.scrollTop).toBe(0)
     await expectShadows(scroller, false, true)
 
     scroller.scrollTop = scroller.scrollHeight
+    await expectShadows(scroller, true, false)
+    scroller.scrollLeft = 0
+    await settleObservers()
+    expect(scroller.scrollTop).toBe(scroller.scrollHeight - scroller.clientHeight)
     await expectShadows(scroller, true, false)
 
     scroller.scrollTop = 0

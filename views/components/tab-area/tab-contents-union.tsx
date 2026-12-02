@@ -121,14 +121,18 @@ const TabContentsUnionInner = forwardRef<TabContentsUnionHandle, Props>(
     const [prevTab, setPrevTab] = useState<string | null>(null)
 
     useLayoutEffect(() => {
+      if (!enableTransition) {
+        setPrevTab(null)
+        return undefined
+      }
       return () => {
         setPrevTab(activeTab)
       }
-    }, [activeTab])
+    }, [activeTab, enableTransition])
 
     const handleAnimationEnd = (key: string) => {
       requestAnimationFrame(() => {
-        if (prevTab === key) setPrevTab(null)
+        setPrevTab((previous) => (previous === key ? null : previous))
       })
     }
 
