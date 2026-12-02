@@ -5,6 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
+import pluginManager from 'views/services/plugin-manager'
 
 import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
 import { PluginItem } from './plugin-item'
@@ -47,6 +48,21 @@ const brokenPlugin = createMockPlugin({
   id: 'damage-report',
   isBroken: true,
   packageName: 'poi-plugin-damage-report',
+})
+
+/**
+ * Production compares the installed version with the bundled support floor.
+ * The bundled floor is `v0.0.0`, so a prerelease is the installed-version case
+ * that still sorts below it and reports NEEDUPDATE. This is independent of the
+ * update-available badge above: `isOutdated` stays false.
+ */
+const belowMinimumPlugin = createMockPlugin({
+  author: 'poi team',
+  displayName: 'Outdated Recorder',
+  id: 'outdated-recorder',
+  isOutdated: false,
+  packageName: 'poi-plugin-akashic-records',
+  version: '0.0.0-alpha.1',
 })
 
 const installablePlugin = createMockPlugin({
@@ -124,6 +140,7 @@ const disabledToggle = fn()
 const disabledRemove = fn()
 const updateRequested = fn()
 const reloadRequested = fn()
+const belowMinimumToggle = fn()
 
 const getCard = (canvasElement: HTMLElement, index: number): HTMLElement => {
   const card = canvasElement.querySelectorAll('.plugin-item')[index]
@@ -315,6 +332,34 @@ export const PluginItemUpdateAvailable = {
   render: () => (
     <Stack>
       <PluginItem plugin={outdatedPlugin} onUpdate={updateRequested} />
+    </Stack>
+  ),
+} satisfies Story
+
+export const PluginItemBelowMinimum = {
+  play: async ({ canvasElement }) => {
+    belowMinimumToggle.mockClear()
+    const canvas = within(canvasElement)
+    const card = getCard(canvasElement, 0)
+
+    // Exercise the manager's production status check, not a copied flag.
+    expect(pluginManager.getStatusOfPlugin(belowMinimumPlugin)).toBe(pluginManager.NEEDUPDATE)
+
+    expect(canvas.getByText('Outdated Recorder')).toBeVisible()
+    expect(canvas.getByText('0.0.0-alpha.1')).toBeVisible()
+    // This is a support-floor failure, not an available update.
+    expect(canvas.queryByText(/Available/)).toBeNull()
+
+    // NEEDUPDATE renders the Outdated toggle and disables it, so the enable
+    // callback must not fire even if the control receives a click.
+    const outdatedToggle = getControlButton(card, 0)
+    expect(outdatedToggle).toBeDisabled()
+    await userEvent.click(outdatedToggle)
+    expect(belowMinimumToggle).not.toHaveBeenCalled()
+  },
+  render: () => (
+    <Stack>
+      <PluginItem plugin={belowMinimumPlugin} onEnable={belowMinimumToggle} />
     </Stack>
   ),
 } satisfies Story

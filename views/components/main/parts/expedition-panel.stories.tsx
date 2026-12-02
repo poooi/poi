@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
+import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 import { timeToString } from 'views/utils/tools'
 
@@ -50,21 +51,6 @@ const idleFleets = [
   createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
 ]
 
-const returningSoonFleets = [
-  createMockFleet({ api_id: 1, api_name: '第一艦隊' }),
-  createMockFleet({
-    api_id: 2,
-    api_mission: [1, 5, NOW + 45_000, 0],
-    api_name: '第二艦隊',
-  }),
-  createMockFleet({
-    api_id: 3,
-    api_mission: [1, 2, NOW + 300_000, 0],
-    api_name: '第三艦隊',
-  }),
-  createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
-]
-
 const mixedPortState = createPresetPortState({ info: { fleets: mixedFleets } })
 
 const idlePortState = createPresetPortState({
@@ -72,7 +58,32 @@ const idlePortState = createPresetPortState({
   sortie: { sortieStatus: [false, false, false, true] },
 })
 
-const returningSoonPortState = createPresetPortState({ info: { fleets: returningSoonFleets } })
+/**
+ * Build the warning fixture when the story opens. A module-level deadline is
+ * already five minutes old in a long-lived Storybook session, which would turn
+ * the five-minute warning row into a completed success row (poi#2774).
+ */
+const createReturningSoonPortState = () => {
+  const now = Date.now()
+  return createPresetPortState({
+    info: {
+      fleets: [
+        createMockFleet({ api_id: 1, api_name: '第一艦隊' }),
+        createMockFleet({
+          api_id: 2,
+          api_mission: [1, 5, now + 45_000, 0],
+          api_name: '第二艦隊',
+        }),
+        createMockFleet({
+          api_id: 3,
+          api_mission: [1, 2, now + 300_000, 0],
+          api_name: '第三艦隊',
+        }),
+        createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
+      ],
+    },
+  })
+}
 
 const meta = {
   args: {
@@ -92,6 +103,13 @@ type Story = StoryObj<typeof meta>
 
 const getCountdownTags = (canvasElement: HTMLElement) =>
   Array.from(canvasElement.querySelectorAll<HTMLElement>('.countdown-timer-label'))
+
+const getRemainingSeconds = (tag: HTMLElement): number => {
+  const match = /^(\d{2}):(\d{2}):(\d{2})$/.exec(tag.textContent?.trim() ?? '')
+  expect(match).not.toBeNull()
+  if (!match) throw new Error('countdown is not formatted as HH:mm:ss')
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
+}
 
 export const MixedFleets = {
   play: async ({ canvasElement }) => {
@@ -148,12 +166,23 @@ export const AllIdle = {
 
 export const ReturningSoonWarning = {
   parameters: {
-    portState: returningSoonPortState,
+    // Storybook keeps this story mounted across navigation, so resolving the
+    // factory on each mount is what keeps the warning countdown fresh when the
+    // story is reopened (poi#2774).
+    portState: createReturningSoonPortState,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(await canvas.findByText(`05 - ${i18next.t('resources:海上護衛任務')}`)).toBeVisible()
     expect(await canvas.findByText(`02 - ${i18next.t('resources:長距離練習航海')}`)).toBeVisible()
+
+    // Deadlines come from the store the story just mounted, not module load.
+    const now = Date.now()
+    const missions = getStore('info.fleets').map((fleet) => fleet.api_mission?.[2] ?? -1)
+    expect(missions[1] - now).toBeGreaterThan(30_000)
+    expect(missions[1] - now).toBeLessThanOrEqual(45_000)
+    expect(missions[2] - now).toBeGreaterThan(240_000)
+    expect(missions[2] - now).toBeLessThanOrEqual(300_000)
 
     const countdownTags = getCountdownTags(canvasElement)
     expect(countdownTags).toHaveLength(2)
@@ -161,8 +190,16 @@ export const ReturningSoonWarning = {
     // Source discrepancy: the matrix names "<1m" as the warning state, but the
     // production expedition thresholds are >10m primary, >60s warning, and
     // >=0 success. A return in 45s is therefore success, and the 5-minute row
-    // is the real warning band. The story asserts the production behaviour.
+    // is the real warning band. The story asserts the production behaviour and
+    // the actual remaining time, not just a stale deadline.
+    const nearReturn = getRemainingSeconds(countdownTags[0])
+    expect(nearReturn).toBeGreaterThan(0)
+    expect(nearReturn).toBeLessThanOrEqual(45)
     expect(countdownTags[0]).toHaveClass('bp6-intent-success')
+
+    const warningReturn = getRemainingSeconds(countdownTags[1])
+    expect(warningReturn).toBeGreaterThan(240)
+    expect(warningReturn).toBeLessThanOrEqual(300)
     expect(countdownTags[1]).toHaveClass('bp6-intent-warning')
   },
   render: (args) => (

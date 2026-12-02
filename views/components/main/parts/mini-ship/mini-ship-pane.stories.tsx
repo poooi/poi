@@ -385,6 +385,30 @@ export const LBViewMiniStory = {
   ),
 } satisfies Story
 
+const COMPACT_FRAME_WIDTH = 220
+const WIDE_FRAME_WIDTH = 320
+
+/**
+ * Resize the real container instead of seeding a width that disagrees with the
+ * rendered frame. Both widths stay clear of the 240px breakpoint, so the
+ * debounced ResizeSensor cannot land exactly on the boundary and flip the
+ * compact layout after the assertion (poi#2755).
+ */
+const CompactColumnsFixture = () => {
+  const [wide, setWide] = React.useState(false)
+
+  return (
+    <div>
+      <button type="button" onClick={() => setWide((value) => !value)}>
+        {wide ? 'Compact width' : 'Wide width'}
+      </button>
+      <Frame width={wide ? WIDE_FRAME_WIDTH : COMPACT_FRAME_WIDTH}>
+        <MiniShip editable={false} />
+      </Frame>
+    </div>
+  )
+}
+
 export const CompactColumns = {
   parameters: {
     a11y: {
@@ -394,20 +418,42 @@ export const CompactColumns = {
     },
     portState: createPresetPortState({
       ...miniShipOverrides,
-      // Just under the 240px compact breakpoint; 240px of canvas keeps the
-      // compact grid from clipping at its minimum column widths.
-      layout: { minishippane: { height: 360, width: 239 } },
+      // Start on the compact side with the same width the frame renders. The
+      // story then drives real resizes through the ResizeSensor.
+      layout: { minishippane: { height: 360, width: COMPACT_FRAME_WIDTH } },
     }),
   },
   play: async ({ canvasElement }) => {
-    const firstDeck = getDeck(canvasElement, 0)
-    expect(firstDeck.querySelectorAll('.ship-lv-avatar').length).toBeGreaterThan(0)
+    const canvas = within(canvasElement)
+    const compactDeck = getDeck(canvasElement, 0)
+    expect(compactDeck.querySelectorAll('.ship-lv-avatar').length).toBeGreaterThan(0)
     expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
-    expect(within(firstDeck).getByText('12 / 98')).toBeVisible()
+    expect(within(compactDeck).getByText('12 / 98')).toBeVisible()
+
+    // Resize above the breakpoint and let the production ResizeSensor publish
+    // the measured width before asserting the wide layout.
+    await userEvent.click(canvas.getByRole('button', { name: 'Wide width' }))
+    await waitFor(() => {
+      expect(getStore('layout.minishippane.width')).toBeGreaterThanOrEqual(240)
+      expect(canvasElement.querySelectorAll('.ship-name').length).toBeGreaterThan(0)
+      expect(getDeck(canvasElement, 0).querySelectorAll('.ship-lv-avatar')).toHaveLength(0)
+    })
+
+    // Back below the breakpoint. Wait for the debounced measurement, then let
+    // any queued entry arrive before re-asserting so a delayed resize cannot
+    // move the panel past the compact breakpoint.
+    await userEvent.click(canvas.getByRole('button', { name: 'Compact width' }))
+    await waitFor(() => {
+      expect(getStore('layout.minishippane.width')).toBeLessThan(240)
+      expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(getStore('layout.minishippane.width')).toBeLessThan(240)
+
+    const resizedDeck = getDeck(canvasElement, 0)
+    expect(resizedDeck.querySelectorAll('.ship-lv-avatar').length).toBeGreaterThan(0)
+    expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
+    expect(within(resizedDeck).getByText('12 / 98')).toBeVisible()
   },
-  render: (args) => (
-    <Frame width={240}>
-      <MiniShip {...args} />
-    </Frame>
-  ),
+  render: () => <CompactColumnsFixture />,
 } satisfies Story
