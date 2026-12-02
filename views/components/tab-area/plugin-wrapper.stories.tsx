@@ -14,11 +14,52 @@ const Frame = styled.div`
   width: 480px;
 `
 
-const WorkingPlugin = () => (
-  <div className="working-plugin">
-    <h2>Fleet Viewer</h2>
-    <p>Plugin content rendered inside the shared tab container.</p>
-    <button type="button">Refresh fleet</button>
+const HEALTHY_PLUGIN_NAME = 'Fleet Viewer'
+
+// A plugin with real local state, so the wrapper's mount can be checked through
+// an interaction rather than a static label.
+const HealthyPluginContent = () => {
+  const [refreshCount, setRefreshCount] = React.useState(0)
+  return (
+    <div className="working-plugin">
+      <h2>{HEALTHY_PLUGIN_NAME}</h2>
+      <p>Plugin content rendered inside the shared tab container.</p>
+      <button type="button" onClick={() => setRefreshCount((count) => count + 1)}>
+        Refresh fleet
+      </button>
+      <p>{`Refresh count: ${refreshCount}`}</p>
+    </div>
+  )
+}
+
+// A plugin that also ships a settings page. PluginWrap owns only the tab view;
+// the settings component is mounted separately by PluginSettingWrapper.
+const SettingsCapablePlugin = () => {
+  const [showWarnings, setShowWarnings] = React.useState(true)
+  return (
+    <div className="working-plugin">
+      <h2>{HEALTHY_PLUGIN_NAME}</h2>
+      <p>Tab view of a plugin that also ships a settings page.</p>
+      <label>
+        <input
+          type="checkbox"
+          checked={showWarnings}
+          onChange={(event) => setShowWarnings(event.target.checked)}
+        />
+        Show resupply warnings
+      </label>
+      <p>{showWarnings ? 'Warnings shown' : 'Warnings hidden'}</p>
+    </div>
+  )
+}
+
+const PluginSettings = () => (
+  <div className="plugin-settings">
+    <h2>Fleet Viewer settings</h2>
+    <label>
+      <input type="checkbox" defaultChecked />
+      Refresh on port
+    </label>
   </div>
 )
 
@@ -30,11 +71,11 @@ const BrokenPlugin = () => {
 
 const workingPlugin = createMockPlugin({
   author: 'poi team',
-  displayName: 'Fleet Viewer',
+  displayName: HEALTHY_PLUGIN_NAME,
   id: 'working-plugin',
-  name: 'Fleet Viewer',
+  name: HEALTHY_PLUGIN_NAME,
   packageName: 'poi-plugin-fleet-viewer',
-  reactClass: WorkingPlugin,
+  reactClass: HealthyPluginContent,
 })
 
 const brokenPlugin = createMockPlugin({
@@ -44,6 +85,16 @@ const brokenPlugin = createMockPlugin({
   name: 'Broken Plugin',
   packageName: 'poi-plugin-broken',
   reactClass: BrokenPlugin,
+})
+
+const pluginWithSettings = createMockPlugin({
+  author: 'poi team',
+  displayName: HEALTHY_PLUGIN_NAME,
+  id: 'settings-plugin',
+  name: HEALTHY_PLUGIN_NAME,
+  packageName: 'poi-plugin-fleet-viewer',
+  reactClass: SettingsCapablePlugin,
+  settingsClass: PluginSettings,
 })
 
 const meta = {
@@ -57,12 +108,24 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const PluginContent = {
+export const HealthyPlugin = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    expect(canvas.getByText('Fleet Viewer')).toBeVisible()
-    expect(canvas.getByRole('button', { name: 'Refresh fleet' })).toBeVisible()
-    expect(canvasElement.querySelector('#working-plugin')).toBeInstanceOf(HTMLElement)
+    expect(canvas.getByText(HEALTHY_PLUGIN_NAME)).toBeVisible()
+    expect(
+      canvas.getByText('Plugin content rendered inside the shared tab container.'),
+    ).toBeVisible()
+    expect(canvas.getByText('Refresh count: 0')).toBeVisible()
+
+    const container = canvasElement.querySelector('#working-plugin')
+    expect(container).toBeInstanceOf(HTMLElement)
+    expect(container?.classList.contains('poi-app-tabpane')).toBe(true)
+
+    const refresh = canvas.getByRole('button', { name: 'Refresh fleet' })
+    await userEvent.click(refresh)
+    expect(canvas.getByText('Refresh count: 1')).toBeVisible()
+    await userEvent.click(refresh)
+    expect(canvas.getByText('Refresh count: 2')).toBeVisible()
   },
   render: () => (
     <Frame>
@@ -71,7 +134,7 @@ export const PluginContent = {
   ),
 } satisfies Story
 
-export const ErrorFallback = {
+export const CrashedPluginErrorBoundary = {
   parameters: {
     a11y: {
       // The fallback's stack trace TextArea has no associated label in
@@ -87,6 +150,10 @@ export const ErrorFallback = {
     ).toBeVisible()
     expect(canvas.getByText(i18next.t('others:PluginErrorMsg'))).toBeVisible()
 
+    const fallback = canvasElement.querySelector('#broken-plugin')
+    expect(fallback).toBeInstanceOf(HTMLElement)
+    expect(fallback?.classList.contains('poi-app-tabpane')).toBe(true)
+
     const stackTrace = canvas.getByRole('textbox')
     expect(stackTrace).toBeInstanceOf(HTMLTextAreaElement)
     if (!(stackTrace instanceof HTMLTextAreaElement)) throw new Error('stack trace not rendered')
@@ -101,6 +168,35 @@ export const ErrorFallback = {
   render: () => (
     <Frame>
       <PluginWrap plugin={brokenPlugin} container={PluginAppTabpane} />
+    </Frame>
+  ),
+} satisfies Story
+
+/**
+ * A plugin may ship a settings page, but the tab wrapper still mounts only its
+ * main view. The settings component is rendered by PluginSettingWrapper in
+ * Settings -> Plugins, so it must not leak into the tab content here.
+ */
+export const PluginWithSettings = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.getByText(HEALTHY_PLUGIN_NAME)).toBeVisible()
+    expect(canvas.getByText('Tab view of a plugin that also ships a settings page.')).toBeVisible()
+    expect(canvas.queryByText('Fleet Viewer settings')).toBeNull()
+
+    const container = canvasElement.querySelector('#settings-plugin')
+    expect(container).toBeInstanceOf(HTMLElement)
+    expect(container?.classList.contains('poi-app-tabpane')).toBe(true)
+
+    const warnings = canvas.getByRole('checkbox', { name: 'Show resupply warnings' })
+    expect(warnings).toBeChecked()
+    await userEvent.click(warnings)
+    expect(warnings).not.toBeChecked()
+    expect(canvas.getByText('Warnings hidden')).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <PluginWrap plugin={pluginWithSettings} container={PluginAppTabpane} />
     </Frame>
   ),
 } satisfies Story
