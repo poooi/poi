@@ -63,6 +63,30 @@ const miniShipOverrides: PortOverrides = {
   },
 }
 
+// Four one-ship fleets make each tab's roster and computed fleet stat distinct.
+const multiFleetOverrides: PortOverrides = {
+  info: {
+    fleets: [
+      createMockFleet({ api_id: 1, api_name: '第一艦隊', api_ship: [1, 2, -1, -1, -1, -1] }),
+      createMockFleet({ api_id: 2, api_name: '第二艦隊', api_ship: [3, -1, -1, -1, -1, -1] }),
+      createMockFleet({ api_id: 3, api_name: '第三艦隊', api_ship: [4, -1, -1, -1, -1, -1] }),
+      createMockFleet({ api_id: 4, api_name: '第四艦隊', api_ship: [5, -1, -1, -1, -1, -1] }),
+    ],
+  },
+}
+
+const emptyFleetOverrides: PortOverrides = {
+  info: {
+    airbase: [],
+    fleets: [
+      createMockFleet({ api_id: 1, api_name: '第一艦隊' }),
+      createMockFleet({ api_id: 2, api_name: '第二艦隊' }),
+      createMockFleet({ api_id: 3, api_name: '第三艦隊' }),
+      createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
+    ],
+  },
+}
+
 const mixedPortState = createPresetPortState(miniShipOverrides)
 
 const meta = {
@@ -97,7 +121,37 @@ const getDeck = (canvasElement: HTMLElement, index: number): HTMLElement => {
   return deck
 }
 
-export const MixedFleet = {
+const expectDeckVisible = async (canvasElement: HTMLElement, index: number) => {
+  const deck = getDeck(canvasElement, index)
+  await waitFor(() => {
+    expect(getComputedStyle(deck).contentVisibility).toBe('visible')
+  })
+  return deck
+}
+
+const expectImagesLoaded = async (root: HTMLElement, selector: string, count: number) => {
+  const images = Array.from(root.querySelectorAll<HTMLImageElement>(selector))
+  expect(images).toHaveLength(count)
+  for (const image of images) {
+    expect(image.src.startsWith('file:')).toBe(false)
+    await waitFor(() => {
+      expect(image.complete).toBe(true)
+      expect(image.naturalWidth).toBeGreaterThan(0)
+    })
+  }
+}
+
+const getSwitchButtons = (canvasElement: HTMLElement): HTMLButtonElement[] => {
+  const switchBar = canvasElement.querySelector('.miniship-switch')
+  expect(switchBar).toBeInstanceOf(HTMLElement)
+  if (!(switchBar instanceof HTMLElement)) return []
+  const buttons = Array.from(switchBar.querySelectorAll('button'))
+  // Four fleet tabs followed by the land-base tab.
+  expect(buttons).toHaveLength(5)
+  return buttons
+}
+
+export const FleetOneMixedStatus = {
   parameters: {
     a11y: {
       // Production mini rows give their HP ProgressBar no accessible name
@@ -123,10 +177,30 @@ export const MixedFleet = {
     expect(firstDeck.querySelector('.hp-progress .bp6-intent-red')).toBeInstanceOf(HTMLElement)
     expect(firstDeck.querySelector('.hp-progress .bp6-intent-orange')).toBeInstanceOf(HTMLElement)
 
+    // The slowest ship sets the fleet speed, and the mini FleetStat recomputes it.
+    expect(firstDeck.querySelector('.fleet-stat')?.textContent).toContain(i18next.t('main:Slow'))
+
     const statusTags = firstDeck.querySelectorAll('.status-label .bp6-tag')
     expect(statusTags).toHaveLength(2)
     await hoverStatusLabel(statusTags[0], i18next.t('main:Repairing'))
     await hoverStatusLabel(statusTags[1], i18next.t('main:Resupply Needed'))
+
+    // Hovering a ship tile opens the compact slotitem summary.
+    const shipTile = firstDeck.querySelector('.ship-tile')
+    expect(shipTile).toBeInstanceOf(HTMLElement)
+    if (shipTile instanceof HTMLElement) {
+      await userEvent.hover(shipTile)
+      await waitFor(
+        () => {
+          expect(document.body.querySelector('.ship-pop')).toBeInstanceOf(HTMLElement)
+          expect(
+            within(document.body).getByText(i18next.t('resources:13号対空電探改')),
+          ).toBeVisible()
+        },
+        { timeout: 3000 },
+      )
+      await userEvent.unhover(shipTile)
+    }
 
     const secondDeck = getDeck(canvasElement, 1)
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'II' }))
@@ -145,10 +219,176 @@ export const MixedFleet = {
   ),
 } satisfies Story
 
+export const MultiFleetSwitch = {
+  parameters: {
+    a11y: {
+      // Same production issues as FleetOneMixedStatus: unnamed HP progress bars,
+      // icon-only buttons, and dimmed status text below AA contrast. Tracked in poi#2753.
+      test: 'todo',
+    },
+    portState: createPresetPortState(multiFleetOverrides),
+  },
+  play: async ({ canvasElement }) => {
+    const fleetButtons = getSwitchButtons(canvasElement)
+    const expectations = [
+      { name: i18next.t('resources:秋月改'), speed: 'Fast' },
+      { name: i18next.t('resources:赤城改二'), speed: 'Fast' },
+      { name: i18next.t('resources:夕張改二特'), speed: 'Slow' },
+      { name: i18next.t('resources:吹雪改二'), speed: 'Fast' },
+    ]
+
+    for (const [index, expected] of expectations.entries()) {
+      const button = fleetButtons[index]
+      expect(button).toBeInstanceOf(HTMLButtonElement)
+      if (!(button instanceof HTMLButtonElement)) continue
+      await userEvent.click(button)
+      await waitFor(() => expect(getStore('ui.activeFleetId')).toBe(index))
+
+      const deck = await expectDeckVisible(canvasElement, index)
+      expect(within(deck).getByText(expected.name)).toBeVisible()
+      expect(deck.querySelector('.fleet-stat')?.textContent).toContain(
+        i18next.t(`main:${expected.speed}`),
+      )
+    }
+
+    const landbaseButton = fleetButtons[4]
+    expect(landbaseButton).toBeInstanceOf(HTMLButtonElement)
+    if (!(landbaseButton instanceof HTMLButtonElement)) return
+    await userEvent.click(landbaseButton)
+    await waitFor(() => expect(getStore('ui.activeFleetId')).toBe(4))
+
+    const landbaseDeck = await expectDeckVisible(canvasElement, 4)
+    expect(
+      within(landbaseDeck).getByText(i18next.t('resources:中部海域'), { exact: false }),
+    ).toBeVisible()
+    expect(within(landbaseDeck).getByText(i18next.t('main:Sortie'))).toBeVisible()
+    expect(within(landbaseDeck).getByText(i18next.t('main:Defense'))).toBeVisible()
+    expect(landbaseDeck.querySelectorAll('.ship-tile')).toHaveLength(2)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const WithAvatarEnabled = {
+  parameters: {
+    a11y: {
+      // Production mini rows give their HP ProgressBar no accessible name
+      // (aria-progressbar-name), and ship portraits have no alt text
+      // (image-alt). Tracked in poi#2753.
+      test: 'todo',
+    },
+    portState: createPresetPortState({
+      ...miniShipOverrides,
+      config: { poi: { appearance: { avatar: true } } },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const firstDeck = getDeck(canvasElement, 0)
+    const avatars = firstDeck.querySelectorAll<HTMLImageElement>('img.ship-avatar')
+    expect(avatars).toHaveLength(5)
+    expect(avatars[0].closest('.ship-avatar-container')).toHaveAttribute('data-master-id', '330')
+
+    await expectImagesLoaded(firstDeck, 'img.ship-avatar', 5)
+
+    // At this width the name column stays visible alongside the portrait.
+    expect(within(firstDeck).getByText(i18next.t('resources:秋月改'))).toBeVisible()
+    expect(firstDeck.querySelectorAll('.ship-lv-avatar')).toHaveLength(0)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const EmptyFleet = {
+  parameters: {
+    a11y: {
+      // Production mini rows render icon-only buttons without an accessible name
+      // (button-name). Tracked in poi#2753.
+      test: 'todo',
+    },
+    portState: createPresetPortState(emptyFleetOverrides),
+  },
+  play: async ({ canvasElement }) => {
+    const fleetButtons = getSwitchButtons(canvasElement)
+    const landbaseButton = fleetButtons[4]
+    expect(landbaseButton).toBeDisabled()
+
+    const firstDeck = getDeck(canvasElement, 0)
+    expect(firstDeck.querySelectorAll('.ship-tile')).toHaveLength(0)
+    const stat = firstDeck.querySelector('.fleet-stat')
+    expect(stat?.textContent).toContain(i18next.t('main:Unknown'))
+    expect(stat?.textContent).toContain(i18next.t('main:Fighter Power'))
+    expect(stat?.textContent).toContain(i18next.t('main:LOS'))
+
+    const secondButton = fleetButtons[1]
+    expect(secondButton).toBeInstanceOf(HTMLButtonElement)
+    if (!(secondButton instanceof HTMLButtonElement)) return
+    await userEvent.click(secondButton)
+    await waitFor(() => expect(getStore('ui.activeFleetId')).toBe(1))
+    const secondDeck = await expectDeckVisible(canvasElement, 1)
+    expect(secondDeck.querySelectorAll('.ship-tile')).toHaveLength(0)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const LBViewMiniStory = {
+  parameters: {
+    a11y: {
+      // Production mini rows give their HP ProgressBar no accessible name
+      // (aria-progressbar-name), render the landbase button without a name
+      // (button-name), and dim fatigued plane status text below AA contrast.
+      // Tracked in poi#2753.
+      test: 'todo',
+    },
+    portState: createPresetPortState({ ui: { activeFleetId: 4 } }),
+  },
+  play: async ({ canvasElement }) => {
+    const landbaseDeck = await expectDeckVisible(canvasElement, 4)
+    expect(
+      within(landbaseDeck).getByText(i18next.t('resources:中部海域'), { exact: false }),
+    ).toBeVisible()
+    expect(within(landbaseDeck).getByText(i18next.t('main:Sortie'))).toBeVisible()
+    expect(within(landbaseDeck).getByText(i18next.t('main:Defense'))).toBeVisible()
+    expect(landbaseDeck.querySelectorAll('.ship-tile')).toHaveLength(2)
+
+    const fleetButtons = getSwitchButtons(canvasElement)
+    expect(fleetButtons[4]).toHaveClass('bp6-active')
+
+    // Hovering a squadron slot opens the real plane Tooltip, including the
+    // translated equipment name.
+    const slot = landbaseDeck.querySelector('.slotitem-container')
+    expect(slot).toBeInstanceOf(HTMLElement)
+    if (slot instanceof HTMLElement) {
+      await userEvent.hover(slot)
+      await waitFor(() => {
+        expect(
+          within(document.body).getByText(i18next.t('resources:零式艦戦53型(岩本隊)')),
+        ).toBeVisible()
+      })
+    }
+
+    await expectImagesLoaded(landbaseDeck, '.slotitem-img', 8)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
 export const CompactColumns = {
   parameters: {
     a11y: {
-      // Same production issues as MixedFleet: unnamed HP progress bars, icon-only
+      // Same production issues as FleetOneMixedStatus: unnamed HP progress bars, icon-only
       // buttons, and dimmed repairing HP text below AA contrast. Tracked in poi#2753.
       test: 'todo',
     },

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { QuestGoalTable, QuestRecord } from 'views/redux/info/quests'
 
 import React from 'react'
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import i18next from 'views/env-parts/i18next'
 
@@ -14,6 +15,11 @@ const NOW = Date.now()
 const Frame = styled.div`
   height: 340px;
   width: 760px;
+`
+
+const OverflowFrame = styled.div`
+  height: 140px;
+  width: 400px;
 `
 
 const mixedQuests = [
@@ -71,10 +77,121 @@ const mixedPortState = createPresetPortState({
       activeQuests: mixedActiveQuests,
       records: {
         105: {
-          battle_win: { count: 6, description: '撃破数', required: 12 },
+          battle_win: { count: 6, description: '作戰', required: 12 },
           id: 105,
         },
       },
+    },
+  },
+})
+
+const trackedQuests = [
+  createMockQuest({
+    api_category: 2,
+    api_detail: '演習任務の説明',
+    api_no: 301,
+    api_progress_flag: 0,
+    api_state: 2,
+    api_title: '「演習」で練度向上！',
+  }),
+  createMockQuest({
+    api_category: 2,
+    api_detail: '遠征任務の説明',
+    api_no: 302,
+    api_progress_flag: 0,
+    api_state: 2,
+    api_title: '「遠征」を3回成功させよう！',
+  }),
+  createMockQuest({
+    api_category: 4,
+    api_detail: '季常任務の説明',
+    api_no: 303,
+    api_progress_flag: 0,
+    api_state: 2,
+    api_title: '戦果拡張任務！「Z作戦」前段',
+  }),
+]
+
+const trackedRecord: Record<string, QuestRecord> = {
+  301: {
+    'practice_win@S': { count: 2, description: '演習勝利 S', required: 3 },
+    id: 301,
+  },
+  302: {
+    id: 302,
+    sally: { count: 12, description: 'BOSS戰', required: 12 },
+  },
+  303: {
+    id: 303,
+    sally: { count: 1, description: '作戰', required: 4 },
+  },
+}
+
+const trackedGoals: QuestGoalTable = {
+  301: {
+    'practice_win@S': { description: '演習勝利 S', required: 3 },
+    type: 2,
+  },
+  // Fleet I's flagship is 秋月改 (330), so only fleet 1 meets the requirement.
+  302: {
+    sally: { description: 'BOSS戰', flagshipId: [330], required: 12 },
+    type: 2,
+  },
+  // No preset fleet has this flagship, so no fleet qualifies.
+  303: {
+    sally: { description: '作戰', flagshipId: [999], required: 4 },
+    type: 2,
+  },
+}
+
+const trackedPortState = createPresetPortState({
+  info: {
+    quests: {
+      activeCapacity: 5,
+      activeNum: trackedQuests.length,
+      activeQuests: Object.fromEntries(
+        trackedQuests.map((quest) => [quest.api_no, { detail: quest, time: NOW }]),
+      ),
+      questGoals: trackedGoals,
+      records: trackedRecord,
+    },
+  },
+})
+
+const overflowTitles = [
+  '「第一艦隊」を編成せよ！',
+  '「遠征」を3回成功させよう！',
+  '「演習」で練度向上！',
+  '戦果拡張任務！「Z作戦」前段',
+  '製油所地帯沿岸の安全確保',
+  '鎮守府正面海域の安全確保',
+  '南西諸島沖の安全確保',
+  '製油所地帯を防衛せよ！',
+  '南西諸島防衛線を強化せよ！',
+  '海上輸送路の安全確保',
+  '「水上機母艦」を配備せよ！',
+  '新型艦建造の準備をせよ！',
+]
+
+const overflowQuests = overflowTitles.map((title, index) =>
+  createMockQuest({
+    api_category: (index % 4) + 1,
+    api_detail: `${title}の説明`,
+    api_no: 200 + index,
+    api_progress_flag: index % 3,
+    api_state: 2,
+    api_title: title,
+  }),
+)
+
+const overflowPortState = createPresetPortState({
+  info: {
+    quests: {
+      activeCapacity: overflowQuests.length,
+      activeNum: overflowQuests.length,
+      activeQuests: Object.fromEntries(
+        overflowQuests.map((quest) => [quest.api_no, { detail: quest, time: NOW }]),
+      ),
     },
   },
 })
@@ -94,66 +211,87 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const MixedProgress = {
+const getQuestRow = async (canvas: ReturnType<typeof within>, title: string) => {
+  const label = await canvas.findByText(title)
+  const row = label.closest('.task-item')
+  expect(row).toBeInstanceOf(HTMLElement)
+  if (!(row instanceof HTMLElement)) throw new Error(`quest row for ${title} not rendered`)
+  return row
+}
+
+const getProgressTag = (row: HTMLElement): HTMLElement => {
+  const tag = row.querySelector('.quest-progress')
+  expect(tag).toBeInstanceOf(HTMLElement)
+  if (!(tag instanceof HTMLElement)) throw new Error('quest progress tag not rendered')
+  return tag
+}
+
+const getCategoryColor = (row: HTMLElement): string => {
+  const bullet = row.querySelector('.cat-indicator')
+  expect(bullet).toBeInstanceOf(HTMLElement)
+  if (!(bullet instanceof HTMLElement)) throw new Error('quest category bullet not rendered')
+  return getComputedStyle(bullet).backgroundColor
+}
+
+const hoverQuestName = async (canvas: ReturnType<typeof within>, title: string) => {
+  const label = await canvas.findByText(title)
+  await userEvent.hover(label)
+}
+
+const hoverProgress = async (tag: HTMLElement) => {
+  await userEvent.hover(tag)
+}
+
+export const MixedQuests = {
   parameters: {
     portState: mixedPortState,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    const getQuestRow = async (title: string): Promise<HTMLElement> => {
-      const label = await canvas.findByText(title)
-      const row = label.closest('.task-item')
-      expect(row).toBeInstanceOf(HTMLElement)
-      if (!(row instanceof HTMLElement)) throw new Error(`quest row for ${title} not rendered`)
-      return row
-    }
-
-    const getProgressTag = (row: HTMLElement): HTMLElement => {
-      const tag = row.querySelector('.quest-progress')
-      expect(tag).toBeInstanceOf(HTMLElement)
-      if (!(tag instanceof HTMLElement)) throw new Error('quest progress tag not rendered')
-      return tag
-    }
-
-    const getCategoryColor = (row: HTMLElement): string => {
-      const bullet = row.querySelector('.cat-indicator')
-      expect(bullet).toBeInstanceOf(HTMLElement)
-      if (!(bullet instanceof HTMLElement)) throw new Error('quest category bullet not rendered')
-      return getComputedStyle(bullet).backgroundColor
-    }
-
-    const halfRow = await getQuestRow('「第一艦隊」を編成せよ！')
+    const halfRow = await getQuestRow(canvas, '「第一艦隊」を編成せよ！')
     const halfTag = getProgressTag(halfRow)
     expect(halfTag).toHaveTextContent('50%')
     expect(halfTag).toHaveClass('bp6-intent-warning')
     expect(getCategoryColor(halfRow)).toBe('rgb(25, 187, 46)')
 
-    const mostRow = await getQuestRow('「遠征」を3回成功させよう！')
+    const mostRow = await getQuestRow(canvas, '「遠征」を3回成功させよう！')
     const mostTag = getProgressTag(mostRow)
     expect(mostTag).toHaveTextContent('80%')
     expect(mostTag).toHaveClass('bp6-intent-primary')
     expect(getCategoryColor(mostRow)).toBe('rgb(231, 57, 57)')
 
-    const completedRow = await getQuestRow('「演習」で練度向上！')
+    const completedRow = await getQuestRow(canvas, '「演習」で練度向上！')
     const completedTag = getProgressTag(completedRow)
     expect(completedTag).toHaveTextContent(i18next.t('main:Completed'))
     expect(completedTag).toHaveClass('bp6-intent-success')
     expect(getCategoryColor(completedRow)).toBe('rgb(135, 218, 97)')
 
-    const inProgressRow = await getQuestRow('戦果拡張任務！「Z作戦」前段')
+    const inProgressRow = await getQuestRow(canvas, '戦果拡張任務！「Z作戦」前段')
     const inProgressTag = getProgressTag(inProgressRow)
     expect(inProgressTag).toHaveTextContent(i18next.t('main:In progress'))
     expect(inProgressTag.className).not.toMatch(/bp6-intent-/)
     expect(getCategoryColor(inProgressRow)).toBe('rgb(22, 194, 163)')
 
-    const numericRow = await getQuestRow('製油所地帯沿岸の安全確保')
+    const numericRow = await getQuestRow(canvas, '製油所地帯沿岸の安全確保')
     const numericTag = getProgressTag(numericRow)
     expect(numericTag).toHaveTextContent('6 / 12')
     expect(numericTag).toHaveClass('bp6-intent-warning')
     expect(getCategoryColor(numericRow)).toBe('rgb(25, 187, 46)')
 
     expect(await canvas.findAllByText(i18next.t('main:Empty quest'))).toHaveLength(3)
+
+    // The quest title Tooltip carries the whole in-game detail text.
+    await hoverQuestName(canvas, '「第一艦隊」を編成せよ！')
+    await waitFor(() => {
+      expect(within(document.body).getByText('編成任務の説明')).toBeVisible()
+    })
+
+    // The progress Tooltip breaks the tracked goal down into its subgoal.
+    await hoverProgress(numericTag)
+    await waitFor(() => {
+      expect(within(document.body).getByText(`${i18next.t('data:作戰')} - 6 / 12`)).toBeVisible()
+    })
   },
   render: (args) => (
     <Frame>
@@ -162,7 +300,7 @@ export const MixedProgress = {
   ),
 } satisfies Story
 
-export const EmptyQuestList = {
+export const EmptyQuests = {
   parameters: {
     portState: createPresetPortState({
       info: {
@@ -179,6 +317,108 @@ export const EmptyQuestList = {
     expect(await canvas.findAllByText(i18next.t('main:Empty quest'))).toHaveLength(5)
     expect(await canvas.findAllByText(i18next.t('main:Locked'))).toHaveLength(2)
     expect(canvasElement.querySelectorAll('.quest-progress')).toHaveLength(0)
+  },
+  render: (args) => (
+    <Frame>
+      <TaskPanel {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const WithTrackedGoals = {
+  parameters: {
+    portState: trackedPortState,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    const halfRow = await getQuestRow(canvas, '「演習」で練度向上！')
+    const halfTag = getProgressTag(halfRow)
+    expect(halfTag).toHaveTextContent('2 / 3')
+    expect(halfTag).toHaveClass('bp6-intent-warning')
+    await hoverProgress(halfTag)
+    await waitFor(() => {
+      expect(
+        within(document.body).getByText(`${i18next.t('data:演習勝利 S')} - 2 / 3`),
+      ).toBeVisible()
+    })
+
+    const completedRow = await getQuestRow(canvas, '「遠征」を3回成功させよう！')
+    const completedTag = getProgressTag(completedRow)
+    expect(completedTag).toHaveTextContent('12 / 12')
+    expect(completedTag).toHaveClass('bp6-intent-success')
+    await hoverProgress(completedTag)
+    await waitFor(() => {
+      const tooltip = within(document.body)
+      expect(tooltip.getByText(`${i18next.t('data:BOSS戰')} - 12 / 12`)).toBeVisible()
+      expect(
+        tooltip.getByText(i18next.t('main:Fleets meeting composition requirements'), {
+          exact: false,
+        }),
+      ).toBeVisible()
+      expect(tooltip.getByRole('img', { name: '1' })).toBeVisible()
+    })
+
+    const noneRow = await getQuestRow(canvas, '戦果拡張任務！「Z作戦」前段')
+    const noneTag = getProgressTag(noneRow)
+    expect(noneTag).toHaveTextContent('1 / 4')
+    expect(noneTag.className).not.toMatch(/bp6-intent-/)
+    await hoverProgress(noneTag)
+    await waitFor(() => {
+      const tooltip = within(document.body)
+      expect(tooltip.getByText(`${i18next.t('data:作戰')} - 1 / 4`)).toBeVisible()
+      expect(
+        tooltip.getByText(i18next.t('main:No fleet meets composition requirements')),
+      ).toBeVisible()
+    })
+  },
+  render: (args) => (
+    <Frame>
+      <TaskPanel {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const OverflowManyQuests = {
+  parameters: {
+    portState: overflowPortState,
+  },
+  play: async ({ canvasElement }) => {
+    expect(canvasElement.querySelectorAll('.task-item')).toHaveLength(overflowTitles.length)
+    expect(canvasElement.querySelectorAll('.quest-progress')).toHaveLength(overflowTitles.length)
+
+    const scroller = canvasElement.querySelector('.task-card > div')
+    expect(scroller).toBeInstanceOf(HTMLElement)
+    if (!(scroller instanceof HTMLElement)) return
+    await waitFor(() => {
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
+    })
+    scroller.scrollTop = scroller.scrollHeight
+    await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0))
+
+    const lastTitle = overflowTitles[overflowTitles.length - 1]
+    expect(await within(canvasElement).findByText(lastTitle)).toBeVisible()
+  },
+  render: (args) => (
+    <OverflowFrame>
+      <TaskPanel {...args} />
+    </OverflowFrame>
+  ),
+} satisfies Story
+
+export const EditableMode = {
+  args: {
+    editable: true,
+  },
+  parameters: {
+    portState: mixedPortState,
+  },
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector('.task-card')
+    expect(card).toBeInstanceOf(HTMLElement)
+    expect(card).toHaveClass('bp6-interactive')
+    expect(card).toHaveClass('bp6-elevation-2')
+    expect(canvasElement.querySelectorAll('.task-item')).toHaveLength(8)
   },
   render: (args) => (
     <Frame>
