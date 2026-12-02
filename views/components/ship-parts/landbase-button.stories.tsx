@@ -196,13 +196,6 @@ const getTooltipLabels = (): string[] =>
     (label) => label.textContent ?? '',
   )
 
-// Production renders these labels through <Trans>. The en-US locale is missing
-// the Fatigued / Relocating entries, so react-i18next leaves the namespaced key
-// in the DOM there; other locales translate it. Mirror that lookup so the
-// assertion stays locale-safe without hiding the missing-translation gap.
-const mainLabel = (key: string): string =>
-  i18next.exists(`main:${key}`) ? i18next.t(`main:${key}`) : `main:${key}`
-
 const meta = {
   args: {
     activeFleetId: 0,
@@ -235,8 +228,7 @@ export const Available = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      const labels = getTooltipLabels()
-      expect(labels).toContain(mainLabel('Ready'))
+      expect(getTooltipLabels()).toContain('Ready')
     })
     // The area name comes from the resources namespace; keep the active locale
     // in the expectation instead of hardcoding Japanese.
@@ -282,7 +274,7 @@ export const NeedsSupply = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      expect(getTooltipLabels()).toContain(mainLabel('Resupply Needed'))
+      expect(getTooltipLabels()).toContain('Resupply needed')
     })
   },
   render: renderButton,
@@ -310,11 +302,16 @@ export const LandbaseButtonStates = {
     await userEvent.hover(buttons[0])
     await waitFor(() => {
       const labels = getTooltipLabels()
-      expect(labels).toContain(mainLabel('Ready'))
-      expect(labels).toContain(mainLabel('Resupply Needed'))
-      expect(labels).toContain(mainLabel('Fatigued'))
-      expect(labels).toContain(mainLabel('Relocating'))
-      expect(labels).toContain(mainLabel('Empty Slot'))
+      expect(labels).toEqual(
+        expect.arrayContaining([
+          'Ready',
+          'Resupply needed',
+          'Fatigued',
+          'Relocating',
+          'Empty Slot',
+        ]),
+      )
+      expect(labels.join(' ')).not.toContain('main:')
     })
     expect(document.body.textContent).toContain(`[6] ${i18next.t('resources:中部海域')}`)
 

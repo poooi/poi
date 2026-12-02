@@ -204,7 +204,8 @@ export const AirDefenseMode = {
     await expectIconsLoaded(canvasElement)
 
     const tag = getStatusTag(canvasElement)
-    expect(tag).toHaveTextContent(i18next.t('main:Defense'))
+    expect(tag).toHaveTextContent('Defense')
+    expect(tag).not.toHaveTextContent('main:')
     expect(tag).toHaveClass('bp6-intent-warning')
 
     expect(getSlotContainers(canvasElement)).toHaveLength(4)
@@ -227,7 +228,8 @@ export const FatiguedAndDepleted = {
     // Retreat keeps the third action tag covered while the squadron shows
     // fatigue glow, relocation opacity, and depleted slot counts.
     const tag = getStatusTag(canvasElement)
-    expect(tag).toHaveTextContent(i18next.t('main:Retreat'))
+    expect(tag).toHaveTextContent('Retreat')
+    expect(tag).not.toHaveTextContent('main:')
     expect(tag).toHaveClass('bp6-intent-primary')
 
     const containers = getSlotContainers(canvasElement)
@@ -265,7 +267,8 @@ export const CompactMode = {
     await expectIconsLoaded(canvasElement)
 
     const tag = getStatusTag(canvasElement)
-    expect(tag).toHaveTextContent(i18next.t('main:Rest'))
+    expect(tag).toHaveTextContent('Rest')
+    expect(tag).not.toHaveTextContent('main:')
     expect(tag).toHaveClass('bp6-intent-success')
 
     const avatar = canvasElement.querySelector('.equip-avatar')

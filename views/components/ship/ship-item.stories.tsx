@@ -183,8 +183,11 @@ export const HealthySparkled = {
     expect(canvas.getByText(i18next.t('resources:秋月改'))).toBeVisible()
     expect(within(row).getByText('37 / 37')).toBeVisible()
     expect(within(row).getByText('85')).toBeVisible()
+    expect(within(row).getByText(i18next.t('main:Lv', { level: 99 }))).toBeVisible()
     expect(row.querySelector('.ship-cond.poi-ship-cond-53')).toBeInstanceOf(HTMLElement)
-    expect(row.querySelector('.ship-exp')?.textContent).toContain('29011')
+    expect(row.querySelector('.ship-exp')?.textContent).toBe(
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
 
     // Akizuki Kai's real loadout is AACI and OASW capable.
     expect(within(row).getByText(i18next.t('main:AACI'))).toBeVisible()
@@ -192,6 +195,21 @@ export const HealthySparkled = {
 
     // Sparkled, fully supplied and untagged: no status label is shown.
     expect(row.querySelectorAll('.status-label .bp6-tag')).toHaveLength(0)
+
+    // HP, experience and condition each expose their own detail tooltip.
+    const hpTip = await hoverTooltip(row.querySelector('.ship-hp'), i18next.t('main:HP'))
+    expect(hpTip.textContent).toContain('37 / 37')
+
+    const expTip = await hoverTooltip(
+      row.querySelector('.ship-exp'),
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
+    expect(expTip.textContent).toContain(i18next.t('main:Lv', { level: 99 }))
+    expect(expTip.textContent).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
+    expect(expTip.textContent).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
+
+    const condTip = await hoverTooltip(row.querySelector('.ship-cond'), i18next.t('main:Morale'))
+    expect(condTip.textContent).toContain('85')
 
     await expectImagesLoaded(row)
   },
@@ -393,7 +411,10 @@ export const WithAvatarToggle = {
     // Without the avatar the same row shows the name and exp columns again.
     expect(plainRow.querySelector('.ship-avatar')).toBeNull()
     expect(within(plainRow).getByText(i18next.t('resources:秋月改'))).toBeVisible()
-    expect(plainRow.querySelector('.ship-exp')?.textContent).toContain('29011')
+    expect(within(plainRow).getByText(i18next.t('main:Lv', { level: 99 }))).toBeVisible()
+    expect(plainRow.querySelector('.ship-exp')?.textContent).toBe(
+      i18next.t('main:NextExp', { nextExp: 29011 }),
+    )
 
     // The compact row's tooltip is the production replacement for the hidden
     // name / exp columns.
@@ -401,8 +422,9 @@ export const WithAvatarToggle = {
       avatarRow.querySelector('.ship-basic'),
       i18next.t('resources:秋月改'),
     )
-    expect(tooltip.textContent).toContain('29011')
-    expect(tooltip.textContent).toContain('99')
+    expect(tooltip.textContent).toContain(i18next.t('main:Lv', { level: 99 }))
+    expect(tooltip.textContent).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
+    expect(tooltip.textContent).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
 
     await expectImagesLoaded(avatarRow)
     await expectImagesLoaded(plainRow)

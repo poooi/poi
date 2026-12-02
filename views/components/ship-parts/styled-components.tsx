@@ -325,6 +325,18 @@ export const LBACRange = styled.div.withConfig({ shouldForwardProp: (prop) => pr
 
 export const LBACFP = ShipSubText
 
+export const ShipSubTextTooltip = styled(Tooltip)`
+  grid-column: 2 / 3;
+  grid-row: 4 / 5;
+  z-index: 2;
+`
+
+export const ShipHPTooltip = styled(Tooltip)`
+  grid-column: 3 / 4;
+  grid-row: 2 / 4;
+  align-self: flex-end;
+`
+
 export const ShipStatWToolTip = styled(Tooltip)`
   grid-column: 3 / 6;
   grid-row: 2 / 5;
