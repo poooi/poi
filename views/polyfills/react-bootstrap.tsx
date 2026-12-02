@@ -2,11 +2,14 @@
  * FIXME: remove this polyfill when react-bootstrap is no longer used
  */
 
+import type * as Bootstrap from 'react-bootstrap'
+
 import { PortalContext } from '@blueprintjs/core'
 import { contains } from 'dom-helpers'
 import { includes, debounce } from 'lodash'
 import React, { cloneElement, useContext, useState, Component } from 'react'
-import * as ReactBootstrap from 'react-bootstrap'
+// Patch the shared CommonJS exports used by plugins.
+const ReactBootstrap: typeof Bootstrap = require('react-bootstrap')
 import ReactDOM from 'react-dom'
 
 import { isMain } from '../env-parts/const'

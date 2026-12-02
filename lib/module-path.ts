@@ -8,7 +8,8 @@ const { _nodeModulePaths } = Module
 
 const allowedPaths = new Set<string>()
 
-const MODULE_PATH = path.join(__dirname, '..', 'node_modules')
+// A directory build can use the checkout's dependencies; ASAR has its own.
+export const MODULE_PATH = path.dirname(path.dirname(require.resolve('lodash/package.json')))
 
 /**
  * we search for a package in node modules, we will node_modules at every level
@@ -29,7 +30,7 @@ export const setAllowedPath = function (...modulePaths: string[]) {
 
     // if require path is including module path, do not put allowed path so that
     // require priority won't be messed up
-    const ignoreAllowedPath = from.startsWith(MODULE_PATH)
+    const ignoreAllowedPath = from === MODULE_PATH || from.startsWith(MODULE_PATH + path.sep)
 
     // put allowed path in front so that main program's module path has higher priority
     return ignoreAllowedPath ? originResult : allowedPathsArray.concat(originResult)

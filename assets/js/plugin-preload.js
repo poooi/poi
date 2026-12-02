@@ -1,6 +1,7 @@
 const remote = require('@electron/remote')
 const ROOT = remote.getGlobal('ROOT')
 const MODULE_PATH = remote.getGlobal('MODULE_PATH')
+if (remote.getGlobal('isViteDevRenderer')) require(`${ROOT}/build/vite-plugin-host.cjs`)
 const config = remote.require('./lib/config')
 require(`${ROOT}/babel-hook`)(require(`${ROOT}/babel-register.config`))
 const { setAllowedPath } = require(`${ROOT}/lib/module-path`)

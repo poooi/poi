@@ -41,6 +41,7 @@ node_modules
 build/download
 app_compiled/
 dist/
+dist-vite/
 
 # Storybook
 storybook-static/

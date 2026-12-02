@@ -6,6 +6,7 @@ import type { ConfigInstance } from 'lib/config'
 
 declare global {
   interface Window {
+    __poiInitPluginHost?: () => void
     /** @deprecated Use `import { config } from 'views/env'` instead */
     config: ConfigInstance
     /** @deprecated Use `config.get('poi.misc.language')` instead */

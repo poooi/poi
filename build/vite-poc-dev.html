@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="script-src 'self' file://* 'unsafe-eval' 'unsafe-inline' http://127.0.0.1:5175"
+    />
+    <title>poi</title>
+    <link rel="stylesheet" id="bootstrap-css" />
+    <link rel="stylesheet" id="normalize-css" />
+    <link rel="stylesheet" id="blueprint-css" />
+    <link rel="stylesheet" id="blueprint-icon-css" />
+    <link rel="stylesheet" id="fontawesome-css" />
+    <script>
+      window.isMain = true
+      module.paths.unshift(process.cwd())
+      window.addEventListener('error', (event) => {
+        console.error('[init] uncaught error:', event.error?.stack ?? event.message)
+      })
+      window.addEventListener('unhandledrejection', (event) => {
+        console.error('[init] unhandled rejection:', event.reason?.stack ?? event.reason)
+      })
+    </script>
+  </head>
+  <body>
+    <div id="poi" class="poi"></div>
+    <script type="module" src="http://127.0.0.1:5175/@vite/client"></script>
+    <script type="module" src="http://127.0.0.1:5175/build/vite-poc-dev-entry.ts"></script>
+  </body>
+</html>

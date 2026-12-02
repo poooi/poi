@@ -22,6 +22,7 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
   if (plugin.needRollback) return plugin
   let pluginMain: Partial<Plugin>
   try {
+    window.__poiInitPluginHost?.()
     const resolved = require.resolve(plugin.pluginPath)
     let imported: Partial<Plugin>
     try {

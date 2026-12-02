@@ -47,7 +47,7 @@ declare global {
     $$: (selector: string) => NodeListOf<Element>
   }
 }
-export const ROOT = join(__dirname, '..', '..')
+export const ROOT = String(remote.getGlobal('ROOT'))
 export const EXROOT = String(remote.getGlobal('EXROOT'))
 export const APPDATA_PATH = String(remote.getGlobal('APPDATA_PATH'))
 export const PLUGIN_PATH = join(APPDATA_PATH, 'plugins')

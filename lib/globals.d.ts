@@ -26,6 +26,7 @@ declare global {
   var MODULE_PATH: string
   // Assigned by app.ts once the debug mode is known.
   var SERVER_HOSTNAME: string
+  var isViteDevRenderer: boolean
 }
 
 export {}

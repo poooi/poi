@@ -322,7 +322,13 @@ app.on('ready', () => {
   } else {
     win.setMenu(null)
   }
-  win.loadURL(`file://${__dirname}/index.html${dbg.isEnabled() ? '?react_perf' : ''}`)
+  const debugEnabled = dbg.isEnabled()
+  global.isViteDevRenderer =
+    !app.isPackaged &&
+    debugEnabled &&
+    process.env.POI_VITE_DEV_SERVER?.replace(/\/$/, '') === 'http://127.0.0.1:5175'
+  const indexFile = global.isViteDevRenderer ? 'build/vite-poc-dev.html' : 'index.html'
+  win.loadURL(`file://${__dirname}/${indexFile}${debugEnabled ? '?react_perf' : ''}`)
   if (config.get('poi.window.isMaximized', false)) {
     win.maximize()
   }

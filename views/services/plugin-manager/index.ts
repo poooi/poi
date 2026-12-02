@@ -624,7 +624,12 @@ window.reloadPlugin = async (pkgName: string, verbose = false) => {
 
 window.gracefulResetPlugin = () => pluginManager.gracefulRepair(false)
 
-remote.getCurrentWebContents().once('dom-ready', () => pluginManager.initialize())
+// Vite can finish loading this module after Electron has emitted dom-ready.
+if (window.document && window.document.readyState !== 'loading') {
+  void pluginManager.initialize()
+} else {
+  remote.getCurrentWebContents().once('dom-ready', () => pluginManager.initialize())
+}
 
 export { PluginManager }
 export default pluginManager
