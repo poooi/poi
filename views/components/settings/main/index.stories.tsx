@@ -173,7 +173,6 @@ export const FullMainSettingsPage = {
 
 export const LanguageSelector = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
     const language = getSelect(canvasElement, 0)
 
     expect(language.value).toBe('en-US')
@@ -221,9 +220,7 @@ export const ShortcutConfigRecording = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() =>
       expect(
-        within(document.body).queryByText(
-          i18next.t('setting:Press the key, or Esc to cancel'),
-        ),
+        within(document.body).queryByText(i18next.t('setting:Press the key, or Esc to cancel')),
       ).toBeNull(),
     )
     expect(getStore('config.poi.shortcut.search')).toBe('CmdOrCtrl+F')

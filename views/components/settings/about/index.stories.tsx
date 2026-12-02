@@ -113,7 +113,7 @@ export const VersionCreditsUpdatesAndMetrics = {
 
     await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:Monitor off') }))
     await waitFor(() => expect(canvasElement.querySelectorAll('.metric-row')).toHaveLength(2))
-    expect(canvas.getByText('poi')).toBeVisible()
+    expect(canvasElement.querySelector('.metric-row')?.textContent).toContain('poi')
     expect(canvas.getByText('Renderer')).toBeVisible()
     expect(canvas.getByText('182')).toBeVisible()
     expect(canvas.getByText('86')).toBeVisible()
