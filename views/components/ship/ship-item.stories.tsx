@@ -51,6 +51,9 @@ const heavyDamageState = createPresetPortState({
       }),
     },
   },
+  fcd: {
+    shiptag: eventShipTag,
+  },
   info: {
     equips: {
       [DAMECON_OWNED_ID]: createMockOwnedEquip({
