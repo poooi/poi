@@ -195,8 +195,10 @@ export const ExpeditionFleet = {
     const before = readTimer()
 
     // The production timer is live: wait for the registered ticker to render a
-    // smaller remaining time rather than only checking the initial frame.
-    await waitFor(() => expect(readTimer()).not.toBe(before))
+    // smaller remaining time rather than only checking the initial frame. Give
+    // the browser three seconds so a single one-second tick cannot race the
+    // default wait timeout.
+    await waitFor(() => expect(readTimer()).not.toBe(before), { timeout: 3_000 })
     expect(readTimer()).toMatch(/^\d{2}:\d{2}:\d{2}$/)
   },
   render: (args) => (
@@ -225,10 +227,14 @@ export const EmptyFleet = {
     // stays a finite formatted number rather than turning into NaN.
     expect(getStatValue(items, STAT_INDEX.los).textContent).toMatch(/^-?\d+\.\d$/)
 
-    // Product gap: the production resting-time calculation takes Math.max of
-    // no ship conditions, which becomes Infinity and renders "Infinity:NaN:NaN".
-    // Keep the existing render behaviour rather than masking it in the story.
-    expect(canvasElement.querySelector('.expedition-timer')).toBeInstanceOf(HTMLElement)
+    // An empty fleet has no ship conditions, so the resting time is
+    // Math.max(...[]) === -Infinity. CountdownTimer treats a negative
+    // completeTime as "not started" and resolveTime returns an empty string:
+    // the timer element is mounted, but deliberately renders no text.
+    const timer = canvasElement.querySelector('.expedition-timer')
+    expect(timer).toBeInstanceOf(HTMLElement)
+    if (!(timer instanceof HTMLElement)) return
+    expect(timer.textContent).toBe('')
   },
   render: (args) => (
     <Frame>
