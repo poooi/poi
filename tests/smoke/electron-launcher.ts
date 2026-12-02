@@ -75,9 +75,6 @@ export async function withElectron(check: (page: Page) => Promise<void>) {
     exceptionReporting: false
     homepage: "about:blank"
     language: "zh-CN"
-  window:
-    width: 900
-    height: 650
   webview:
     useFixedResolution: false
   update:
