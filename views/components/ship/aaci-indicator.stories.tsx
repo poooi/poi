@@ -26,11 +26,17 @@ const satsukiPortState = createPresetPortState({
   },
 })
 
-const hoverTag = async (canvasElement: HTMLElement) => {
+const hoverAACITag = async (canvasElement: HTMLElement) => {
   const tag = canvasElement.querySelector('.ship-aaci .bp6-tag')
   expect(tag).toBeInstanceOf(HTMLElement)
-  if (!(tag instanceof HTMLElement)) return
+  if (!(tag instanceof HTMLElement)) throw new Error('AACI tag not rendered')
   await userEvent.hover(tag)
+}
+
+const expectTooltipText = async (text: string) => {
+  await waitFor(() => {
+    expect(within(document.body).getByText(text)).toBeVisible()
+  })
 }
 
 const meta = {
@@ -52,17 +58,20 @@ type Story = StoryObj<typeof meta>
 export const SingleAACI = {
   play: async ({ canvasElement }) => {
     expect(await within(canvasElement).findByText(i18next.t('main:AACI'))).toBeVisible()
-    await hoverTag(canvasElement)
-    await waitFor(() => {
-      expect(
-        within(document.body).getByText(i18next.t('main:AACIType', { count: 1 })),
-      ).toBeVisible()
-    })
+
+    await hoverAACITag(canvasElement)
+
+    // Akizuki Kai with two high-angle mounts and a radar triggers type 1:
+    // fixed shot-down bonus 7, modifier 1.7.
+    await expectTooltipText(i18next.t('main:AACIType', { count: 1 }))
     expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 7 }))).toBeVisible()
+    expect(
+      within(document.body).getByText(i18next.t('main:Modifier', { count: 1.7 })),
+    ).toBeVisible()
   },
 } satisfies Story
 
-export const MultipleAACIs = {
+export const MultipleStackedAACI = {
   args: {
     shipId: 7,
   },
@@ -71,21 +80,25 @@ export const MultipleAACIs = {
   },
   play: async ({ canvasElement }) => {
     expect(await within(canvasElement).findByText(i18next.t('main:AACI'))).toBeVisible()
-    await hoverTag(canvasElement)
-    await waitFor(() => {
-      expect(
-        within(document.body).getByText(i18next.t('main:AACIType', { count: 8 })),
-      ).toBeVisible()
-    })
+
+    await hoverAACITag(canvasElement)
+
+    // Satsuki Kai Ni keeps the best generic type and her own concentrated-
+    // machine-gun type, so the tooltip stacks two entries.
+    await expectTooltipText(i18next.t('main:AACIType', { count: 8 }))
+    expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 4 }))).toBeVisible()
     expect(within(document.body).getByText(i18next.t('main:AACIType', { count: 18 }))).toBeVisible()
+    expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 2 }))).toBeVisible()
   },
 } satisfies Story
 
-export const NoAACI = {
+export const NotEligible = {
   args: {
     shipId: 6,
   },
   play: async ({ canvasElement }) => {
+    // I-19 Kai is a submarine and cannot perform any anti-air cut-in.
     expect(canvasElement.querySelector('.ship-aaci')).toBeNull()
+    expect(within(canvasElement).queryByText(i18next.t('main:AACI'))).toBeNull()
   },
 } satisfies Story

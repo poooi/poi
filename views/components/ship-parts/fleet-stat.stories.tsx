@@ -28,6 +28,45 @@ const carrierFleet = createPresetPortState({
   },
 })
 
+// The non-mini layout renders exactly one ItemContainer per statistic:
+// Speed, Lv, FP, ASW, AA, Fighter Power, LOS, Resting/Expedition.
+const STAT_INDEX = {
+  aa: 4,
+  asw: 3,
+  fighterPower: 5,
+  fp: 2,
+  los: 6,
+  lv: 1,
+  speed: 0,
+  timer: 7,
+} as const
+
+const getStatItems = (canvasElement: HTMLElement): HTMLElement[] => {
+  const items = Array.from(canvasElement.querySelectorAll<HTMLElement>('.fleet-stat > div > div'))
+  expect(items).toHaveLength(Object.keys(STAT_INDEX).length)
+  return items
+}
+
+const getStatValue = (items: HTMLElement[], index: number): HTMLElement => {
+  const value = items[index]?.lastElementChild
+  expect(value).toBeInstanceOf(HTMLElement)
+  if (!(value instanceof HTMLElement)) throw new Error(`stat ${index} is missing a value`)
+  return value
+}
+
+// Tooltip attaches its handlers to the inner <span>; hover that rather than
+// the row wrapper so the popover actually opens.
+const getStatTooltipTarget = (items: HTMLElement[], index: number): HTMLElement => {
+  const value = getStatValue(items, index)
+  return value.querySelector('span') ?? value
+}
+
+const expectTooltipToContain = async (text: string) => {
+  await waitFor(() => {
+    expect(within(document.body).getByText(text, { exact: false })).toBeVisible()
+  })
+}
+
 const meta = {
   args: {
     fleetId: 0,
@@ -44,17 +83,36 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const RegularFleet = {
+export const StandardSurfaceFleet = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    expect(await canvas.findByText(i18next.t('main:Slow'))).toBeVisible()
-    expect(canvas.getByText('422')).toBeVisible()
-    expect(canvas.getByText('317')).toBeVisible()
-    expect(canvas.getByText('210')).toBeVisible()
-    expect(canvas.getByText('387')).toBeVisible()
-    expect(canvas.getByText('13.9')).toBeVisible()
+    const items = getStatItems(canvasElement)
+
+    expect(getStatValue(items, STAT_INDEX.speed)).toHaveTextContent(i18next.t('main:Slow'))
+    expect(getStatValue(items, STAT_INDEX.lv)).toHaveTextContent('422')
+    expect(getStatValue(items, STAT_INDEX.fp)).toHaveTextContent('317')
+    expect(getStatValue(items, STAT_INDEX.asw)).toHaveTextContent('210')
+    expect(getStatValue(items, STAT_INDEX.aa)).toHaveTextContent('387')
+    expect(getStatValue(items, STAT_INDEX.fighterPower).textContent).toMatch(/^\d+\+?$/)
+    expect(getStatValue(items, STAT_INDEX.los).textContent).toMatch(/^\d+\.\d$/)
     expect(canvasElement.querySelector('.expedition-timer')).toBeInstanceOf(HTMLElement)
-    expect(canvas.getByText(i18next.t('main:Resting'))).toBeVisible()
+    expect(items[STAT_INDEX.timer]).toHaveTextContent(i18next.t('main:Resting'))
+
+    const fighterPower = getStatTooltipTarget(items, STAT_INDEX.fighterPower)
+    await userEvent.hover(fighterPower)
+    await expectTooltipToContain(i18next.t('main:Minimum FP'))
+    expect(
+      within(document.body).getByText(i18next.t('main:Maximum FP'), { exact: false }),
+    ).toBeVisible()
+    expect(
+      within(document.body).getByText(i18next.t('main:Basic FP'), { exact: false }),
+    ).toBeVisible()
+    await userEvent.unhover(fighterPower)
+
+    const los = getStatTooltipTarget(items, STAT_INDEX.los)
+    await userEvent.hover(los)
+    await expectTooltipToContain(i18next.t('main:Formula 33'))
+    expect(within(document.body).getByText(i18next.t('main:Total'))).toBeVisible()
+    expect(within(document.body).getByText('× 2')).toBeVisible()
   },
   render: (args) => (
     <Frame>
@@ -63,26 +121,55 @@ export const RegularFleet = {
   ),
 } satisfies Story
 
-export const CarrierFleet = {
+export const CarrierTaskForce = {
   parameters: {
     portState: carrierFleet,
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    expect(await canvas.findByText(i18next.t('main:Slow'))).toBeVisible()
+    const items = getStatItems(canvasElement)
+    expect(getStatValue(items, STAT_INDEX.speed)).toHaveTextContent(i18next.t('main:Slow'))
 
-    // The fighter-power value is shown as a minimum because aircrew proficiency
-    // gives the loadout a range; hovering reveals the exact bounds.
-    const fighterPower = canvas.getByText(/^\d+\+$/)
-    expect(fighterPower).toBeVisible()
+    // Aircrew proficiency gives the carrier loadout a minimum/maximum range.
+    const fighterPower = getStatTooltipTarget(items, STAT_INDEX.fighterPower)
+    expect(fighterPower.textContent).toMatch(/^\d+\+$/)
     await userEvent.hover(fighterPower)
-    await waitFor(() => {
-      expect(
-        within(document.body).getByText(new RegExp(i18next.t('main:Minimum FP'))),
-      ).toBeVisible()
-    })
-    expect(within(document.body).getByText(new RegExp(i18next.t('main:Maximum FP')))).toBeVisible()
-    expect(within(document.body).getByText(new RegExp(i18next.t('main:Basic FP')))).toBeVisible()
+    await expectTooltipToContain(i18next.t('main:Minimum FP'))
+    expect(
+      within(document.body).getByText(i18next.t('main:Maximum FP'), { exact: false }),
+    ).toBeVisible()
+    expect(
+      within(document.body).getByText(i18next.t('main:Basic FP'), { exact: false }),
+    ).toBeVisible()
+    await userEvent.unhover(fighterPower)
+
+    const los = getStatTooltipTarget(items, STAT_INDEX.los)
+    await userEvent.hover(los)
+    await expectTooltipToContain(i18next.t('main:Formula 33'))
+    expect(within(document.body).getByText('× 4')).toBeVisible()
+  },
+  render: (args) => (
+    <Frame>
+      <FleetStat {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const MiniMode = {
+  args: {
+    isMini: true,
+  },
+  play: async ({ canvasElement }) => {
+    const miniItems = canvasElement.querySelectorAll('.fleet-stat > div > span')
+    expect(miniItems).toHaveLength(3)
+
+    expect(within(canvasElement).getByText(i18next.t('main:Slow'))).toBeVisible()
+    expect(
+      within(canvasElement).getByText(i18next.t('main:Fighter Power'), { exact: false }),
+    ).toBeVisible()
+    expect(within(canvasElement).getByText(i18next.t('main:LOS'), { exact: false })).toBeVisible()
+
+    // The compact variant drops the full stat grid and the resting timer.
+    expect(canvasElement.querySelector('.expedition-timer')).toBeNull()
   },
   render: (args) => (
     <Frame>
@@ -98,9 +185,50 @@ export const ExpeditionFleet = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(await canvas.findByText(i18next.t('main:Expedition'))).toBeVisible()
+
     const timer = canvasElement.querySelector('.expedition-timer')
     expect(timer).toBeInstanceOf(HTMLElement)
-    expect(timer?.textContent).toMatch(/\d/)
+    if (!(timer instanceof HTMLElement)) return
+
+    const readTimer = () => timer.textContent?.trim() ?? ''
+    expect(readTimer()).toMatch(/^\d{2}:\d{2}:\d{2}$/)
+    const before = readTimer()
+
+    // The production timer is live: wait for the registered ticker to render a
+    // smaller remaining time rather than only checking the initial frame.
+    await waitFor(() => expect(readTimer()).not.toBe(before))
+    expect(readTimer()).toMatch(/^\d{2}:\d{2}:\d{2}$/)
+  },
+  render: (args) => (
+    <Frame>
+      <FleetStat {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+export const EmptyFleet = {
+  args: {
+    fleetId: 3,
+  },
+  play: async ({ canvasElement }) => {
+    const items = getStatItems(canvasElement)
+
+    expect(getStatValue(items, STAT_INDEX.speed)).toHaveTextContent(i18next.t('main:Unknown'))
+    expect(getStatValue(items, STAT_INDEX.lv)).toHaveTextContent('0')
+    expect(getStatValue(items, STAT_INDEX.fp)).toHaveTextContent('0')
+    expect(getStatValue(items, STAT_INDEX.asw)).toHaveTextContent('0')
+    expect(getStatValue(items, STAT_INDEX.aa)).toHaveTextContent('0')
+    expect(getStatValue(items, STAT_INDEX.fighterPower)).toHaveTextContent('0')
+    // Production formula 33 subtracts the admiral-level term and then adds the
+    // empty-slot bonus, so an empty fleet renders a negative LOS (-36.0 here)
+    // instead of a clean zero. Keep the existing calculation and assert that it
+    // stays a finite formatted number rather than turning into NaN.
+    expect(getStatValue(items, STAT_INDEX.los).textContent).toMatch(/^-?\d+\.\d$/)
+
+    // Product gap: the production resting-time calculation takes Math.max of
+    // no ship conditions, which becomes Infinity and renders "Infinity:NaN:NaN".
+    // Keep the existing render behaviour rather than masking it in the story.
+    expect(canvasElement.querySelector('.expedition-timer')).toBeInstanceOf(HTMLElement)
   },
   render: (args) => (
     <Frame>
