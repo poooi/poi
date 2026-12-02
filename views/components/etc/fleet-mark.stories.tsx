@@ -36,7 +36,7 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const FleetMarks = {
+export const AllFleets = {
   args: {
     fleetId: 1,
   },
@@ -72,7 +72,7 @@ export const FleetMarks = {
   ),
 } satisfies Story
 
-export const SizeVariants = {
+export const CustomSizes = {
   args: {
     fleetId: 1,
   },
@@ -80,13 +80,19 @@ export const SizeVariants = {
     const marks = Array.from(canvasElement.querySelectorAll('svg'))
     expect(marks).toHaveLength(3)
     expect(marks[0].getAttribute('height')).toBe('1em')
-    expect(marks[1].getAttribute('height')).toBe('2em')
+    expect(marks[1].getAttribute('height')).toBe('24px')
     expect(marks[2].getAttribute('height')).toBe('48px')
+
+    // The height prop is also the rendered CSS height, not just an SVG
+    // attribute, so the marks scale with their surroundings.
+    expect(getComputedStyle(marks[0]).height).toBe(getComputedStyle(marks[0]).fontSize)
+    expect(getComputedStyle(marks[1]).height).toBe('24px')
+    expect(getComputedStyle(marks[2]).height).toBe('48px')
   },
   render: () => (
     <Row>
       <FleetMark fleetId={1} />
-      <FleetMark fleetId={2} height="2em" />
+      <FleetMark fleetId={2} height="24px" />
       <FleetMark fleetId={3} height="48px" />
     </Row>
   ),

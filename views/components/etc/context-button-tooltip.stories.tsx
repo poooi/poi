@@ -32,7 +32,7 @@ const HoveredTooltip = () => (
   </Tooltip>
 )
 
-export const HoverPositioning = {
+export const ContextButtonTooltipHover = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.hover(canvas.getByRole('button', { name: 'Refresh' }))
