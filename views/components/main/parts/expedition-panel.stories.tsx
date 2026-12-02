@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import React from 'react'
+import { Provider } from 'react-redux'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
+import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 import { timeToString } from 'views/utils/tools'
 
 import { createMockFleet } from '../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
+import { createStoryStore } from '../../../../.storybook/store-utils'
 import { ExpeditionPanel } from './expedition-panel'
 
 const NOW = Date.now()
@@ -50,21 +53,6 @@ const idleFleets = [
   createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
 ]
 
-const returningSoonFleets = [
-  createMockFleet({ api_id: 1, api_name: '第一艦隊' }),
-  createMockFleet({
-    api_id: 2,
-    api_mission: [1, 5, NOW + 45_000, 0],
-    api_name: '第二艦隊',
-  }),
-  createMockFleet({
-    api_id: 3,
-    api_mission: [1, 2, NOW + 300_000, 0],
-    api_name: '第三艦隊',
-  }),
-  createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
-]
-
 const mixedPortState = createPresetPortState({ info: { fleets: mixedFleets } })
 
 const idlePortState = createPresetPortState({
@@ -72,7 +60,48 @@ const idlePortState = createPresetPortState({
   sortie: { sortieStatus: [false, false, false, true] },
 })
 
-const returningSoonPortState = createPresetPortState({ info: { fleets: returningSoonFleets } })
+/**
+ * Build the warning fixture when the story opens. A module-level deadline is
+ * already five minutes old in a long-lived Storybook session, which would turn
+ * the five-minute warning row into a completed success row (poi#2774).
+ */
+const createReturningSoonPortState = () => {
+  const now = Date.now()
+  return createPresetPortState({
+    info: {
+      fleets: [
+        createMockFleet({ api_id: 1, api_name: '第一艦隊' }),
+        createMockFleet({
+          api_id: 2,
+          api_mission: [1, 5, now + 45_000, 0],
+          api_name: '第二艦隊',
+        }),
+        createMockFleet({
+          api_id: 3,
+          api_mission: [1, 2, now + 300_000, 0],
+          api_name: '第三艦隊',
+        }),
+        createMockFleet({ api_id: 4, api_name: '第四艦隊' }),
+      ],
+    },
+  })
+}
+
+/**
+ * The fixture owns its store, so mounting it with a new React key re-runs the
+ * lazy initializer and re-anchors the deadlines just like reopening the story.
+ */
+const ReturningSoonFixture = () => {
+  const [store] = React.useState(() => createStoryStore(createReturningSoonPortState()))
+
+  return (
+    <Provider store={store}>
+      <Frame>
+        <ExpeditionPanel editable={false} />
+      </Frame>
+    </Provider>
+  )
+}
 
 const meta = {
   args: {
@@ -92,6 +121,40 @@ type Story = StoryObj<typeof meta>
 
 const getCountdownTags = (canvasElement: HTMLElement) =>
   Array.from(canvasElement.querySelectorAll<HTMLElement>('.countdown-timer-label'))
+
+const getRemainingSeconds = (tag: HTMLElement): number => {
+  const match = /^(\d{2}):(\d{2}):(\d{2})$/.exec(tag.textContent?.trim() ?? '')
+  expect(match).not.toBeNull()
+  if (!match) throw new Error('countdown is not formatted as HH:mm:ss')
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
+}
+
+const expectReturningSoonDeadlines = (anchor: number) => {
+  const missions = getStore('info.fleets').map((fleet) => fleet.api_mission?.[2] ?? -1)
+  expect(missions[1] - anchor).toBeGreaterThan(30_000)
+  expect(missions[1] - anchor).toBeLessThan(46_000)
+  expect(missions[2] - anchor).toBeGreaterThan(240_000)
+  expect(missions[2] - anchor).toBeLessThan(301_000)
+}
+
+const expectReturningSoonWarning = (canvasElement: HTMLElement) => {
+  const countdownTags = getCountdownTags(canvasElement)
+  expect(countdownTags).toHaveLength(2)
+
+  // Source discrepancy: the matrix names "<1m" as the warning state, but the
+  // production expedition thresholds are >10m primary, >60s warning, and
+  // >=0 success. A return in 45s is therefore success, and the 5-minute row
+  // is the real warning band.
+  const nearReturn = getRemainingSeconds(countdownTags[0])
+  expect(nearReturn).toBeGreaterThan(0)
+  expect(nearReturn).toBeLessThanOrEqual(45)
+  expect(countdownTags[0]).toHaveClass('bp6-intent-success')
+
+  const warningReturn = getRemainingSeconds(countdownTags[1])
+  expect(warningReturn).toBeGreaterThan(240)
+  expect(warningReturn).toBeLessThanOrEqual(300)
+  expect(countdownTags[1]).toHaveClass('bp6-intent-warning')
+}
 
 export const MixedFleets = {
   play: async ({ canvasElement }) => {
@@ -147,29 +210,37 @@ export const AllIdle = {
 } satisfies Story
 
 export const ReturningSoonWarning = {
-  parameters: {
-    portState: returningSoonPortState,
-  },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount }) => {
+    await mount()
     const canvas = within(canvasElement)
     expect(await canvas.findByText(`05 - ${i18next.t('resources:海上護衛任務')}`)).toBeVisible()
     expect(await canvas.findByText(`02 - ${i18next.t('resources:長距離練習航海')}`)).toBeVisible()
 
-    const countdownTags = getCountdownTags(canvasElement)
-    expect(countdownTags).toHaveLength(2)
+    // Deadlines come from the store the fixture mounted, not module load.
+    const mountedAt = Date.now()
+    expectReturningSoonDeadlines(mountedAt)
+    expectReturningSoonWarning(canvasElement)
 
-    // Source discrepancy: the matrix names "<1m" as the warning state, but the
-    // production expedition thresholds are >10m primary, >60s warning, and
-    // >=0 success. A return in 45s is therefore success, and the 5-minute row
-    // is the real warning band. The story asserts the production behaviour.
-    expect(countdownTags[0]).toHaveClass('bp6-intent-success')
-    expect(countdownTags[1]).toHaveClass('bp6-intent-warning')
+    // Reopen six minutes later. A new key remounts the fixture and its lazy
+    // store initializer, which must build fresh deadlines from the fake clock.
+    const reopenedAt = mountedAt + 6 * 60_000
+    const realNow = Date.now
+    Date.now = () => reopenedAt
+    try {
+      await mount(<ReturningSoonFixture key="reopened" />)
+      expectReturningSoonDeadlines(reopenedAt)
+      expectReturningSoonWarning(canvasElement)
+    } finally {
+      Date.now = realNow
+    }
+
+    // Restore the clock and leave the final mounted state interactive.
+    const finalMountAt = Date.now()
+    await mount(<ReturningSoonFixture key="final" />)
+    expectReturningSoonDeadlines(finalMountAt)
+    expectReturningSoonWarning(canvasElement)
   },
-  render: (args) => (
-    <Frame>
-      <ExpeditionPanel {...args} />
-    </Frame>
-  ),
+  render: () => <ReturningSoonFixture key="initial" />,
 } satisfies Story
 
 export const EditableMode = {
