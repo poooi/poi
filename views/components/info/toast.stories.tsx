@@ -49,7 +49,7 @@ const ToastHarness = () => {
               onClick: () => setActionCount((count) => count + 1),
               text: i18next.t('others:Confirm'),
             },
-            // Keep the toast on screen while the play function counts toasts.
+            // Keep the action toast from timing out before play clicks it.
             timeout: 0,
             type: 'success',
           })
@@ -62,8 +62,9 @@ const ToastHarness = () => {
   )
 }
 
-const getToast = (message: string): HTMLElement => {
-  const toasts = Array.from(document.body.querySelectorAll('.bp6-toast'))
+// PoiToast uses `usePortal={false}`, so toast DOM lives inside the story canvas.
+const getToast = (canvasElement: HTMLElement, message: string): HTMLElement => {
+  const toasts = Array.from(canvasElement.querySelectorAll('.bp6-toast'))
   const toast = toasts.find((candidate) => candidate.textContent?.includes(message))
   expect(toast).toBeInstanceOf(HTMLElement)
   if (!(toast instanceof HTMLElement)) throw new Error(`toast "${message}" not rendered`)
@@ -87,7 +88,7 @@ export const SuccessToast = {
     const canvas = within(canvasElement)
 
     await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
-    const success = await waitFor(() => getToast(i18next.t('others:Resources')))
+    const success = await waitFor(() => getToast(canvasElement, i18next.t('others:Resources')))
     expect(success).toHaveClass('bp6-intent-success')
     expect(success.querySelector('strong')?.textContent).toBe(i18next.t('main:Got it'))
   },
@@ -99,12 +100,14 @@ export const WarningAndDangerToasts = {
     const canvas = within(canvasElement)
 
     await userEvent.click(canvas.getByRole('button', { name: 'Warning toast' }))
-    const warning = await waitFor(() => getToast(i18next.t('main:Attention!')))
+    const warning = await waitFor(() => getToast(canvasElement, i18next.t('main:Attention!')))
     expect(warning).toHaveClass('bp6-intent-warning')
 
     // `error` is mapped to Blueprint's danger intent.
     await userEvent.click(canvas.getByRole('button', { name: 'Error toast' }))
-    const errorToast = await waitFor(() => getToast(i18next.t('main:is heavily damaged!')))
+    const errorToast = await waitFor(() =>
+      getToast(canvasElement, i18next.t('main:is heavily damaged!')),
+    )
     expect(errorToast).toHaveClass('bp6-intent-danger')
     expect(warning).toBeInstanceOf(HTMLElement)
   },
@@ -117,7 +120,9 @@ export const InteractiveTrigger = {
 
     // `window.toast` is the production trigger and forwards the action button.
     await userEvent.click(canvas.getByRole('button', { name: 'Action toast' }))
-    const actionToast = await waitFor(() => getToast(i18next.t('others:Resources')))
+    const actionToast = await waitFor(() =>
+      getToast(canvasElement, i18next.t('others:Resources')),
+    )
     expect(actionToast).toHaveClass('bp6-intent-success')
 
     const action = within(actionToast).getByRole('button', {
@@ -126,12 +131,20 @@ export const InteractiveTrigger = {
     await userEvent.click(action)
     expect(canvas.getByTestId('action-count').textContent).toBe('1')
 
-    // The component ignores empty messages instead of rendering an empty toast.
-    const before = document.body.querySelectorAll('.bp6-toast').length
+    // Blueprint dismisses the toast asynchronously when its action is clicked.
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.bp6-toast')).toHaveLength(0),
+    )
+
+    // The component ignores empty messages instead of adding an empty toast.
     window.toast('')
+    expect(canvasElement.querySelectorAll('.bp6-toast')).toHaveLength(0)
+
     await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
-    await waitFor(() => expect(getToast(i18next.t('others:Resources'))).toBeInstanceOf(HTMLElement))
-    expect(document.body.querySelectorAll('.bp6-toast').length).toBe(before + 1)
+    const successToast = await waitFor(() =>
+      getToast(canvasElement, i18next.t('others:Resources')),
+    )
+    expect(successToast).toHaveClass('bp6-intent-success')
   },
   render: () => <ToastHarness />,
 } satisfies Story
