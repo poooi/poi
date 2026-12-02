@@ -267,7 +267,9 @@ export const KeyboardNavigation = {
     expect(getActiveResult(canvasElement)?.textContent).toContain(resourceName('大和改二'))
     const highlightedRow = getActiveResult(canvasElement)
     if (!(highlightedRow instanceof HTMLElement)) throw new Error('no highlighted search result')
-    expect(getComputedStyle(highlightedRow).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    await waitFor(() => {
+      expect(getComputedStyle(highlightedRow).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    })
 
     // The same guard applies to the Enter that would otherwise confirm an IME
     // candidate as a selection.
@@ -319,7 +321,8 @@ export const KeyboardNavigation = {
     await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
     const emptyInput = getBackdrop(canvasElement)?.querySelector('input')
     expect(emptyInput).toBeInstanceOf(HTMLInputElement)
-    if (!(emptyInput instanceof HTMLInputElement)) throw new Error('global search input not rendered')
+    if (!(emptyInput instanceof HTMLInputElement))
+      throw new Error('global search input not rendered')
     await waitFor(() => expect(document.activeElement).toBe(emptyInput))
 
     await userEvent.type(emptyInput, 'zzzz')
