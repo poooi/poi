@@ -199,13 +199,14 @@ export const Results = styled(ScrollShadow)`
   overflow-y: auto;
 `
 
-export const ResultRow = styled.div`
+export const ResultRow = styled.div<{ $active?: boolean }>`
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 2px 6px;
   border-bottom: 1px solid rgb(128 128 128 / 0.2);
   transition: background-color 0.15s ease;
+  scroll-margin: 4px;
 
   /* Rounded so the highlight reads as a row, not a full-bleed band, and inset
      slightly since the list is pulled out over the panel's padding. */
@@ -213,6 +214,16 @@ export const ResultRow = styled.div`
     border-radius: 3px;
     background: rgb(128 128 128 / 0.14);
   }
+
+  /* Keyboard navigation keeps the caret in the search box, so this is the only
+     cue for which row Enter will use. It has to outrank the hover tint. */
+  ${({ $active }) =>
+    $active &&
+    css`
+      border-radius: 3px;
+      background: rgb(45 114 210 / 0.34);
+      box-shadow: inset 0 0 0 1px rgb(45 114 210 / 0.7);
+    `}
 
   &:last-child {
     border-bottom: none;
