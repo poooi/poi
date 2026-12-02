@@ -6,7 +6,7 @@ import { styled } from 'styled-components'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
-import { openGlobalSearch } from './event'
+import { openGlobalSearch, type SearchMode } from './event'
 import { GlobalSearch } from './index'
 
 // The backdrop is absolutely positioned inside the poi-app area, so the story
@@ -18,21 +18,68 @@ const Frame = styled.div`
   width: 760px;
 `
 
-const openSearch = async (canvasElement: HTMLElement): Promise<HTMLInputElement> => {
-  openGlobalSearch('ship')
-  await waitFor(() =>
-    expect(canvasElement.querySelector('.global-search-backdrop')).toBeInstanceOf(HTMLElement),
-  )
-  const input = canvasElement.querySelector('.global-search-backdrop input')
-  expect(input).toBeInstanceOf(HTMLInputElement)
-  if (!(input instanceof HTMLInputElement)) throw new Error('global search input not rendered')
-  return input
-}
+/** Name of a ship or equipment as poi renders it, including game translations. */
+const resourceName = (name: string) => i18next.t(`resources:${name}`, { keySeparator: 'chiba' })
+
+/** How many rows the active roster says it is showing. */
+const shownCount = (count: number) => i18next.t('main:{{count}} shown', { count })
 
 const searchInputPlaceholder = () => i18next.t('main:Search by name or romaji')
 
+/**
+ * Runs `run` with the translator plugin's English ship-name bundle installed.
+ * The bundle normally comes from poi-plugin-translator, which Storybook does not
+ * load. `getResourceBundle` returns the live store object, so snapshot it first
+ * and restore that exact snapshot afterwards instead of deleting a namespace
+ * that may already hold translator names or entries added by another story.
+ */
+const withEnglishShipNames = async (run: () => Promise<void>): Promise<void> => {
+  const language = 'en-US'
+  const namespace = 'resources'
+  const previous = i18next.getResourceBundle(language, namespace)
+  const snapshot = previous == null ? null : structuredClone(previous)
+
+  i18next.addResourceBundle(language, namespace, { 秋月改: 'Akizuki Kai' }, true, true)
+  try {
+    await run()
+  } finally {
+    i18next.removeResourceBundle(language, namespace)
+    if (snapshot != null) {
+      i18next.addResourceBundle(language, namespace, snapshot, true, true)
+    }
+  }
+}
+
+const getBackdrop = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('.global-search-backdrop')
+
+const openSearch = async (
+  canvasElement: HTMLElement,
+  mode: SearchMode,
+): Promise<HTMLInputElement> => {
+  openGlobalSearch(mode)
+  await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
+  const input = getBackdrop(canvasElement)?.querySelector('input')
+  expect(input).toBeInstanceOf(HTMLInputElement)
+  if (!(input instanceof HTMLInputElement)) throw new Error('global search input not rendered')
+  await waitFor(() => expect(document.activeElement).toBe(input))
+  // The panel reveals with an opacity animation; wait for it to finish so the
+  // first assertion sees the settled UI instead of a transparent panel.
+  await waitFor(() => expect(getBackdrop(canvasElement)).toBeVisible())
+  return input
+}
+
+const waitForClosed = async (canvasElement: HTMLElement): Promise<void> =>
+  waitFor(() => expect(getBackdrop(canvasElement)).toBeNull())
+
 const meta = {
   parameters: {
+    a11y: {
+      // The production panel has icon-only controls: clear search, close, and
+      // the per-ship "search equipment" button, each named only by a Tooltip
+      // (axe button-name). Legacy markup, left as-is.
+      test: 'todo',
+    },
     layout: 'centered',
     portState: createPresetPortState(),
   },
@@ -43,43 +90,24 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const ShipsAndEquipment = {
-  parameters: {
-    a11y: {
-      // The production panel has icon-only controls: clear search, close, and
-      // the per-ship "search equipment" button, each named only by a Tooltip
-      // (axe button-name). Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
+/**
+ * Opening the panel with no query is the roster's default view: every ship in
+ * the port, with the search box focused and ready for input.
+ */
+export const OpenEmptyQuery = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await openSearch(canvasElement)
+    const input = await openSearch(canvasElement, 'ship')
 
-    const input = canvas.getByPlaceholderText(searchInputPlaceholder())
-    await userEvent.type(input, '大和')
-    expect(await canvas.findByText('大和改二')).toBeVisible()
-    expect(canvas.getByText(i18next.t('main:{{count}} shown', { count: 1 }))).toBeVisible()
-
-    // Switching roster clears the previous query and searches equipment.
-    await userEvent.click(canvas.getByRole('radio', { name: i18next.t('main:Equip') }))
-    await waitFor(() => {
-      const nextInput = canvas.getByPlaceholderText(searchInputPlaceholder())
-      expect(nextInput).toBeInstanceOf(HTMLInputElement)
-      if (nextInput instanceof HTMLInputElement) expect(nextInput.value).toBe('')
-    })
-
-    const equipInput = canvas.getByPlaceholderText(searchInputPlaceholder())
-    await userEvent.type(equipInput, '村田')
-    expect(await canvas.findByText('天山一二型(村田隊)', { exact: false })).toBeVisible()
-    expect(canvas.getByText(i18next.t('main:{{count}} shown', { count: 1 }))).toBeVisible()
-    // The owned bomber is mounted on 赤城改二; the row says so instead of
-    // claiming it is in stock.
-    expect(canvas.getByText('赤城改二')).toBeVisible()
-    expect(canvas.queryByText(i18next.t('main:In stock'))).toBeNull()
-
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvasElement.querySelector('.global-search-backdrop')).toBeNull())
+    expect(input.value).toBe('')
+    expect(canvas.getByPlaceholderText(searchInputPlaceholder())).toBe(input)
+    expect(
+      canvas.getByRole('radio', { name: i18next.t('main:Ships') }).getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(canvas.getByText(shownCount(6))).toBeVisible()
+    expect(canvas.getByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(resourceName('大和改二'))).toBeVisible()
+    expect(canvas.queryByText(i18next.t('main:No matching entry'))).toBeNull()
   },
   render: () => (
     <Frame>
@@ -88,19 +116,152 @@ export const ShipsAndEquipment = {
   ),
 } satisfies Story
 
-export const ScopedEquipmentSearch = {
-  parameters: {
-    a11y: {
-      // Same production icon-only controls as ShipsAndEquipment.
-      test: 'todo',
-    },
-  },
+/**
+ * Ship lookup accepts the game's own name, its kana reading, and romaji when
+ * translated names are installed. The romaji leg seeds the translator plugin's
+ * English name bundle because that plugin is not part of the Storybook setup,
+ * then restores the bundle and ends on a kanji lookup.
+ */
+export const SearchShipByName = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await openSearch(canvasElement)
+    const input = await openSearch(canvasElement, 'ship')
+
+    await userEvent.type(input, '秋月')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'あきづき')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // poi-plugin-translator supplies `resources`; without it a romaji query
+    // cannot match. Seed the same bundle for this leg, then restore whatever
+    // bundle was there before so the story does not affect other stories.
+    await withEnglishShipNames(async () => {
+      await userEvent.clear(input)
+      await userEvent.type(input, 'akizuki')
+      expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+      expect(canvas.getByText(shownCount(1))).toBeVisible()
+    })
+
+    // End on a lookup that does not depend on the seeded translator bundle, so
+    // the story's resting state remains meaningful when opened on its own.
+    await userEvent.clear(input)
+    await userEvent.type(input, '秋月')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Equipment lookup filters the inventory and reports where each item is. */
+export const SearchEquipByName = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = await openSearch(canvasElement, 'ship')
+
+    // A query written for ships rarely means anything for equipment, so
+    // switching rosters clears the search box (production behavior).
+    await userEvent.type(input, '大和')
+    expect(await canvas.findByText(resourceName('大和改二'))).toBeVisible()
+    await userEvent.click(canvas.getByRole('radio', { name: i18next.t('main:Equip') }))
+    await waitFor(() => expect(input.value).toBe(''))
+    expect(
+      canvas.getByRole('radio', { name: i18next.t('main:Equip') }).getAttribute('aria-checked'),
+    ).toBe('true')
+
+    await userEvent.type(input, '村田')
+    expect(
+      await canvas.findByText(resourceName('天山一二型(村田隊)'), { exact: false }),
+    ).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+    // The owned bomber is mounted on 赤城改二; the row says so instead of
+    // claiming it is in stock.
+    expect(canvas.getByText(resourceName('赤城改二'))).toBeVisible()
+    expect(canvas.queryByText(i18next.t('main:In stock'))).toBeNull()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** A query that matches nothing shows the empty state, and clearing restores. */
+export const NoMatchResult = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = await openSearch(canvasElement, 'ship')
+
+    await userEvent.type(input, 'zzzz')
+    expect(await canvas.findByText(i18next.t('main:No matching entry'))).toBeVisible()
+    expect(canvas.getByText(shownCount(0))).toBeVisible()
+
+    await userEvent.clear(input)
+    await waitFor(() => expect(canvas.queryByText(i18next.t('main:No matching entry'))).toBeNull())
+    expect(canvas.getByText(shownCount(6))).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/**
+ * The configured shortcut (CmdOrCtrl+F) opens the panel, the same shortcut
+ * closes it, and Escape dismisses it from the focused search box.
+ *
+ * Arrow-key highlighting and Enter activation are not implemented; they are
+ * tracked in poi#2764 and this story deliberately leaves that gap untouched.
+ */
+export const KeyboardNavigation = {
+  play: async ({ canvasElement }) => {
+    const shortcut = '{Control>}f{/Control}'
+
+    await userEvent.keyboard(shortcut)
+    await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
+    const input = getBackdrop(canvasElement)?.querySelector('input')
+    expect(input).toBeInstanceOf(HTMLInputElement)
+    if (!(input instanceof HTMLInputElement)) throw new Error('global search input not rendered')
+    await waitFor(() => expect(document.activeElement).toBe(input))
+
+    await userEvent.keyboard(shortcut)
+    await waitForClosed(canvasElement)
+
+    await userEvent.keyboard(shortcut)
+    await waitFor(() => expect(getBackdrop(canvasElement)).toBeInstanceOf(HTMLElement))
+    await waitFor(() =>
+      expect(getBackdrop(canvasElement)?.querySelector('input')).toBeInstanceOf(HTMLInputElement),
+    )
+
+    await userEvent.keyboard('{Escape}')
+    await waitForClosed(canvasElement)
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/**
+ * Kept from the earlier pass: a ship result can scope the equipment roster to
+ * that ship, which is the entry point from the ship tiles' context menu.
+ */
+export const ScopedEquipmentSearch = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'ship')
 
     await userEvent.type(canvas.getByPlaceholderText(searchInputPlaceholder()), '大和')
-    const resultName = await canvas.findByText('大和改二')
+    const resultName = await canvas.findByText(resourceName('大和改二'))
     const tile = resultName.parentElement
     const resultRow = tile?.parentElement
     expect(resultRow).toBeInstanceOf(HTMLElement)
@@ -113,7 +274,9 @@ export const ScopedEquipmentSearch = {
 
     await waitFor(() => {
       expect(
-        canvas.getByText(i18next.t('main:Equippable by {{name}}', { name: '大和改二' })),
+        canvas.getByText(
+          i18next.t('main:Equippable by {{name}}', { name: resourceName('大和改二') }),
+        ),
       ).toBeVisible()
     })
     expect(
@@ -122,28 +285,6 @@ export const ScopedEquipmentSearch = {
     // Yamato Kai Ni has five normal slots and no reinforcement expansion.
     expect(canvas.getByRole('radio', { name: '5' })).toBeInstanceOf(HTMLElement)
     expect(canvas.queryByRole('radio', { name: i18next.t('main:Ex') })).toBeNull()
-  },
-  render: () => (
-    <Frame>
-      <GlobalSearch />
-    </Frame>
-  ),
-} satisfies Story
-
-export const NoMatches = {
-  parameters: {
-    a11y: {
-      // Same production icon-only controls as ShipsAndEquipment.
-      test: 'todo',
-    },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await openSearch(canvasElement)
-
-    await userEvent.type(canvas.getByPlaceholderText(searchInputPlaceholder()), 'zzzz')
-    expect(await canvas.findByText(i18next.t('main:No matching entry'))).toBeVisible()
-    expect(canvas.getByText(i18next.t('main:{{count}} shown', { count: 0 }))).toBeVisible()
   },
   render: () => (
     <Frame>
