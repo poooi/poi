@@ -7,6 +7,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { _electron } from 'playwright'
 
+import { version } from '../../package.json'
+
 const fixtureName = 'poi-plugin-smoke-fixture'
 const fixturePath = fileURLToPath(new URL(`./fixtures/${fixtureName}/`, import.meta.url))
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -63,6 +65,7 @@ export async function withElectron(check: (page: Page) => Promise<void>) {
   try {
     await mkdir(poiData, { recursive: true })
     await mkdir(userData)
+    // Keep the poi pane usable on narrow displays and start past the welcome dialog.
     await writeFile(
       path.join(poiData, 'config.cson'),
       `poi:
@@ -72,8 +75,14 @@ export async function withElectron(check: (page: Page) => Promise<void>) {
     exceptionReporting: false
     homepage: "about:blank"
     language: "zh-CN"
+  window:
+    width: 900
+    height: 650
+  webview:
+    useFixedResolution: false
   update:
     enable: false
+    lastversion: "${version}"
 `,
     )
     await cp(fixturePath, path.join(poiData, 'plugins', 'node_modules', fixtureName), {
