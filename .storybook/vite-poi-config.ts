@@ -86,31 +86,12 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
     },
     plugins: [poiAssetsPlugin(repoRoot)],
     define: {
-      // Electron renderer code reads these Node globals at module scope. Define
-      // them here as well as in shims/globals so a story chunk that is loaded
-      // before the preview module cannot crash on `process is not defined`.
+      // Point `process` at the single writable runtime object installed by
+      // shims/globals. Do not define an object literal or `process.platform`
+      // here: Vite's client injects defines onto globalThis and would create a
+      // competing snapshot, or assign through a getter-only property.
+      process: 'globalThis.process',
       global: 'globalThis',
-      // The platform stays runtime-switchable so platform-specific stories can
-      // set `globalThis.__POI_STORY_PLATFORM__` before mounting a component.
-      // Define the dotted property directly as well: Vite matches the longest
-      // key, so `process.platform` reads the value at access time instead of
-      // capturing it when the surrounding object literal is created.
-      'process.platform': `globalThis.__POI_STORY_PLATFORM__ ?? 'win32'`,
-      process: `({
-        arch: 'x64',
-        cwd: () => '/',
-        env: { NODE_ENV: ${JSON.stringify(process.env.NODE_ENV ?? 'development')} },
-        get platform() {
-          return globalThis.__POI_STORY_PLATFORM__ ?? 'win32'
-        },
-        version: '22.18.0',
-        versions: {
-          chrome: '142.0.0.0',
-          electron: '44.0.0',
-          node: '22.18.0',
-          react: '18.3.1',
-        },
-      })`,
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime', 'styled-components'],

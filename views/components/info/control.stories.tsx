@@ -26,6 +26,13 @@ const editablePortState = createPresetPortState({
   config: { poi: { layout: { editable: true } } },
 })
 
+const setStoryPlatform = (platform: 'darwin' | 'win32') => {
+  const processShim = Reflect.get(globalThis, 'process')
+  if (processShim && typeof processShim === 'object') {
+    Reflect.set(processShim, 'platform', platform)
+  }
+}
+
 /**
  * Install the story platform before the child renders, so PoiControl's mount
  * effects read the chosen platform. The value is restored as soon as the story
@@ -38,14 +45,14 @@ const PlatformHarness = ({
   children: React.ReactNode
   platform: 'darwin' | 'win32'
 }) => {
-  Reflect.set(globalThis, '__POI_STORY_PLATFORM__', platform)
+  setStoryPlatform(platform)
 
   React.useEffect(
     () => () => {
       // Drop the story's Touch Bar listener even when play failed before its
       // explicit cleanup, then restore the default platform.
       ipcRenderer.removeAllListeners('touchbar')
-      Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
+      setStoryPlatform('win32')
     },
     [],
   )
@@ -182,7 +189,7 @@ export const MacOSPlatform = {
     // as the macOS assertions finish, so a lazily loaded next story cannot
     // observe either the override or a stale listener.
     ipcRenderer.removeAllListeners('touchbar')
-    Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
+    setStoryPlatform('win32')
   },
   render: () => (
     <PlatformHarness platform="darwin">
