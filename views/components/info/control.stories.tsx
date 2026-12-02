@@ -42,6 +42,9 @@ const PlatformHarness = ({
 
   React.useEffect(
     () => () => {
+      // Drop the story's Touch Bar listener even when play failed before its
+      // explicit cleanup, then restore the default platform.
+      ipcRenderer.removeAllListeners('touchbar')
       Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
     },
     [],
@@ -161,12 +164,13 @@ export const MacOSPlatform = {
   play: async ({ canvasElement }) => {
     // PoiControl mounted only after PlatformHarness installed darwin. The Touch
     // Bar events below are the behavioural proof that the macOS branch ran: a
-    // non-darwin mount never registers these handlers.
-    emitRendererEvent('touchbar', 'volume')
+    // non-darwin mount never registers these handlers. The real listener takes
+    // `(event, message)`, so keep the leading event slot.
+    emitRendererEvent('touchbar', undefined, 'volume')
     await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(true))
     expectIcon(getButton(canvasElement, i18next.t('others:Volume on')), 'volume-off')
 
-    emitRendererEvent('touchbar', 'edit')
+    emitRendererEvent('touchbar', undefined, 'edit')
     await waitFor(() => expect(getStore('config.poi.layout.editable')).toBe(true))
     expectIcon(getButton(canvasElement, i18next.t('others:Lock panel')), 'unlock')
 
