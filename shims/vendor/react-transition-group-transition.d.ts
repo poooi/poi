@@ -4,6 +4,7 @@ declare module 'react-transition-group/Transition' {
   interface TransitionProps {
     in?: boolean
     timeout?: number | { enter?: number; exit?: number }
+    nodeRef?: React.RefObject<Element>
     children: (state: TransitionStatus) => React.ReactNode
     mountOnEnter?: boolean
     unmountOnExit?: boolean

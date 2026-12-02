@@ -30,10 +30,10 @@ const SquadInfo = styled.div`
   padding-left: 8px;
 `
 
-const LandbaseButtonContainer = styled(ButtonGroup)<{ isMini?: boolean }>`
+const LandbaseButtonContainer = styled(ButtonGroup)<{ $isMini?: boolean }>`
   display: flex;
-  ${({ isMini }) =>
-    isMini
+  ${({ $isMini }) =>
+    $isMini
       ? css`
           padding: 5px 5px 1px;
 
@@ -94,6 +94,10 @@ const readyLabel = (
 )
 
 type MapareaInfo = { api_name: string }
+
+const emptySortieStatus: boolean[] = []
+const emptyAirbase: never[] = []
+const emptyMapareas: Record<string, never> = {}
 
 const getAirbaseData = memoizeOne(
   (airbase: AirBase[], mapareas: Record<string | number, MapareaInfo>, sortieStatus: boolean[]) => {
@@ -165,10 +169,10 @@ export const LandbaseButton = ({
 }: LandbaseButtonProps) => {
   const { t } = useTranslation('resources')
   const sortieStatus = useSelector(
-    (state: RootState) => (state.sortie.sortieStatus as boolean[]) ?? [],
+    (state: RootState) => (state.sortie.sortieStatus as boolean[]) ?? emptySortieStatus,
   )
-  const airbase = useSelector((state: RootState) => state.info?.airbase ?? [])
-  const mapareas = useSelector((state: RootState) => state.const?.$mapareas ?? {})
+  const airbase = useSelector((state: RootState) => state.info?.airbase ?? emptyAirbase)
+  const mapareas = useSelector((state: RootState) => state.const?.$mapareas ?? emptyMapareas)
 
   const { airbaseProps, intent } = getAirbaseData(airbase, mapareas, sortieStatus)
 
@@ -205,7 +209,7 @@ export const LandbaseButton = ({
       position={Position.BOTTOM}
       targetTagName="div"
     >
-      <LandbaseButtonContainer isMini={isMini}>
+      <LandbaseButtonContainer $isMini={isMini}>
         <Button
           intent={intent}
           onClick={onClick}

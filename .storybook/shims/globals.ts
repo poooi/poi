@@ -3,12 +3,17 @@
  * Electron. This module must be imported before any component module.
  */
 import mirrorData from '../../assets/data/mirror.json'
+import { installUpdateNetworkFixture } from './update-network'
 
 const globalScope = globalThis as Record<string, unknown>
 
 const setGlobal = (name: string, value: unknown) => {
   globalScope[name] = value
 }
+
+// Answer the settings data-update endpoints deterministically before any
+// component module can start its mount-time request.
+installUpdateNetworkFixture()
 
 setGlobal('ROOT', '')
 setGlobal('EXROOT', 'exroot')

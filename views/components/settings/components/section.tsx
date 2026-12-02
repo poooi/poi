@@ -1,10 +1,10 @@
 /**
  * section is a group of settings on certain subject
  */
-import type { ReactNode, FunctionComponent } from 'react'
+import type { ReactNode } from 'react'
 
 import { Card, H3 } from '@blueprintjs/core'
-import React from 'react'
+import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
 interface SectionProps {
@@ -19,12 +19,15 @@ const SectionCard = styled(Card)`
   }
 `
 
-export const Section: FunctionComponent<SectionProps> = ({ title, children, ...props }) => (
-  <SectionCard {...props}>
-    {title && <H3>{title}</H3>}
-    {children}
-  </SectionCard>
+export const Section = forwardRef<HTMLDivElement, SectionProps>(
+  ({ title, children, ...props }, ref) => (
+    <SectionCard {...props} ref={ref}>
+      {title && <H3>{title}</H3>}
+      {children}
+    </SectionCard>
+  ),
 )
+Section.displayName = 'Section'
 
 export const Wrapper = styled.div`
   display: flex;

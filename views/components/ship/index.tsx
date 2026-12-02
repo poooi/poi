@@ -26,10 +26,12 @@ import { createTabSwitchAction } from 'views/redux/actions/ui'
 import { isSpAttackAvailable } from 'views/utils/combat/sp-attack'
 import { DEFAULT_FLEET_NAMES, getFleetIntent } from 'views/utils/game-utils'
 import {
+  airbaseAreaIdsSelector,
   fleetNameSelectorFactory,
   fleetShipsDataWithEscapeSelectorFactory,
   fleetShipsIdSelectorFactory,
   fleetStateSelectorFactory,
+  mapareasSelector,
 } from 'views/utils/selectors'
 
 import { LandbaseButton } from '../ship-parts/landbase-button'
@@ -126,10 +128,8 @@ const FleetShipView = ({
 
 const LBView = ({ enableAvatar, width }: { enableAvatar: boolean; width: number }) => {
   const { t } = useTranslation('resources')
-  const areaIds = useSelector((state: RootState) =>
-    (state?.info?.airbase ?? []).map((a) => a.api_area_id),
-  )
-  const mapareas = useSelector((state: RootState) => state.const?.$mapareas ?? {})
+  const areaIds = useSelector(airbaseAreaIdsSelector)
+  const mapareas = useSelector(mapareasSelector)
   return (
     <ShipDetails className="ship-details">
       {areaIds.map(

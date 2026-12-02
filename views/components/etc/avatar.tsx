@@ -66,9 +66,9 @@ const avatarBGFade = css`
   );
 `
 
-const ShipAvatarBG = styled.div<{ rank: number; foreign: boolean }>`
+const ShipAvatarBG = styled.div<{ rank: number; $foreign: boolean }>`
   ${avatarBGFade}
-  background: ${({ rank, foreign }) => getShipAvatarBGByRarity(rank, foreign)};
+  background: ${({ rank, $foreign }) => getShipAvatarBGByRarity(rank, $foreign)};
 `
 
 const EquipAvatarBG = styled.div<{ rank: number }>`
@@ -185,7 +185,7 @@ export const Avatar = memo(
               {mstId < 1500 && useDefaultBG && (
                 <ShipAvatarBG
                   rank={rank}
-                  foreign={foreign}
+                  $foreign={foreign}
                   className={classnames('ship-avatar-bg', {
                     'ship-avatar-bg-nr': rank < 6,
                     'ship-avatar-bg-sr': rank >= 6,

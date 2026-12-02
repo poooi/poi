@@ -197,7 +197,11 @@ const RepairPanelRow = ({
         : t(`resources:${$ships?.[ships[dock.api_ship_id]?.api_ship_id]?.api_name}`)
 
   return (
-    <PanelItemTooltip key={i} className={cls('panel-item', 'ndock-item', { avatar: enableAvatar })}>
+    <PanelItemTooltip
+      key={i}
+      disabled
+      className={cls('panel-item', 'ndock-item', { avatar: enableAvatar })}
+    >
       <DockInnerWrapper>
         {enableAvatar && (
           <>

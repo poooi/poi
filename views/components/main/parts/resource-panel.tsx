@@ -59,7 +59,7 @@ const MaterialAmount = styled.div`
   padding-right: 12px;
 `
 
-const AdditionalValue = styled.div<{ inc?: boolean; dec?: boolean }>`
+const AdditionalValue = styled.div<{ $inc?: boolean; $dec?: boolean }>`
   position: absolute;
   top: 0;
   left: 4px;
@@ -73,13 +73,13 @@ const AdditionalValue = styled.div<{ inc?: boolean; dec?: boolean }>`
   transition: opacity 0.3s;
   z-index: 1;
   min-width: 4em;
-  ${({ inc, dec }) =>
-    inc
+  ${({ $inc, $dec }) =>
+    $inc
       ? css`
           background-color: #217dbb;
           opacity: 1;
         `
-      : dec &&
+      : $dec &&
         css`
           background-color: #d62c1a;
           opacity: 1;
@@ -170,8 +170,8 @@ export const ResourcePanel = ({ editable }: { editable?: boolean }) => {
               </MaterialAmount>
               <AdditionalValue
                 className="additional-value"
-                inc={resourceIncrement[i] > 0}
-                dec={resourceIncrement[i] < 0}
+                $inc={resourceIncrement[i] > 0}
+                $dec={resourceIncrement[i] < 0}
               >
                 {resourceIncrement[i] > 0 && '+'}
                 {resourceIncrement[i] !== 0 && resourceIncrement[i]}

@@ -94,31 +94,31 @@ const MaproutesBlink = keyframes`
   to { opacity: 1; }
 `
 
-const Point = styled.rect<{ active?: boolean; passed?: boolean; boss?: boolean }>`
+const Point = styled.rect<{ $active?: boolean; $passed?: boolean; $boss?: boolean }>`
   fill: white;
-  ${({ active }) =>
-    active &&
+  ${({ $active }) =>
+    $active &&
     css`
       fill: #d50000;
       animation: ${MaproutesBlink} 1s linear infinite;
     `}
-  ${({ passed }) =>
-    passed &&
+  ${({ $passed }) =>
+    $passed &&
     css`
       fill: #039be5;
     `}
-  ${({ boss }) =>
-    boss &&
+  ${({ $boss }) =>
+    $boss &&
     css`
       fill: #c62828;
     `}
 `
 
-const Line = styled.line<{ passed?: boolean }>`
+const Line = styled.line<{ $passed?: boolean }>`
   stroke: #373737;
   stroke-width: 1.5;
-  ${({ passed }) =>
-    passed &&
+  ${({ $passed }) =>
+    $passed &&
     css`
       stroke: #f5f5f5;
       stroke-width: 2;
@@ -210,7 +210,7 @@ const MapRoutes = () => {
               y1={Math.floor(begY * SCALE)}
               x2={Math.floor(endX * SCALE)}
               y2={Math.floor(endY * SCALE)}
-              passed
+              $passed
             />
           ) : (
             <span key={i} />
@@ -221,7 +221,7 @@ const MapRoutes = () => {
           y={Math.floor(bossSpotLoc[1] * SCALE) - 4.5}
           width={9}
           height={9}
-          boss
+          $boss
         />
         {map(mapspots, ([x, y], id) => (
           <Point
@@ -241,8 +241,8 @@ const MapRoutes = () => {
               y={Math.floor(y * SCALE) - 3}
               width={6}
               height={6}
-              active={id === activeSpot}
-              passed={id !== activeSpot}
+              $active={id === activeSpot}
+              $passed={id !== activeSpot}
             />
           ) : (
             <span key={id} />

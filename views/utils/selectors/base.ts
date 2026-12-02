@@ -5,7 +5,7 @@ import type { Ship, ShipsState } from 'views/redux/info/ships'
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { get, zip } from 'lodash'
-import { createSelector, createSelectorCreator, lruMemoize } from 'reselect'
+import { createSelector, createSelectorCreator, lruMemoize, weakMapMemoize } from 'reselect'
 
 //### Local Types ###
 
@@ -38,9 +38,19 @@ function deepCompareArray(currentVal: unknown, previousVal: unknown): boolean {
 export const createDeepCompareArraySelector = createSelectorCreator(lruMemoize, deepCompareArray)
 
 // This wrapper prevents different array (in terms of ===) being returned
-// despite having the same elements
+// despite having the same elements.
+//
+// The identity step is intentional, but it lives outside `createSelector` on
+// purpose: Reselect's identity-function check flags any result function that
+// returns its only input unchanged, even though here the deep-compare
+// memoization is what preserves the previous array reference. Memoizing the
+// selector's result directly keeps the same caching contract without emitting
+// that false-positive warning. The outer weak-map memoization is kept as well,
+// so revisiting an earlier state (A -> B -> A) still returns its original
+// output reference.
 export function arrayResultWrapper<S, T>(selector: (state: S) => T): (state: S) => T {
-  return createDeepCompareArraySelector([selector], (result: T) => result)
+  const memoized = lruMemoize((result: T): T => result, { equalityCheck: deepCompareArray })
+  return weakMapMemoize((state: S) => memoized(selector(state)))
 }
 
 export function getMapData(
@@ -186,6 +196,14 @@ export const ipcSelector = (state: RootState) => state.ipc
 export const wctfSelector = (state: RootState) => state.wctf
 export const layoutSelector = (state: RootState) => state.layout
 export const fcdShipTagColorSelector = (state: RootState) => state.fcd?.shiptag?.color ?? []
+
+const EMPTY_AIRBASE: never[] = []
+const EMPTY_MAPAREAS: Record<string, never> = {}
+export const airbaseAreaIdsSelector = createSelector(
+  (state: RootState) => state.info?.airbase ?? EMPTY_AIRBASE,
+  (airbase) => airbase.map((a) => a.api_area_id),
+)
+export const mapareasSelector = (state: RootState) => state.const?.$mapareas ?? EMPTY_MAPAREAS
 
 export const extensionSelectorFactory =
   (key: string) =>

@@ -7,12 +7,23 @@ import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 
+import { type ConsoleMatcher, captureExpectedConsole } from '../../../../.storybook/console-guard'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
 import { NetworkConfig } from './index'
 
 const Frame = styled.div`
   width: 760px;
 `
+
+// The failure cases below deliberately exercise the production error path, so
+// the component logs the thrown error. Match those two exact messages and let
+// any other console error escape to the real console.
+const CONNECTION_TEST_ERRORS = new Set(['could not connect', 'certificate file is not readable'])
+
+const isExpectedConnectionDiagnostic: ConsoleMatcher = (args) => {
+  const [diagnostic] = args
+  return diagnostic instanceof Error && CONNECTION_TEST_ERRORS.has(diagnostic.message)
+}
 
 const getProxySelect = (canvasElement: HTMLElement): HTMLSelectElement => {
   const select = canvasElement.querySelector('select')
@@ -320,6 +331,7 @@ export const ConnectionTestAndCA = {
     const toastMock = fn<typeof window.toast>()
     const fetchMock = fn<typeof fetch>()
     const readFileSpy = spyOn(fs, 'readFile')
+    const consoleGuard = captureExpectedConsole('error', isExpectedConnectionDiagnostic)
     globalThis.fetch = fetchMock
     window.toast = toastMock
 
@@ -386,7 +398,16 @@ export const ConnectionTestAndCA = {
         expect(getStore('config.poi.network.customCertificateAuthority')).toBe(''),
       )
       expect(canvas.queryByRole('button', { name: i18next.t('setting:Test') })).toBeNull()
+
+      // Both deliberate failures ran through the production error handler.
+      const errorMessages = consoleGuard.expected
+        .map(([diagnostic]) => diagnostic)
+        .filter((diagnostic): diagnostic is Error => diagnostic instanceof Error)
+        .map((diagnostic) => diagnostic.message)
+      expect(errorMessages).toEqual(['could not connect', 'certificate file is not readable'])
+      expect(consoleGuard.unexpected).toEqual([])
     } finally {
+      consoleGuard.restore()
       readFileSpy.mockRestore()
       window.toast = originalToast
       globalThis.fetch = originalFetch

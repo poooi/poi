@@ -31,7 +31,9 @@ export const PluginAppTabpane = styled(PoiAppTabpane)`
   }
 `
 
-export const PoiTabsContainer = styled.div<{ double?: boolean; vertical?: boolean }>`
+export const PoiTabsContainer = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['double', 'vertical'].includes(prop),
+})<{ double?: boolean; vertical?: boolean }>`
   display: flex;
   height: 100%;
   ${({ double: d, vertical }) =>
@@ -50,7 +52,9 @@ export const PoiTabContainer = styled.div`
   overflow: hidden;
 `
 
-export const PluginDropdownButton = styled(Button)<{ double?: boolean; $compact?: boolean }>`
+export const PluginDropdownButton = styled(Button).withConfig({
+  shouldForwardProp: (prop) => prop !== 'double',
+})<{ double?: boolean; $compact?: boolean }>`
   width: 100%;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;

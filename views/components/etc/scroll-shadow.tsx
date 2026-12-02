@@ -8,17 +8,17 @@ interface ScrollShadowProps {
 }
 
 interface ScrollShadowState {
-  top: boolean
-  bottom: boolean
+  $top: boolean
+  $bottom: boolean
 }
 
 const Container = styled.div<ScrollShadowState>`
   transition: box-shadow 0.3s 0.1s;
   position: relative;
-  box-shadow: ${({ top, bottom }) =>
+  box-shadow: ${({ $top, $bottom }) =>
     compact([
-      top && 'inset 0 18px 15px -20px #217dbb',
-      bottom && 'inset 0 -18px 15px -20px #217dbb;',
+      $top && 'inset 0 18px 15px -20px #217dbb',
+      $bottom && 'inset 0 -18px 15px -20px #217dbb;',
     ]).join(',')};
 `
 
@@ -82,7 +82,7 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
   }, [handleIntersect])
 
   return (
-    <Container className={className} top={!top} bottom={!bottom} ref={rootRef}>
+    <Container className={className} $top={!top} $bottom={!bottom} ref={rootRef}>
       <TopSentinel ref={topSentinelRef} />
       {children}
       <BottomSentinel ref={bottomSentinelRef} />

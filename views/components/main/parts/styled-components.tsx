@@ -32,7 +32,11 @@ export const PanelItemTooltip = styled(Tooltip)`
   }
 `
 
-export const DockName = styled.div<{ alwaysShow?: boolean }>`
+export const DockName = styled.div.withConfig({
+  shouldForwardProp: (prop) => prop !== 'alwaysShow',
+})<{
+  alwaysShow?: boolean
+}>`
   flex: 1;
   margin-right: auto;
   overflow: hidden;
