@@ -23,13 +23,15 @@ const Container = styled.div<ScrollShadowState>`
 `
 
 const TopSentinel = styled.div`
-  position: relative;
-  top: 4px;
+  position: sticky;
+  left: 0;
+  transform: translateY(4px);
 `
 
 const BottomSentinel = styled.div`
-  position: relative;
-  bottom: 4px;
+  position: sticky;
+  left: 0;
+  transform: translateY(-4px);
 `
 
 interface ScrollShadowProps {

@@ -166,6 +166,10 @@ export const LockedTabMode = {
     // Locked layout: the production ResizableArea has no width resize handle.
     expect(resizable.classList.contains('width-resize')).toBe(false)
 
+    // Disabling transitions leaves no animationend event to retire the old pane.
+    config.set('poi.transition.enable', false)
+    await waitFor(() => expect(getStore('config.poi.transition.enable')).toBe(false))
+
     // Tab switching still works while the layout is locked.
     await userEvent.click(canvas.getByRole('tab', { name: i18next.t('main:Fleet') }))
     await waitFor(() => expect(getStore('ui.activeMainTab')).toBe('ship-view'))
