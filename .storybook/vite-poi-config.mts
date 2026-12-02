@@ -2,7 +2,7 @@ import type { UserConfig } from 'vite'
 
 import path from 'node:path'
 
-import { poiAssetsPlugin } from './vite-poi-plugin'
+import { poiAssetsPlugin } from './vite-poi-plugin.mts'
 
 /**
  * Single source of truth for the aliases and browser-only shims shared by the
@@ -61,7 +61,8 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
         // the main process.
         { find: /^fs-extra$/, replacement: path.join(shims, 'fs-extra.ts') },
         { find: /^fs$/, replacement: path.join(shims, 'fs-extra.ts') },
-        { find: /^url$/, replacement: path.join(shims, 'url.ts') },
+        { find: /^(?:node:)?url$/, replacement: path.join(shims, 'url.ts') },
+        { find: /^node:os$/, replacement: path.join(shims, 'os.ts') },
         { find: /^path$/, replacement: path.join(shims, 'path.ts') },
         { find: /^cson$/, replacement: path.join(shims, 'cson.ts') },
         { find: /^glob$/, replacement: path.join(shims, 'glob.ts') },

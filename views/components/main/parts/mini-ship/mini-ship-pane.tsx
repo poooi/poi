@@ -3,22 +3,20 @@ import type { RootState } from 'views/redux/reducer-factory'
 import React, { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
 import { styled } from 'styled-components'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
 import { FleetStat } from 'views/components/ship-parts/fleet-stat'
 import { ShipContextMenuHint } from 'views/components/ship-parts/ship-context-menu'
-import { fleetShipsIdSelectorFactory } from 'views/utils/selectors'
+import {
+  airbaseAreaIdsSelector,
+  fleetShipsIdSelectorFactory,
+  mapareasSelector,
+} from 'views/utils/selectors'
 
 import { ShipRow } from '../../../ship/ship-item'
 import { MiniShipRow, MiniSquardRow } from './mini-ship-item'
 
 const miniShipRowWidthSelector = (state: RootState) => state.layout?.minishippane?.width ?? 250
-
-const areaIdsSelector = createSelector(
-  (state: RootState) => state.info?.airbase ?? [],
-  (airbase) => airbase.map((a) => a.api_area_id),
-)
 
 const ShipDetailsMini = styled(ScrollShadow)`
   flex: 1;
@@ -73,8 +71,8 @@ const AirbaseArea = styled.div`
 
 export const LBViewMini = () => {
   const { t } = useTranslation('resources')
-  const areaIds = useSelector(areaIdsSelector)
-  const mapareas = useSelector((state: RootState) => state.const?.$mapareas ?? {})
+  const areaIds = useSelector(airbaseAreaIdsSelector)
+  const mapareas = useSelector(mapareasSelector)
   const enableAvatar = useSelector(
     (state: RootState) => state.config?.poi?.appearance?.avatar ?? true,
   )

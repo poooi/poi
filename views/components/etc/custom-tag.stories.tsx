@@ -46,8 +46,7 @@ export const CustomElementWithClass = {
 
     expect(tag.tagName).toBe('SECTION')
     expect(tag.textContent).toBe('Classed section content')
-    // CustomTag deliberately writes the DOM `class` attribute instead of
-    // React's `className` prop so custom elements receive it as authored.
+    // Standard HTML uses React's className, which renders as the class attribute.
     expect(tag.getAttribute('class')).toBe('custom-tag-class')
     expect(tag.className).toBe('custom-tag-class')
     expect(tag.hasAttribute('classname')).toBe(false)
@@ -56,6 +55,25 @@ export const CustomElementWithClass = {
     <div data-testid="custom-tag-classed">
       <CustomTag className="custom-tag-class" tag="section">
         Classed section content
+      </CustomTag>
+    </div>
+  ),
+} satisfies Story
+
+export const DashedCustomElementUsesClass = {
+  play: async ({ canvasElement }) => {
+    const tag = getTag(canvasElement, 'custom-tag-dashed')
+
+    expect(tag.tagName).toBe('POI-INFO')
+    expect(tag.textContent).toBe('Dashed custom element content')
+    // Dashed custom elements are written with the authored `class` attribute.
+    expect(tag.getAttribute('class')).toBe('custom-tag-dashed-class')
+    expect(tag.className).toBe('custom-tag-dashed-class')
+  },
+  render: () => (
+    <div data-testid="custom-tag-dashed">
+      <CustomTag className="custom-tag-dashed-class" tag="poi-info">
+        Dashed custom element content
       </CustomTag>
     </div>
   ),

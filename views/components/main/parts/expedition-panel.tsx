@@ -28,7 +28,9 @@ export const ExpeditionItem = styled.div`
   padding: 4px;
 `
 
-export const ExpeditionName = styled.span<{ warning?: boolean; success?: boolean }>`
+export const ExpeditionName = styled.span.withConfig({
+  shouldForwardProp: (prop) => !['warning', 'success'].includes(prop),
+})<{ warning?: boolean; success?: boolean }>`
   flex: 1;
   margin-right: auto;
   overflow: hidden;
@@ -53,6 +55,7 @@ const fleetsExpeditionSelector = createSelector(fleetsSelector, (fleets) =>
 const fleetsNamesSelector = createSelector(fleetsSelector, (fleets) =>
   compact(map(fleets, 'api_name')),
 )
+const emptyMissions: Record<string, never> = {}
 
 const FleetStatus = ({ fleetId }: { fleetId: number }) => {
   const { t } = useTranslation('main')
@@ -114,7 +117,7 @@ const basicNotifyConfig = {
 export const ExpeditionPanel = ({ editable }: { editable?: boolean }) => {
   const fleetsExpedition = useSelector((state: RootState) => fleetsExpeditionSelector(state))
   const fleetNames = useSelector((state: RootState) => fleetsNamesSelector(state))
-  const $expeditions = useSelector((state: RootState) => state.const.$missions ?? {})
+  const $expeditions = useSelector((state: RootState) => state.const.$missions ?? emptyMissions)
   const notifyBefore = useSelector(
     (state: RootState) => state.config?.poi.notify.expedition.value ?? 60,
   )

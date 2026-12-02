@@ -83,7 +83,9 @@ export const ShipTabContent = styled.div`
   contain: layout;
 `
 
-export const ShipDeck = styled.div<{
+export const ShipDeck = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['transition', 'left', 'right', 'active'].includes(prop),
+})<{
   transition?: boolean
   left?: boolean
   right?: boolean
@@ -151,7 +153,9 @@ export const AirbaseArea = styled.div`
   width: 100%;
 `
 
-export const ShipItem = styled.div<{
+export const ShipItem = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['avatar', 'shipName', 'isLBAC'].includes(prop),
+})<{
   avatar?: boolean
   shipName?: boolean
   isLBAC?: boolean
@@ -202,7 +206,9 @@ export const Gradient = styled.div.attrs<{ color: string }>(({ color }) => ({
   mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 1));
 `
 
-export const ShipBasic = styled.div<{ avatar?: boolean }>`
+export const ShipBasic = styled.div.withConfig({ shouldForwardProp: (prop) => prop !== 'avatar' })<{
+  avatar?: boolean
+}>`
   z-index: 2;
   font-size: 80%;
   width: 0;
@@ -231,7 +237,9 @@ export const ShipIndicators = styled.div`
   vertical-align: bottom;
 `
 
-export const ShipSubText = styled.div<{ avatar?: boolean }>`
+export const ShipSubText = styled.div.withConfig({
+  shouldForwardProp: (prop) => prop !== 'avatar',
+})<{ avatar?: boolean }>`
   z-index: 2;
   grid-column: 2 / 3;
   grid-row: 4 / 5;
@@ -252,7 +260,9 @@ export const ShipSubText = styled.div<{ avatar?: boolean }>`
     `}
 `
 
-export const ShipName = styled.span<{ avatar?: boolean }>`
+export const ShipName = styled.span.withConfig({ shouldForwardProp: (prop) => prop !== 'avatar' })<{
+  avatar?: boolean
+}>`
   z-index: 2;
   grid-column: 2 / 3;
   grid-row: 2 / 4;
@@ -270,7 +280,9 @@ export const ShipName = styled.span<{ avatar?: boolean }>`
     `}
 `
 
-export const LBACName = styled.span<{ avatar?: boolean }>`
+export const LBACName = styled.span.withConfig({ shouldForwardProp: (prop) => prop !== 'avatar' })<{
+  avatar?: boolean
+}>`
   z-index: 2;
   grid-column: 2 / 3;
   grid-row: 1 / 3;
@@ -288,7 +300,9 @@ export const LBACName = styled.span<{ avatar?: boolean }>`
     `}
 `
 
-export const LBACRange = styled.div<{ avatar?: boolean }>`
+export const LBACRange = styled.div.withConfig({ shouldForwardProp: (prop) => prop !== 'avatar' })<{
+  avatar?: boolean
+}>`
   z-index: 2;
   grid-column: 2 / 3;
   grid-row: 3 / 4;
@@ -364,7 +378,9 @@ export const ShipSlot = styled.div`
   align-self: flex-end;
 `
 
-export const ShipLabel = styled.span<{ isTag?: boolean }>`
+export const ShipLabel = styled.span.withConfig({ shouldForwardProp: (prop) => prop !== 'isTag' })<{
+  isTag?: boolean
+}>`
   height: 1em;
 
   &:not(:first-child) {
@@ -402,7 +418,9 @@ export const SlotItems = styled.div`
   display: flex;
 `
 
-export const SlotItemContainer = styled.div<{ showOnslot?: boolean; warning?: boolean }>`
+export const SlotItemContainer = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['showOnslot', 'warning'].includes(prop),
+})<{ showOnslot?: boolean; warning?: boolean }>`
   display: inline;
   margin-right: 2px;
   position: relative;
@@ -444,7 +462,9 @@ export const SlotItemContainer = styled.div<{ showOnslot?: boolean; warning?: bo
   }
 `
 
-export const OnSlotMini = styled(Tag)<{ hide?: boolean }>`
+export const OnSlotMini = styled(Tag).withConfig({ shouldForwardProp: (prop) => prop !== 'hide' })<{
+  hide?: boolean
+}>`
   font-size: 90%;
   margin-left: 2px;
   padding: 3px 6px 3px 5px;

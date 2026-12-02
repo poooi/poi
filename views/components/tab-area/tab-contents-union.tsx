@@ -33,11 +33,11 @@ const PoiTabContents = styled.div`
 `
 
 const PoiTabChildPositioner = styled.div<{
-  transition?: boolean
-  animating?: boolean
-  left?: boolean
-  right?: boolean
-  active?: boolean
+  $transition?: boolean
+  $animating?: boolean
+  $left?: boolean
+  $right?: boolean
+  $active?: boolean
 }>`
   display: flex;
   flex: 1;
@@ -46,40 +46,40 @@ const PoiTabChildPositioner = styled.div<{
   width: 100%;
   height: 100%;
   transform: translate3d(0, 0, 0);
-  ${({ transition, animating, left, right }) =>
-    transition && animating
-      ? left
+  ${({ $transition, $animating, $left, $right }) =>
+    $transition && $animating
+      ? $left
         ? css`
             animation: ${slideOutLeft} 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
             will-change: transform;
           `
-        : right &&
+        : $right &&
           css`
             animation: ${slideOutRight} 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
             will-change: transform;
           `
-      : transition &&
+      : $transition &&
         css`
           transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
           will-change: transform;
         `}
-  ${({ left, right, animating }) =>
-    animating
+  ${({ $left, $right, $animating }) =>
+    $animating
       ? css`
           pointer-events: none;
         `
-      : left
+      : $left
         ? css`
             transform: translate3d(-100%, 0, 0);
             pointer-events: none;
           `
-        : right &&
+        : $right &&
           css`
             transform: translate3d(100%, 0, 0);
             pointer-events: none;
           `}
-  ${({ active }) =>
-    !active &&
+  ${({ $active }) =>
+    !$active &&
     css`
       /* keep inactive tabs mounted (plugins hold in-component state) but skip
          their rendering work; unlike display: none this preserves layout state
@@ -154,11 +154,11 @@ const TabContentsUnionInner = forwardRef<TabContentsUnionHandle, Props>(
         <PoiTabChildPositioner
           key={key}
           className="poi-tab-child-positioner"
-          transition={(key === activeKey || key === prevTab) && enableTransition}
-          animating={key === prevTab && enableTransition}
-          active={key === activeKey || key === prevTab}
-          left={key !== activeKey && onTheLeft}
-          right={key !== activeKey && !onTheLeft}
+          $transition={(key === activeKey || key === prevTab) && enableTransition}
+          $animating={key === prevTab && enableTransition}
+          $active={key === activeKey || key === prevTab}
+          $left={key !== activeKey && onTheLeft}
+          $right={key !== activeKey && !onTheLeft}
           onAnimationEnd={() => handleAnimationEnd(key)}
         >
           {child}

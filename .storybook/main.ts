@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig } from 'vite'
 
-import { getPoiViteConfig } from './vite-poi-config'
+import { getPoiViteConfig } from './vite-poi-config.mts'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 

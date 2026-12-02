@@ -67,11 +67,13 @@ export const AppMetrics = () => {
       {active && (
         <HTMLTable striped interactive className="metric-table">
           <thead>
-            {map(['PID', 'type', 'working/MB', 'peak/MB', 'CPU/%', 'wakeup'], (str) => (
-              <th key={str} title={str}>
-                {str}
-              </th>
-            ))}
+            <tr>
+              {map(['PID', 'type', 'working/MB', 'peak/MB', 'CPU/%', 'wakeup'], (str) => (
+                <th key={str} title={str}>
+                  {str}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {map(metrics, (metric) => (

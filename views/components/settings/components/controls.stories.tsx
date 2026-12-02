@@ -290,19 +290,36 @@ export const IntegerConfig = {
     expect(input).toHaveAttribute('aria-valuemax', '20480')
     expect(getStore('config.poi.misc.cache.size')).toBe(640)
 
-    // Clamp to the upper bound on blur, then the lower bound. The input is
-    // controlled by the debounced config write, so wait for the raw value to
-    // land before blurring.
+    // A valid draft is written through the debounce while remaining editable.
     await userEvent.click(input)
+    fireEvent.change(input, { target: { value: '512' } })
+    await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(512))
+    expect(input).toHaveValue('512')
+
+    // An out-of-range draft stays editable but is never published. Blur clamps
+    // it to the upper bound and writes only the clamped value.
     fireEvent.change(input, { target: { value: '99999' } })
-    await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(99999))
+    await waitFor(() => expect(input).toHaveValue('99999'))
+    expect(getStore('config.poi.misc.cache.size')).toBe(512)
     await userEvent.tab()
     await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(20480))
     expect(input).toHaveValue('20480')
 
+    // The lower bound behaves the same way.
     await userEvent.click(input)
     fireEvent.change(input, { target: { value: '-30' } })
-    await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(-30))
+    await waitFor(() => expect(input).toHaveValue('-30'))
+    expect(getStore('config.poi.misc.cache.size')).toBe(20480)
+    await userEvent.tab()
+    await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(0))
+    expect(input).toHaveValue('0')
+
+    // Clearing the field never publishes a non-finite value; blur restores the
+    // last valid one.
+    await userEvent.click(input)
+    fireEvent.change(input, { target: { value: '' } })
+    await waitFor(() => expect(input).toHaveValue(''))
+    expect(getStore('config.poi.misc.cache.size')).toBe(0)
     await userEvent.tab()
     await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(0))
     expect(input).toHaveValue('0')

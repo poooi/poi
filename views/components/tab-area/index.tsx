@@ -30,6 +30,9 @@ interface SizeOption {
   percent?: number
 }
 
+const emptyPluginConfig: Record<string, never> = {}
+const emptySizeOption: SizeOption = { px: 0, percent: 50 }
+
 interface ResizableAreaConfig {
   className?: string
   minimumWidth?: SizeOption
@@ -116,9 +119,15 @@ const ControlledTabAreaFC = (): React.ReactElement => {
   const { t } = useTranslation(['setting', 'others'])
 
   const rawPlugins = useSelector((state: RootState) => state.plugins)
-  const windowmode = useSelector((state: RootState) => state.config.poi?.plugin?.windowmode ?? {})
-  const favorite = useSelector((state: RootState) => state.config.poi?.plugin?.favorite ?? {})
-  const pinConfig = useSelector((state: RootState) => state.config.poi?.plugin?.pin ?? {})
+  const windowmode = useSelector(
+    (state: RootState) => state.config.poi?.plugin?.windowmode ?? emptyPluginConfig,
+  )
+  const favorite = useSelector(
+    (state: RootState) => state.config.poi?.plugin?.favorite ?? emptyPluginConfig,
+  )
+  const pinConfig = useSelector(
+    (state: RootState) => state.config.poi?.plugin?.pin ?? emptyPluginConfig,
+  )
   const activePluginName = useSelector((state: RootState): string => {
     const fromState = state?.ui?.activePluginName
     if (fromState != null) return fromState
@@ -139,12 +148,10 @@ const ControlledTabAreaFC = (): React.ReactElement => {
     (state: RootState): string => state.ui?.activeMainTab ?? 'main-view',
   )
   const mainPanelWidth = useSelector(
-    (state: RootState): SizeOption =>
-      state.config.poi?.tabarea?.mainpanelwidth ?? { px: 0, percent: 50 },
+    (state: RootState): SizeOption => state.config.poi?.tabarea?.mainpanelwidth ?? emptySizeOption,
   )
   const mainPanelHeight = useSelector(
-    (state: RootState): SizeOption =>
-      state.config.poi?.tabarea?.mainpanelheight ?? { px: 0, percent: 50 },
+    (state: RootState): SizeOption => state.config.poi?.tabarea?.mainpanelheight ?? emptySizeOption,
   )
   const editable = useSelector(
     (state: RootState): boolean => state.config.poi?.layout?.editable ?? false,

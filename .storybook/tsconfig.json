@@ -3,13 +3,14 @@
   "compilerOptions": {
     "baseUrl": "..",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "paths": {
       "views/*": ["views/*"],
       "redux-observers": ["shims/vendor/redux-observers.d.ts"]
     }
   },
   "include": [
-    "../vitest.config.ts",
+    "../vitest.config.mts",
     "./**/*.ts",
     "./**/*.tsx",
     "../shims/**/*.d.ts",

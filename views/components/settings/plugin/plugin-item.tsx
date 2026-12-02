@@ -1,10 +1,10 @@
 import { ButtonGroup, Button, Tooltip, Position, Intent, AnchorButton } from '@blueprintjs/core'
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-remarkable'
 import Transition from 'react-transition-group/Transition'
 import { styled, css } from 'styled-components'
+import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
 import pluginManager, { type Plugin } from 'views/services/plugin-manager'
 
 import { CheckboxLabelConfig } from '../components/checkbox'
@@ -111,6 +111,8 @@ export const PluginItem = ({
 }: Props) => {
   const { t } = useTranslation('setting')
   const [settingOpen, setSettingOpen] = useState(false)
+  const settingsRef = useRef<HTMLDivElement>(null)
+  const descriptionRef = useRef<HTMLDivElement>(null)
 
   const toggleSettingPop = () => setSettingOpen((v) => !v)
 
@@ -225,9 +227,9 @@ export const PluginItem = ({
           )}
         </PluginMeta>
         <PluginDetail className="plugin-detail">
-          <Transition in={settingOpen} timeout={300}>
+          <Transition in={settingOpen} nodeRef={settingsRef} timeout={300}>
             {(state: TransitionState) => (
-              <Fade1 className="plugin-setting" state={state}>
+              <Fade1 className="plugin-setting" state={state} ref={settingsRef}>
                 {!!plugin.reactClass && (
                   <div>
                     <CheckboxLabelConfig
@@ -268,9 +270,9 @@ export const PluginItem = ({
               </Fade1>
             )}
           </Transition>
-          <Transition in={!settingOpen} timeout={300}>
+          <Transition in={!settingOpen} nodeRef={descriptionRef} timeout={300}>
             {(state: TransitionState) => (
-              <Fade2 className="plugin-description" state={state}>
+              <Fade2 className="plugin-description" state={state} ref={descriptionRef}>
                 {typeof plugin.description === 'string' ? (
                   <ReactMarkdown options={{ linkTarget: '_blank' }} source={plugin.description} />
                 ) : (

@@ -47,8 +47,8 @@ const SVG = {
 }
 
 interface IconProps {
-  invertX?: boolean
-  invertY?: boolean
+  $invertX?: boolean
+  $invertY?: boolean
   children?: React.ReactNode
 }
 
@@ -58,7 +58,7 @@ const Icon = styled.span<IconProps>`
   min-width: 16px;
   display: flex;
   transform: ${(props) =>
-    compact([props.invertX && 'scaleX(-1)', props.invertY && 'scaleY(-1)']).join(' ')};
+    compact([props.$invertX && 'scaleX(-1)', props.$invertY && 'scaleY(-1)']).join(' ')};
 `
 
 type ConfigState = { config: Record<string, unknown> }
@@ -174,7 +174,7 @@ export const LayoutConfig = () => {
                 active={upActive}
                 onClick={() => handleSetLayout('vertical', true)}
               >
-                <Icon invertY>{SVG.vertical}</Icon>
+                <Icon $invertY>{SVG.vertical}</Icon>
               </Button>
               <Button
                 minimal
@@ -182,7 +182,7 @@ export const LayoutConfig = () => {
                 active={leftActive}
                 onClick={() => handleSetLayout('horizontal', true)}
               >
-                <Icon invertX>{SVG.horizontal}</Icon>
+                <Icon $invertX>{SVG.horizontal}</Icon>
               </Button>
             </ButtonGroup>
 
@@ -216,7 +216,7 @@ export const LayoutConfig = () => {
                 active={!enableDoubleTabbed}
                 onClick={() => handleSetDoubleTabbed(false)}
               >
-                <Icon invertX>{SVG.singleTab}</Icon>
+                <Icon $invertX>{SVG.singleTab}</Icon>
               </Button>
               <Button
                 minimal
@@ -232,7 +232,7 @@ export const LayoutConfig = () => {
                 active={enableDoubleTabbed && verticalDoubleTabbed}
                 onClick={() => handleSetDoubleTabbed(true, true)}
               >
-                <Icon invertY>{SVG.doubleTabVertical}</Icon>
+                <Icon $invertY>{SVG.doubleTabVertical}</Icon>
               </Button>
             </ButtonGroup>
           </FormGroup>

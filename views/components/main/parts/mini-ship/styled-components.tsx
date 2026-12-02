@@ -23,7 +23,9 @@ export const SlotItemContainerMini = styled.div`
   }
 `
 
-export const ItemName = styled.div<{ hide?: boolean }>`
+export const ItemName = styled.div.withConfig({ shouldForwardProp: (prop) => prop !== 'hide' })<{
+  hide?: boolean
+}>`
   display: flex;
   flex-flow: column;
   margin-bottom: 5px;
@@ -47,7 +49,9 @@ export const Level = styled.strong`
   margin-right: 1em;
 `
 
-export const OnSlot = styled(Tag)<{ hide?: boolean }>`
+export const OnSlot = styled(Tag).withConfig({ shouldForwardProp: (prop) => prop !== 'hide' })<{
+  hide?: boolean
+}>`
   width: 3em;
   text-align: center;
   display: flex;
@@ -71,7 +75,13 @@ export const ShipTooltip = styled.div`
 
 // The compact 2-row grid of the mini panel; intentionally distinct from the
 // 4-row ship-parts ShipItem.
-export const MiniShipItem = styled.div<{ avatar?: boolean; shipName?: boolean; isLBAC?: boolean }>`
+export const MiniShipItem = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['avatar', 'shipName', 'isLBAC'].includes(prop),
+})<{
+  avatar?: boolean
+  shipName?: boolean
+  isLBAC?: boolean
+}>`
   align-items: start;
   display: grid;
   flex: 1;
@@ -115,7 +125,9 @@ export const ShipInfo = styled.div`
   }
 `
 
-export const MiniShipName = styled.div<{ avatar?: boolean }>`
+export const MiniShipName = styled.div.withConfig({
+  shouldForwardProp: (prop) => prop !== 'avatar',
+})<{ avatar?: boolean }>`
   z-index: 2;
   grid-row: 1 / 2;
   grid-column: 2 / 3;
@@ -125,7 +137,9 @@ export const MiniShipName = styled.div<{ avatar?: boolean }>`
   ${({ avatar }) => avatar && overAvatarText({ fontWeight: 600, shadowBlur: '3px' })}
 `
 
-export const ShipLvText = styled.div<{ avatar?: boolean }>`
+export const ShipLvText = styled.div.withConfig({
+  shouldForwardProp: (prop) => prop !== 'avatar',
+})<{ avatar?: boolean }>`
   z-index: 2;
   grid-row: 2 / 3;
   grid-column: 2 / 3;
@@ -233,7 +247,9 @@ export const LandBaseState = styled.div`
   align-self: end;
 `
 
-export const ShipFP = styled.div<{ avatar?: boolean }>`
+export const ShipFP = styled.div.withConfig({ shouldForwardProp: (prop) => prop !== 'avatar' })<{
+  avatar?: boolean
+}>`
   grid-column: 2 / 3;
   grid-row: 2 / 3;
   font-size: 70%;

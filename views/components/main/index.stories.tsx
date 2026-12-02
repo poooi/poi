@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import React from 'react'
-import { expect, spyOn, waitFor, within } from 'storybook/test'
+import { expect, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 
+import { captureExpectedConsole } from '../../../.storybook/console-guard'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
 import { reactClass as MainView } from './index'
 
@@ -35,63 +36,6 @@ const CORE_PANEL_SELECTORS = [
   '.expedition-panel',
   '.task-panel',
 ] as const
-
-// React's development messages for the production styled-components props that
-// reach the DOM while rendering this page. Keep the full message format and the
-// exact observed prop names so a new prop or a different warning fails the story.
-const REACT_UNKNOWN_PROP_FORMAT =
-  'Warning: React does not recognize the `%s` prop on a DOM element. If you ' +
-  'intentionally want it to appear in the DOM as a custom ' +
-  'attribute, spell it as lowercase `%s` instead. ' +
-  'If you accidentally passed it from a parent component, remove ' +
-  'it from the DOM element.'
-
-const REACT_NON_BOOLEAN_FORMAT =
-  'Warning: Received `%s` for a non-boolean attribute `%s`.\n\n' +
-  'If you want to write it to the DOM, pass a string instead: ' +
-  '%s="%s" or %s={value.toString()}.'
-
-const REACT_NON_BOOLEAN_CONDITIONAL_FORMAT =
-  REACT_NON_BOOLEAN_FORMAT +
-  '\n\nIf you used to conditionally omit it with %s={condition && value}, ' +
-  'pass %s={condition ? value : undefined} instead.'
-
-const OBSERVED_UNKNOWN_PROPS = new Set(['alwaysShow', 'isLBAC', 'isMini', 'shipName', 'showOnslot'])
-
-const OBSERVED_NON_BOOLEAN_PROPS = new Set([
-  'active',
-  'avatar',
-  'bottom',
-  'dec',
-  'foreign',
-  'inc',
-  'left',
-  'right',
-  'top',
-  'transition',
-  'warning',
-])
-
-const RESELECT_IDENTITY_WARNING =
-  'The result function returned its own inputs without modification.'
-
-const formatWithoutStackSuffix = (message: string) =>
-  message.endsWith('%s') ? message.slice(0, -2) : message
-
-const isObservedProductionWarning = (args: readonly unknown[]): boolean => {
-  const message = String(args[0] ?? '')
-  if (message.startsWith(RESELECT_IDENTITY_WARNING)) return true
-
-  const format = formatWithoutStackSuffix(message)
-  if (format === REACT_UNKNOWN_PROP_FORMAT) {
-    return OBSERVED_UNKNOWN_PROPS.has(String(args[1] ?? ''))
-  }
-  if (format === REACT_NON_BOOLEAN_FORMAT || format === REACT_NON_BOOLEAN_CONDITIONAL_FORMAT) {
-    // React passes the value first and the attribute name second.
-    return OBSERVED_NON_BOOLEAN_PROPS.has(String(args[2] ?? ''))
-  }
-  return false
-}
 
 const meta = {
   component: MainView,
@@ -126,24 +70,22 @@ const createMainViewStory = (
   parameters: Story['parameters'],
   play: NonNullable<Story['play']>,
 ): Story => {
-  // Keep the captured calls local to this story's beforeEach / play pair.
-  const consoleErrorCalls: unknown[][] = []
+  let consoleGuard: ReturnType<typeof captureExpectedConsole> | undefined
 
   return {
     beforeEach: () => {
-      consoleErrorCalls.length = 0
-      const originalError = console.error
-      const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-        consoleErrorCalls.push(args)
-        originalError(...args)
-      })
-      return () => spy.mockRestore()
+      consoleGuard = captureExpectedConsole('error', () => false)
+      return () => {
+        consoleGuard?.restore()
+        consoleGuard = undefined
+      }
     },
     parameters,
     play: async (context) => {
       await play(context)
-      const unexpected = consoleErrorCalls.filter((args) => !isObservedProductionWarning(args))
-      expect(unexpected).toEqual([])
+      // The composed production main view must render without any console
+      // error; unmatched calls are forwarded by the guard and fail here.
+      expect(consoleGuard?.unexpected ?? []).toEqual([])
     },
     render: () => (
       <Frame>

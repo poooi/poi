@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-import { getPoiViteConfig } from './.storybook/vite-poi-config'
+import { getPoiViteConfig } from './.storybook/vite-poi-config.mts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const poiViteConfig = getPoiViteConfig(rootDir)

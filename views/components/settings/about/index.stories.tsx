@@ -7,6 +7,7 @@ import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 
 import { emitUpdaterEvent } from '../../../../.storybook/shims/electron-remote'
+import { storyUpdateResponse } from '../../../../.storybook/shims/update-network'
 import creditsManifest from './__tests__/__fixtures__/credits-manifest.sample.json'
 import { AppMetrics } from './app-metrics'
 import { About } from './index'
@@ -17,10 +18,12 @@ const Frame = styled.div`
   width: 820px;
 `
 
-const originalFetch = globalThis.fetch
-
 const fetchStub: typeof fetch = async (input) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  // FCD/WCTF mount-time refreshes are not part of the About preview; answer
+  // them the same way the shared story fixture does so they do not warn.
+  const updateResponse = storyUpdateResponse(url)
+  if (updateResponse) return updateResponse
   if (url.endsWith('/api/credits/manifest.json')) {
     return new Response(JSON.stringify(creditsManifest), {
       headers: { 'Content-Type': 'application/json' },
@@ -38,9 +41,10 @@ const fetchStub: typeof fetch = async (input) => {
  */
 const StoryFetchStub = ({ children }: { children: React.ReactNode }) => {
   React.useLayoutEffect(() => {
+    const previousFetch = globalThis.fetch
     globalThis.fetch = fetchStub
     return () => {
-      globalThis.fetch = originalFetch
+      globalThis.fetch = previousFetch
     }
   }, [])
   return <>{children}</>
