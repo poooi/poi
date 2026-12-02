@@ -139,7 +139,12 @@ export const NotificationsDisabled = {
       canvas.getByRole('checkbox', { name: i18next.t(`setting:${type}`) }),
     )
     const volume = canvas.getByRole('slider')
-    const valueInputs = canvas.getAllByRole('spinbutton')
+    // Only the two notification delay/morale inputs; the pre-sortie threshold
+    // inputs stay disabled independently of the notification master switch.
+    const valueInputs = canvas
+      .getAllByRole('spinbutton')
+      .filter((element) => ['7200', '49'].includes(element.getAttribute('max') ?? ''))
+    expect(valueInputs).toHaveLength(2)
 
     expect(master).not.toBeChecked()
     for (const typeSwitch of typeSwitches) expect(typeSwitch).toBeDisabled()
@@ -163,6 +168,7 @@ export const NotificationsDisabled = {
     await waitFor(() => expect(getStore('config.poi.notify.enabled')).toBe(false))
     for (const typeSwitch of typeSwitches) expect(typeSwitch).toBeDisabled()
     expect(volume).toHaveAttribute('aria-disabled', 'true')
+    for (const input of valueInputs) expect(input).toBeDisabled()
   },
   render: () => (
     <Frame>

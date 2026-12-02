@@ -22,6 +22,14 @@ const getSelect = (canvasElement: HTMLElement, index: number): HTMLSelectElement
   return select
 }
 
+/** mousetrap reads the legacy keyCode/which pair while recording shortcuts. */
+const pressKey = (key: string, keyCode: number) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, key })
+  Object.defineProperty(event, 'keyCode', { value: keyCode })
+  Object.defineProperty(event, 'which', { value: keyCode })
+  document.dispatchEvent(event)
+}
+
 const meta = {
   component: PoiConfig,
   parameters: {
@@ -217,7 +225,7 @@ export const ShortcutConfigRecording = {
       ).toBeVisible(),
     )
 
-    await userEvent.keyboard('{Escape}')
+    pressKey('Escape', 27)
     await waitFor(() =>
       expect(
         within(document.body).queryByText(i18next.t('setting:Press the key, or Esc to cancel')),
@@ -236,7 +244,7 @@ export const ShortcutConfigRecording = {
         within(document.body).getByText(i18next.t('setting:Press the key, or Esc to cancel')),
       ).toBeVisible(),
     )
-    await userEvent.keyboard('k')
+    pressKey('k', 75)
     await waitFor(() => expect(getStore('config.poi.shortcut.search')).toBe('K'))
     expect(shortcut.getByText('K')).toBeVisible()
   },
