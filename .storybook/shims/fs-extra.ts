@@ -1,5 +1,7 @@
 import { ASSET_FILES } from 'virtual:poi-assets'
 
+import { STORY_WCTF_VERSION } from './update-network'
+
 const normalizePath = (value: string): string =>
   value
     .replace(/\\/g, '/')
@@ -9,6 +11,16 @@ const normalizePath = (value: string): string =>
     .replace(/\/+/g, '/')
 
 const isAsset = (value: string): boolean => ASSET_FILES.has(normalizePath(value))
+
+// The settings update panel reads the installed WCTF package metadata before
+// checking the registry. Model the same version the network fixture serves so
+// the panel takes its "already current" path instead of pretending to install.
+const WCTF_DB_META_PATTERN = /wctf-db\/node_modules\/whocallsthefleet-database\/package\.json$/
+
+const readShimJson = (path?: string): Record<string, unknown> =>
+  typeof path === 'string' && WCTF_DB_META_PATTERN.test(normalizePath(path))
+    ? { version: STORY_WCTF_VERSION }
+    : {}
 
 const readAssetDirectory = (directory: string): string[] => {
   const prefix = `${normalizePath(directory).replace(/\/$/, '')}/`
@@ -30,9 +42,10 @@ export const accessSync = (path: string): void => {
 }
 export const readdirSync = (path: string): string[] => readAssetDirectory(path)
 export const readdir = async (path: string): Promise<string[]> => readAssetDirectory(path)
-export const readJSONSync = (): Record<string, never> => ({})
+export const readJSONSync = (path?: string): Record<string, unknown> => readShimJson(path)
 export const readJsonSync = readJSONSync
-export const readJSON = async (): Promise<Record<string, never>> => ({})
+export const readJSON = async (path?: string): Promise<Record<string, unknown>> =>
+  readShimJson(path)
 export const readJson = readJSON
 export const readFileSync = (): string => ''
 export const readFile = async (): Promise<string> => ''

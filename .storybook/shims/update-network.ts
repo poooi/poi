@@ -13,7 +13,7 @@ const WCTF_LATEST_PATTERN = /\/whocallsthefleet-database\/latest(?:\?.*)?$/
 
 // Keep the DB on the version the story fixtures already expose, so the panel
 // renders its "already current" state instead of trying to install a package.
-const STORY_WCTF_VERSION = '0.0.0'
+export const STORY_WCTF_VERSION = '0.0.0'
 
 const jsonResponse = (body: unknown): Response =>
   new Response(JSON.stringify(body), {
