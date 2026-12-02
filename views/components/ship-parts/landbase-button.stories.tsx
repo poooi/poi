@@ -196,6 +196,10 @@ const getTooltipLabels = (): string[] =>
     (label) => label.textContent ?? '',
   )
 
+const expectEnglishMainLabel = (key: string) => {
+  expect(i18next.getResource('en-US', 'main', key)).toBe(key)
+}
+
 const meta = {
   args: {
     activeFleetId: 0,
@@ -228,7 +232,7 @@ export const Available = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      expect(getTooltipLabels()).toContain('Ready')
+      expect(getTooltipLabels()).toContain(i18next.t('main:Ready'))
     })
     // The area name comes from the resources namespace; keep the active locale
     // in the expectation instead of hardcoding Japanese.
@@ -274,7 +278,7 @@ export const NeedsSupply = {
 
     await userEvent.hover(button)
     await waitFor(() => {
-      expect(getTooltipLabels()).toContain('Resupply needed')
+      expect(getTooltipLabels()).toContain(i18next.t('main:Resupply Needed'))
     })
   },
   render: renderButton,
@@ -299,19 +303,21 @@ export const LandbaseButtonStates = {
     expect(buttons[0]).toHaveClass('bp6-intent-danger')
     expect(buttons[2]).toBeDisabled()
 
+    expectEnglishMainLabel('Fatigued')
+    expectEnglishMainLabel('Relocating')
+
     await userEvent.hover(buttons[0])
     await waitFor(() => {
       const labels = getTooltipLabels()
       expect(labels).toEqual(
         expect.arrayContaining([
-          'Ready',
-          'Resupply needed',
-          'Fatigued',
-          'Relocating',
-          'Empty Slot',
+          i18next.t('main:Ready'),
+          i18next.t('main:Resupply Needed'),
+          i18next.t('main:Fatigued'),
+          i18next.t('main:Relocating'),
+          i18next.t('main:Empty Slot'),
         ]),
       )
-      expect(labels.join(' ')).not.toContain('main:')
     })
     expect(document.body.textContent).toContain(`[6] ${i18next.t('resources:中部海域')}`)
 

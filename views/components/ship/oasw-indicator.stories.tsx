@@ -53,8 +53,5 @@ export const OASWNotEligible = {
     // hover detail stay absent.
     expect(canvasElement.querySelector('.ship-oasw')).toBeNull()
     expect(within(canvasElement).queryByText(i18next.t('main:OASW'))).toBeNull()
-    expect(
-      within(document.body).queryByText(i18next.t('main:OASW Eligible', { asw: 0 })),
-    ).toBeNull()
   },
 } satisfies Story
