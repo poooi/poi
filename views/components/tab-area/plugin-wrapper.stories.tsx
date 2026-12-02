@@ -206,9 +206,9 @@ export const CrashedPluginErrorBoundary = {
 
     // Every window error captured during the throw must be the intentional
     // one; any other console error was forwarded and is asserted below.
-    expect(
-      boundaryWindowErrors.every((message) => message.includes(BROKEN_PLUGIN_ERROR)),
-    ).toBe(true)
+    expect(boundaryWindowErrors.every((message) => message.includes(BROKEN_PLUGIN_ERROR))).toBe(
+      true,
+    )
     expect(guard?.unexpected ?? []).toEqual([])
 
     // Copying the report is browser-local through the services shim.

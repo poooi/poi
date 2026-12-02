@@ -291,6 +291,7 @@ export const IntegerConfig = {
     expect(getStore('config.poi.misc.cache.size')).toBe(640)
 
     // A valid draft is written through the debounce while remaining editable.
+    await userEvent.click(input)
     fireEvent.change(input, { target: { value: '512' } })
     await waitFor(() => expect(getStore('config.poi.misc.cache.size')).toBe(512))
     expect(input).toHaveValue('512')
@@ -305,6 +306,7 @@ export const IntegerConfig = {
     expect(input).toHaveValue('20480')
 
     // The lower bound behaves the same way.
+    await userEvent.click(input)
     fireEvent.change(input, { target: { value: '-30' } })
     await waitFor(() => expect(input).toHaveValue('-30'))
     expect(getStore('config.poi.misc.cache.size')).toBe(20480)
@@ -314,6 +316,7 @@ export const IntegerConfig = {
 
     // Clearing the field never publishes a non-finite value; blur restores the
     // last valid one.
+    await userEvent.click(input)
     fireEvent.change(input, { target: { value: '' } })
     await waitFor(() => expect(input).toHaveValue(''))
     expect(getStore('config.poi.misc.cache.size')).toBe(0)

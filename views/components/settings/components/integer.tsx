@@ -106,8 +106,7 @@ export const IntegerConfig = ({
   // NumericInput does not treat the draft as an invalid controlled value. The
   // handlers above still enforce the bounds when writing and on blur.
   const draftWithinBounds =
-    draft === undefined ||
-    (draftValue !== undefined && !isOutOfBounds(draftValue, min, max))
+    draft === undefined || (draftValue !== undefined && !isOutOfBounds(draftValue, min, max))
 
   return (
     <NumericInput
