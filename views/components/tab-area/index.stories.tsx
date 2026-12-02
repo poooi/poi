@@ -46,7 +46,6 @@ const doubleTabbedPortState = createPresetPortState({
     poi: {
       layout: { editable: false },
       tabarea: { double: true, vertical: false },
-      transition: { enable: false },
     },
   },
   layout: {
@@ -133,7 +132,11 @@ export const DoubleTabbedDefault = {
     await waitFor(() => expect(getStore('ui.activePluginName')).toBe(questsPlugin.id))
     await waitFor(() => expect(canvas.getByText('Quest tracker content')).toBeVisible())
     expect(getStore('ui.activeMainTab')).toBe('ship-view')
-    expect(getPositionerVisibility(getPane(canvasElement, '#dashboard'))).toBe('hidden')
+    // The outgoing plugin pane keeps its slide-out animation, then stays
+    // mounted but content-visibility hidden.
+    await waitFor(() =>
+      expect(getPositionerVisibility(getPane(canvasElement, '#dashboard'))).toBe('hidden'),
+    )
     expect(getPositionerVisibility(getPane(canvasElement, '#quests'))).toBe('visible')
 
     await userEvent.click(canvas.getByRole('tab', { name: i18next.t('setting:Settings') }))

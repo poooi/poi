@@ -50,7 +50,7 @@ const AlertHarness = () => (
       <Button onClick={() => error(errorMessage())} text="Error" />
       <Button onClick={() => success(successMessage())} text="Success" />
       <Button onClick={() => log(historyMessage())} text="Log message" />
-      <Button onClick={() => error(longMessage())} text="Long warning" />
+      <Button onClick={() => warn(longMessage())} text="Long warning" />
     </Harness>
   </Frame>
 )
@@ -166,7 +166,6 @@ export const HistoryPopover = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const container = getAlertContainer(canvasElement)
-    const alertLog = getAlertLog(canvasElement)
 
     // Build a history stack: warning, then danger, then a lower-priority
     // success message that is reserved while danger is sticky.
@@ -179,7 +178,10 @@ export const HistoryPopover = {
     expect(container.textContent).toContain(errorMessage())
 
     // Clicking the alert slides the reserved messages into view, oldest first.
+    // The log is keyed by its newest entry, so re-query it after every message
+    // push instead of holding a detached node.
     await userEvent.click(container)
+    const alertLog = getAlertLog(canvasElement)
     await waitFor(() => expect(alertLog.style.pointerEvents).toBe('auto'))
     expect(alertLog.style.transform).not.toBe('translate3d(0, 1px, 0)')
     expect(getLogEntries(canvasElement).map((entry) => entry.textContent)).toEqual([
@@ -189,8 +191,8 @@ export const HistoryPopover = {
 
     // Clicking again closes the history.
     await userEvent.click(container)
-    await waitFor(() => expect(alertLog.style.pointerEvents).toBe('none'))
-    expect(alertLog.style.transform).not.toBe('')
+    await waitFor(() => expect(getAlertLog(canvasElement).style.pointerEvents).toBe('none'))
+    expect(getAlertLog(canvasElement).style.transform).not.toBe('')
   },
   render: () => <AlertHarness />,
 } satisfies Story

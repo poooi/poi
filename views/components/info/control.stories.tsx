@@ -27,10 +27,9 @@ const editablePortState = createPresetPortState({
 })
 
 /**
- * `process.platform` is read from the story shim when the component mounts.
- * Layout effects finish before the child's passive effects, so PoiControl
- * registers its Touch Bar listener under the chosen platform, and the value is
- * restored as soon as the story unmounts.
+ * Install the story platform before the child renders, so PoiControl's mount
+ * effects read the chosen platform. The value is restored as soon as the story
+ * unmounts.
  */
 const PlatformHarness = ({
   children,
@@ -39,12 +38,15 @@ const PlatformHarness = ({
   children: React.ReactNode
   platform: 'darwin' | 'win32'
 }) => {
-  React.useLayoutEffect(() => {
-    Reflect.set(globalThis, '__POI_STORY_PLATFORM__', platform)
-    return () => {
+  Reflect.set(globalThis, '__POI_STORY_PLATFORM__', platform)
+
+  React.useEffect(
+    () => () => {
       Reflect.set(globalThis, '__POI_STORY_PLATFORM__', 'win32')
-    }
-  }, [platform])
+    },
+    [],
+  )
+
   return <>{children}</>
 }
 
@@ -157,11 +159,9 @@ export const EditableModeActive = {
 
 export const MacOSPlatform = {
   play: async ({ canvasElement }) => {
-    // The story harness mounted PoiControl under the darwin shim platform.
-    expect(process.platform).toBe('darwin')
-
-    // On macOS the toolbar also listens to Touch Bar IPC. Deliver the same
-    // volume/edit events the main process sends and verify the real handlers.
+    // PoiControl mounted only after PlatformHarness installed darwin. The Touch
+    // Bar events below are the behavioural proof that the macOS branch ran: a
+    // non-darwin mount never registers these handlers.
     emitRendererEvent('touchbar', 'volume')
     await waitFor(() => expect(getStore('config.poi.content.muted')).toBe(true))
     expectIcon(getButton(canvasElement, i18next.t('others:Volume on')), 'volume-off')

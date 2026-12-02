@@ -92,11 +92,17 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
       global: 'globalThis',
       // The platform stays runtime-switchable so platform-specific stories can
       // set `globalThis.__POI_STORY_PLATFORM__` before mounting a component.
+      // Define the dotted property directly as well: Vite matches the longest
+      // key, so `process.platform` reads the value at access time instead of
+      // capturing it when the surrounding object literal is created.
+      'process.platform': `globalThis.__POI_STORY_PLATFORM__ ?? 'win32'`,
       process: `({
         arch: 'x64',
         cwd: () => '/',
         env: { NODE_ENV: ${JSON.stringify(process.env.NODE_ENV ?? 'development')} },
-        platform: globalThis.__POI_STORY_PLATFORM__ ?? 'win32',
+        get platform() {
+          return globalThis.__POI_STORY_PLATFORM__ ?? 'win32'
+        },
         version: '22.18.0',
         versions: {
           chrome: '142.0.0.0',
