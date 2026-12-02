@@ -439,3 +439,46 @@ export const SectionLayout = {
     </Stack>
   ),
 } satisfies Story
+
+const DismissibleIntegerSetting = () => {
+  const [open, setOpen] = React.useState(true)
+  return open ? (
+    <IntegerConfigControl
+      aria-label="Maximum cache size"
+      configName="poi.misc.cache.size"
+      max={20480}
+      min={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false)
+      }}
+    />
+  ) : (
+    <button onClick={() => setOpen(true)} type="button">
+      Reopen settings
+    </button>
+  )
+}
+
+export const IntegerConfigUnmount = {
+  render: () => <DismissibleIntegerSetting />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const field = () => canvas.getByRole('spinbutton', { name: 'Maximum cache size' })
+    const editAndClose = (value: string) => {
+      const input = field()
+      input.focus()
+      fireEvent.change(input, { target: { value } })
+      fireEvent.keyDown(input, { key: 'Escape' })
+    }
+
+    expect(field()).toHaveValue('640')
+    editAndClose('512')
+    expect(canvas.queryByRole('spinbutton')).toBeNull()
+    expect(getStore('config.poi.misc.cache.size')).toBe(512)
+    await userEvent.click(canvas.getByRole('button', { name: 'Reopen settings' }))
+    expect(field()).toHaveValue('512')
+    editAndClose('99999')
+    expect(canvas.queryByRole('spinbutton')).toBeNull()
+    expect(getStore('config.poi.misc.cache.size')).toBe(512)
+  },
+} satisfies Story
