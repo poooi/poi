@@ -51,7 +51,12 @@
   type: 4
   fuzzy: true
   "practice_win":
-    escortshiptype: [[[7, 11], 1]] #空母1隻以上
+    # 旗艦空母 + 随伴空母1隻 + 駆逐艦2隻
+    flagshiptype: [7, 11, 18] #軽空母/正規空母/装甲空母
+    escortshiptype: [
+      [[7, 11, 18], 2] #空母2隻以上（旗艦含む）
+      [[2], 2] #駆逐2隻
+    ]
     required: 4
     init: 0
 
