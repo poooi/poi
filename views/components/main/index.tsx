@@ -11,6 +11,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import { config } from 'views/env'
+import { remoteSnapshot } from 'views/env-parts/remote-snapshot'
 import { createLayoutUpdateAction } from 'views/redux/actions/layout'
 
 import { AdmiralPanel } from './parts/admiral-panel'
@@ -45,7 +46,7 @@ const MainPanelContent = styled.div`
   }
 `
 
-const defaultLayout = config.getDefault('poi.mainpanel.layout')
+const defaultLayout = remoteSnapshot(config.getDefault('poi.mainpanel.layout'))
 const configLayout = config.get('poi.mainpanel.layout')
 const keys = ['minW', 'maxW', 'minH', 'maxH'] as const
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion

@@ -4,6 +4,7 @@ import type { NoPeriod } from 'shims/utils'
 
 import chalk from 'chalk'
 import { map } from 'lodash'
+import { serialize } from 'node:v8'
 
 export type PluginID = NoPeriod<string>
 
@@ -20,6 +21,16 @@ const stringify = (payload: any) => {
 }
 
 export const remoteStringify = JSON.stringify
+
+/**
+ * Serializes the config singleton for its renderer snapshot. Unlike JSON,
+ * node:v8 preserves own properties whose value is undefined, matching the
+ * cloneDeep path and the in-memory main-process object. This is only used by
+ * the config reducer initialization; CONST and layout keep remoteStringify.
+ */
+export function remoteConfigStringify(value: unknown): string {
+  return serialize(value).toString('base64')
+}
 
 export function log(...str: any[]) {
   // eslint-disable-next-line no-console

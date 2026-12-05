@@ -5,7 +5,6 @@
 // Must run before the first @blueprintjs/core or @blueprintjs/icons import.
 require('../lib/lazy-blueprint-icons')
 
-import type * as RemoteUtils from 'lib/utils'
 import type * as WebContentUtils from 'lib/webcontent-utils'
 
 import * as remote from '@electron/remote'
@@ -25,6 +24,7 @@ import {
   PLUGIN_PATH,
   ROOT,
 } from './env-parts/const'
+import { remoteSnapshot } from './env-parts/remote-snapshot'
 
 // Add ROOT to `require` search path
 setAllowedPath(MODULE_PATH, ROOT)
@@ -72,10 +72,7 @@ window.$$ = (param: string) => document.querySelectorAll(param)
 
 // Polyfills
 Object.clone = (obj) => lodash.cloneDeep(obj)
-Object.remoteClone = (obj) => {
-  const { remoteStringify }: typeof RemoteUtils = remote.require('./lib/utils')
-  return JSON.parse(remoteStringify(obj))
-}
+Object.remoteClone = remoteSnapshot
 
 // Node modules
 require('./env-parts/config')
