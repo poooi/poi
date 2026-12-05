@@ -1,4 +1,6 @@
 require('../babel-hook')(require('../babel-register.config'))
+// Must run before the first @blueprintjs/core or @blueprintjs/icons import.
+require('../lib/lazy-blueprint-icons')
 
 import type * as RemoteUtils from 'lib/utils'
 import type * as WebContentUtils from 'lib/webcontent-utils'
