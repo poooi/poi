@@ -40,6 +40,11 @@ module.exports = {
     '**/*',
     '!**/*.{map,tsbuildinfo,flow}',
     '!**/node_modules/**/*.md',
+    // Drop dependency type declarations and the test trees that these two
+    // packages ship. Package entries and non-test sources are unaffected.
+    '!**/node_modules/**/*.{d.ts,d.mts,d.cts}',
+    '!**/node_modules/@reduxjs/toolkit/**/tests/**',
+    '!**/node_modules/css-to-react-native/src/__tests__/**',
     // Installer resources are consumed from the source tree, not at runtime.
     '!assets/icons/poi.icns',
     '!assets/icons/linux/**',
