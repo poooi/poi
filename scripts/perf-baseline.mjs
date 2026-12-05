@@ -963,13 +963,37 @@ function pairedSummary(baselineValues, candidateValues) {
 
 function sanitize(value) {
   if (typeof value !== 'string') return value
-  return value
-    .split(ROOT)
-    .join('<repo>')
-    .replace(/\/Users\/[^/\s]+/g, '<home>')
-    .replace(/\/private\/var\/folders\/[^\s"']+/g, '<tmp>')
-    .replace(/\/private\/tmp\/[^\s"']+/g, '<tmp>')
-    .replace(/[A-Za-z]:\\\\Users\\\\[^\\\\\s]+/g, '<home>')
+  let text = value.split(ROOT).join('<repo>')
+  // Cross-platform logs can contain another drive form of the same absolute
+  // path (for example C:/Users/... while ROOT is /Users/...).
+  text = text.replace(/[A-Za-z]:<repo>/g, '<home>')
+  const home = os.homedir()
+  const temporary = os.tmpdir()
+  if (home) {
+    text = text.split(home).join('<home>')
+    const altHome = home.split('\\').join('/')
+    if (altHome !== home) text = text.split(altHome).join('<home>')
+  }
+  if (temporary) {
+    text = text.split(temporary).join('<tmp>')
+    const altTemporary = temporary.split('\\').join('/')
+    if (altTemporary !== temporary) text = text.split(altTemporary).join('<tmp>')
+  }
+  return text
+    .replace(/(file:\/\/\/)?\/Users\/[^/\s"']+/g, (_match, prefix) => `${prefix ?? ''}<home>`)
+    .replace(/(file:\/\/\/)?\/home\/[^/\s"']+/g, (_match, prefix) => `${prefix ?? ''}<home>`)
+    .replace(
+      /(file:\/\/\/)?[A-Za-z]:[\\/]Users[\\/][^\\/\s"']+/g,
+      (_match, prefix) => `${prefix ?? ''}<home>`,
+    )
+    .replace(
+      /(file:\/\/\/)?\/(?:private\/)?var\/folders\/[^\s"']+/g,
+      (_match, prefix) => `${prefix ?? ''}<tmp>`,
+    )
+    .replace(
+      /(file:\/\/\/)?\/(?:private\/)?tmp\/[^\s"']+/g,
+      (_match, prefix) => `${prefix ?? ''}<tmp>`,
+    )
 }
 
 function sanitizeDeep(value, key = '') {

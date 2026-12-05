@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import os from 'node:os'
 // Phase 0 diagnostic-only support for scripts/perf-baseline.mjs.
 //
 // This module deliberately exports no CLI and starts no process. The normal
@@ -70,26 +71,88 @@ async function localElectronVersion(electronBin) {
   }
 }
 
-function packagedElectronVersion(executable) {
-  if (!executable || process.platform !== 'darwin') return null
-  const appRoot = path.resolve(path.dirname(executable), '..', '..')
-  const plist = path.join(
-    appRoot,
-    'Contents',
-    'Frameworks',
-    'Electron Framework.framework',
-    'Versions',
-    'A',
-    'Resources',
-    'Info.plist',
-  )
-  for (const key of ['CFBundleVersion', 'CFBundleShortVersionString']) {
-    const result = spawnSync('/usr/libexec/PlistBuddy', ['-c', `Print :${key}`, plist], {
-      encoding: 'utf8',
-    })
-    if (result.status === 0 && result.stdout.trim()) return result.stdout.trim()
+function parseElectronVersion(text) {
+  const match = String(text ?? '').match(/\b(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\b/)
+  return match ? match[1] : null
+}
+
+async function electronVersionFromExecutable(executable) {
+  if (!executable) return null
+  let sandbox
+  try {
+    sandbox = await mkdtemp(path.join(os.tmpdir(), 'poi-perf-electron-version-'))
+  } catch (_) {
+    return null
   }
-  return null
+  const appData = path.join(sandbox, 'app-data')
+  const userData = path.join(sandbox, 'user-data')
+  try {
+    await mkdir(appData, { recursive: true })
+    await mkdir(userData, { recursive: true })
+    const result = spawnSync(
+      executable,
+      [
+        '-e',
+        'process.stdout.write(String(process.versions.electron || ""))',
+        '--',
+        `--app-data-dir=${appData}`,
+        `--user-data-dir=${userData}`,
+        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
+        '--no-first-run',
+      ],
+      {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        encoding: 'utf8',
+        timeout: 5_000,
+        windowsHide: true,
+      },
+    )
+    if (result.error || result.status !== 0) return null
+    return parseElectronVersion(result.stdout)
+  } finally {
+    await rm(sandbox, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+async function electronVersionFromDistributionFile(executable) {
+  if (!executable) return null
+  try {
+    return parseElectronVersion(
+      await readFile(path.join(path.dirname(executable), 'version'), 'utf8'),
+    )
+  } catch (_) {
+    return null
+  }
+}
+
+async function packagedElectronVersion(executable) {
+  if (!executable) return null
+  if (process.platform === 'darwin') {
+    const appRoot = path.resolve(path.dirname(executable), '..', '..')
+    const plist = path.join(
+      appRoot,
+      'Contents',
+      'Frameworks',
+      'Electron Framework.framework',
+      'Versions',
+      'A',
+      'Resources',
+      'Info.plist',
+    )
+    for (const key of ['CFBundleVersion', 'CFBundleShortVersionString']) {
+      const result = spawnSync('/usr/libexec/PlistBuddy', ['-c', `Print :${key}`, plist], {
+        encoding: 'utf8',
+      })
+      if (result.status === 0) {
+        const version = parseElectronVersion(result.stdout)
+        if (version) return version
+      }
+    }
+  }
+  return (
+    (await electronVersionFromDistributionFile(executable)) ??
+    (await electronVersionFromExecutable(executable))
+  )
 }
 
 function deriveAsarFromExecutable(executable) {
@@ -108,8 +171,18 @@ export async function resolveDiagnosticLaunch({
   const localVersion = await localElectronVersion(electronBin)
   if (target.kind === 'packaged') {
     const appPath = path.resolve(asar || deriveAsarFromExecutable(target.executable))
-    const distributionVersion = packagedElectronVersion(target.executable)
-    const matches = distributionVersion == null ? null : distributionVersion === localVersion
+    const distributionVersion = await packagedElectronVersion(target.executable)
+    const matches =
+      distributionVersion == null || localVersion == null
+        ? null
+        : distributionVersion === localVersion
+    if ((localVersion == null || distributionVersion == null) && !allowElectronMismatch) {
+      throw new Error(
+        `Unable to verify the packaged Electron version on ${process.platform}: ` +
+          `local=${localVersion ?? 'unknown'}, packaged=${distributionVersion ?? 'unknown'} ` +
+          `(${target.executable}). Pass --allow-electron-mismatch only for a documented override.`,
+      )
+    }
     if (matches === false && !allowElectronMismatch) {
       throw new Error(
         `Local Electron ${localVersion} does not match packaged Electron ${distributionVersion}. ` +

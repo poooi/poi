@@ -10,11 +10,13 @@ In each of two roster stress runs, the main renderer retained 786 event listener
 
 | Property | Observed value |
 | --- | --- |
-| Host | macOS 27.2.1, arm64, Apple M4, 10 CPU cores, 16 GiB RAM |
+| Host | macOS 27.2.1 (Darwin 27.2.0), arm64, Apple M4, 10 CPU cores, 16 GiB RAM |
 | Application runtime | Electron 44.11.5, Node 24.22.3, V8 15.2.124.45-electron.0 |
 | Build tools | Node 22.23.2, electron-builder 26.16.1 |
 | Application | poi 12.0.1, repository production build, unpacked arm64 macOS application |
 | ASAR | 118,639,508 bytes, 30,085 file entries and 4,952 directory entries |
+
+The host was busy. Batches that sampled system load flagged it above the harness threshold of 7.5 on this ten-core machine. Earlier roster and plugin batches predate that sampler. Treat the latency and memory figures as observations under these conditions. Compare builds in one batch on one machine.
 
 The archive manifest contains the reference commit above. Two S1 control pairs used the same package with separate stable profiles for the baseline and candidate. All four launches started with an empty store cache and reported identical archive sizes and file counts. The development, compiled and packaged smoke tests each launched an isolated profile and opened a plugin backed by the host Redux store.
 
@@ -36,21 +38,21 @@ All five S1 samples had 276 cache entries outside `node_modules` and 3,422 insid
 
 ### S1 · Empty profile
 
-Five launches on December 5, 2026 used fresh profiles with updates disabled, an offline game page and no plugins. This batch used one discarded launch per sample. To reproduce that schedule with the delivered CLI, repeat `--scenario=S1 --runs=1 --warmups=1` five times. A single multi-run command warms once per build and scenario. From process spawn to the first external observation of all six panels, P50 was **1,479.6 ms**, P75 **1,584.1 ms** and P90 **1,705.5 ms**. The harness polled visibility at 100 ms intervals.
+Five fresh-profile launches followed one discarded startup. Updates were disabled and the game page was offline. No plugins were installed. From process spawn to the first external observation of all six panels, P50 was **1,804.9 ms**, P75 **1,830.5 ms** and P90 **1,841.7 ms**. The harness polled visibility at 100 ms intervals.
 
 | Median per launch | After first visibility (T0) | After 10 s idle (T1) | After target GC (T2) |
 | --- | ---: | ---: | ---: |
-| Browser working set, MiB | 222.3 | 229.2 | 229.9 |
-| Main renderer working set, MiB | 354.5 | 365.1 | 290.7 |
-| GPU working set, MiB | 97.8 | 94.8 | 94.8 |
-| Utility working sets combined, MiB | 87.2 | 94.1 | 94.3 |
-| Game webview working set, MiB | 137.7 | 137.8 | 136.7 |
-| Whole process tree working set, MiB | 995.6 | 921.1 | 846.2 |
-| Main renderer JS heap used, MiB | 80.2 | 82.7 | 54.1 |
-| Main renderer DOM nodes | 3,683 | 3,686 | 3,451 |
-| Main renderer JS event listeners | 505 | 505 | 490 |
+| Browser working set, MiB | 224.8 | 233.6 | 234.3 |
+| Main renderer working set, MiB | 353.2 | 365.9 | 291.9 |
+| GPU working set, MiB | 94.5 | 94.7 | 94.7 |
+| Utility working sets combined, MiB | 47.1 | 94.0 | 94.2 |
+| Game webview working set, MiB | — | 137.8 | 137.9 |
+| Whole process tree working set, MiB | 723.2 | 925.7 | 852.8 |
+| Main renderer JS heap used, MiB | 80.1 | 82.9 | 54.0 |
+| Main renderer DOM nodes | 3,678 | 3,686 | 3,451 |
+| Main renderer JS event listeners | 504 | 505 | 490 |
 
-T0 collection starts after the harness observes the six panels. It queries the process tree and renderer targets in sequence, so their values describe a sampling interval. The T0 tree total includes a transient Electron Tab PID without a matching live webContents. All five T1 and T2 samples mapped the surviving renderer PIDs. Working sets include shared pages and macOS did not supply private bytes. Each row is the median of its own samples.
+T0 collection starts after the harness observes the six panels. It queries the process tree and renderer targets in sequence, so their values describe a sampling interval. The T0 process-tree samples preceded the game webview’s appearance in the Electron process metrics. Every T1 and T2 sample included its PID. Working sets include shared pages and macOS did not supply private bytes. Each row is the median of its own samples.
 
 ### S2 and S3 · Populated roster and plugin windows
 
@@ -73,14 +75,17 @@ The upper percentiles both select the largest of three observations. In S3 the i
 | Game webview working set, MiB | 137.7 | 137.7 | 136.5 | 137.8 | 137.8 | 136.5 |
 | Preload-only plugin working set, MiB | — | — | — | — | 164.3 | 155.2 |
 | Plugin loading `views/env` working set, MiB | — | — | — | — | 302.9 | 226.1 |
+| Unattributed Tab working set, MiB | 99.7 | 0 | 0 | 99.2 | 0 | 0 |
 | Whole process tree working set, MiB | 1,029.2 | 963.0 | 888.5 | 1,024.6 | 1,412.9 | 1,256.5 |
 | Main renderer JS heap used, MiB | 88.4 | 93.4 | 66.3 | 99.2 | 103.2 | 65.3 |
 | Main renderer DOM nodes | 6,100 | 6,200 | 5,669 | 4,007 | 4,012 | 3,756 |
 | Main renderer JS event listeners | 801 | 801 | 786 | 701 | 701 | 644 |
 
+The whole-tree totals include any transient Tab that Electron reported before its webContents could be mapped. Those processes had disappeared by T1.
+
 After target GC in S3, the preload-only renderer had a 9.7 MiB JS heap, 16 DOM nodes and 3 JS event listeners. The renderer that imported `views/env` had a 37.7 MiB JS heap, 21 nodes and 8 listeners.
 
-Two additional S3 launches reused the same application profile after a discarded warm-up. All 12 plugin files retained their modification times. Both launches loaded `@babel/core`, and the baseline produced zero Babel transform-cache files. In two diagnostic warm launches, the legacy plugin's Babel transform count was zero at first visibility and one by the time all five plugin markers appeared in each launch. The main renderer reported no active Node compile-cache directory. Chromium produced four code-cache files.
+Two additional S3 launches reused the same application profile after a discarded warm-up. All 12 plugin files retained their modification times. Both launches loaded `@babel/core`, and the baseline produced zero Babel transform-cache files. In two diagnostic warm launches, the legacy plugin's Babel transform count was zero at first visibility and one by the time all five plugin markers appeared in each launch. The main renderer reported no active Node compile-cache directory. Chromium produced four code-cache files. The reference build has no persistent Babel transform cache or active Node compile cache. The positive hit checks for those caches belong to the implementations tracked in #2797.
 
 ### S4 · API dispatch, persistence and focus
 
@@ -103,7 +108,7 @@ In a separate focus-only run, all five returns to the main window triggered a sy
 
 ### Compiled A/A control
 
-Ten S1 pairs compared two directories containing the same reference build, using fresh profiles. Each build ran first in five pairs. The median within-pair difference from spawn to six panels was **+20.0 ms (+0.96%)**. The conservative 95% interval spanned **−269.1 to +159.9 ms**. Five differences were positive and five negative (two-sided sign test, p = 1.0). The median paired difference in the main renderer's T2 JS heap was +0.13 MiB. This control measures variation between repeated launches of unchanged application code.
+Ten S1 pairs compared two directories containing the same reference build, using fresh profiles. Each build ran first in five pairs. The median within-pair difference from spawn to six panels was **+20.0 ms (+0.96%)**. The conservative 95% interval spanned **−269.1 to +159.9 ms**. Five differences were positive and five negative (two-sided sign test, p = 1.0). The main renderer’s post-GC JS heap was higher in the candidate directory in all ten pairs. Its median paired difference was +0.13 MiB (+0.25%), with a conservative 95% interval of +0.037 to +0.206 MiB and a two-sided sign-test p of 0.00195. The application code was identical. The source of this directional difference is unresolved. Differences of this size require another control before attribution.
 
 ### Startup attribution
 
@@ -143,5 +148,7 @@ node scripts/perf-baseline.mjs --target=packaged --scenario=S2 --mode=profile --
 node scripts/perf-baseline.mjs --baseline=compiled:build-a/app_compiled \
   --candidate=compiled:build-b/app_compiled --scenario=S1 --pairs=10
 ```
+
+The report combines measurements taken as the harness was developed. Earlier records can omit later fields such as per-target snapshot intervals. The runtime and application revision above apply throughout.
 
 The default output is a new temporary directory. `visible.csv` contains the observations from spawn to first visibility. `runs.json` contains individual process and target samples, and `summary.json` includes percentiles and paired statistics. Use comparable builds in the same batch to assess a change. The absolute times above describe this reference machine.
