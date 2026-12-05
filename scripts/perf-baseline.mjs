@@ -1707,7 +1707,9 @@ async function runS4Dispatch(cdp, fixture, options) {
         const begin = performance.now()
         const text = originalStringify.call(this, value, ...rest)
         const elapsed = performance.now() - begin
-        if (typeof text === 'string' && text.length > 1000000) {
+        // The monolithic legacy cache is several MiB; a single info shard is
+        // only a few hundred KiB, so do not reuse the old 1 MB threshold.
+        if (typeof text === 'string' && text.length > 100000) {
           serializations.push({
             ms: elapsed,
             utf16Units: text.length,
@@ -1845,6 +1847,13 @@ async function runS4Dispatch(cdp, fixture, options) {
           dirtyShards: [...dirtyShards],
           shardWrites: dispatch?.shardWrites,
         })}`,
+      )
+    }
+    if (Math.max(0, ...(dispatch?.shardWrites ?? []).map((write) => write.bytes)) < 100000) {
+      throw new Error(
+        `S4 shard writes did not contain a large info payload: ${JSON.stringify(
+          dispatch?.shardWrites,
+        )}`,
       )
     }
     if ((dispatch?.serializations ?? []).length === 0) {
