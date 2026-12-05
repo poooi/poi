@@ -3,8 +3,9 @@ import type { Constant } from 'lib/constant'
 import type lodash from 'lodash'
 
 import * as remote from '@electron/remote'
-import { cloneDeep } from 'lodash'
 import { join } from 'path'
+
+import { remoteSnapshot } from './remote-snapshot'
 
 // Environments
 declare global {
@@ -60,8 +61,7 @@ export const isMain: boolean | undefined = window.isMain
 export const isSafeMode: boolean = remote.getGlobal('isSafeMode')
 export const isDevVersion: boolean = remote.getGlobal('isDevVersion')
 export const appTray: Tray = remote.getGlobal('appTray')
-// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-export const CONST = cloneDeep(remote.require('./lib/constant')) as Constant
+export const CONST = remoteSnapshot<Constant>(remote.require('./lib/constant'))
 
 // Backward compatibility
 window.remote = remote

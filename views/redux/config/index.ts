@@ -1,6 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit'
-import { cloneDeep, unset } from 'lodash'
+import { unset } from 'lodash'
 import { type Config, config } from 'views/env'
+import { remoteConfigSnapshot } from 'views/env-parts/remote-snapshot'
 import { reduxSet } from 'views/utils/tools'
 
 import { createConfigAction } from '../actions'
@@ -8,7 +9,7 @@ import { createConfigDeleteAction } from '../actions/config'
 
 const configSlice = createSlice({
   name: 'config',
-  initialState: cloneDeep(config.get('')) satisfies Config,
+  initialState: remoteConfigSnapshot(config.get('')) satisfies Config,
   reducers: {},
   extraReducers: (builder) => {
     builder
