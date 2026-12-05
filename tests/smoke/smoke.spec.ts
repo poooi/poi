@@ -30,5 +30,36 @@ it('boots poi and opens a plugin backed by the host Redux store', async () => {
 
     await page.getByRole('tab', { name: 'Smoke Fixture', exact: true }).click()
     await page.getByText('Resources: []', { exact: true }).waitFor()
+
+    const iconModules = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const count = (kind) =>
+          Object.keys(require.cache).filter((filename) => {
+            const normalized = filename.split(String.fromCharCode(92)).join('/')
+            return (
+              normalized.includes('/@blueprintjs/icons/lib/cjs/generated/' + kind + '/') &&
+              normalized.endsWith('.js')
+            )
+          }).length
+        return {
+          paths: count('16px/paths') + count('20px/paths'),
+          components: count('components'),
+        }
+      })()`,
+      returnByValue: true,
+    })
+    if (iconModules.exceptionDetails) {
+      throw new Error(
+        iconModules.exceptionDetails.exception?.description ?? iconModules.exceptionDetails.text,
+      )
+    }
+    // Upstream eagerly loads 1,412 path and 705 component modules. Keep generous
+    // headroom for routine UI additions while failing if the views/env hook is lost.
+    expect(iconModules.result.value).toEqual({
+      paths: expect.any(Number),
+      components: expect.any(Number),
+    })
+    expect(iconModules.result.value.paths).toBeLessThan(200)
+    expect(iconModules.result.value.components).toBeLessThan(200)
   })
 })
