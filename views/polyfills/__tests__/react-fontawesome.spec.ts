@@ -235,3 +235,30 @@ describe('legacy FontAwesome runtime', () => {
     })
   }, 30_000)
 })
+
+describe('eager fallback', () => {
+  it('loads the full packs when proxy installation is refused', () => {
+    const env = { ...process.env }
+    delete env.ELECTRON_RUN_AS_NODE
+
+    const output = execFileSync(
+      process.execPath,
+      [
+        path.join(
+          root,
+          'views',
+          'polyfills',
+          '__tests__',
+          'fixtures',
+          'verify-fontawesome-fallback.cjs',
+        ),
+      ],
+      { cwd: root, env, encoding: 'utf8' },
+    )
+
+    expect(JSON.parse(output)).toEqual({
+      packsLoaded: { fas: true, far: true, fab: true },
+      coldIconRenders: true,
+    })
+  }, 30_000)
+})
