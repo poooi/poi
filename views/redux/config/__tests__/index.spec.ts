@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fixture, mockGet, mockRemoteRequire, mockRemoteStringify } = vi.hoisted(() => {
+const { fixture, mockGet, mockRemoteRequire, mockRemoteConfigStringify } = vi.hoisted(() => {
   const fixture = {
     poi: {
       appearance: {
@@ -18,10 +18,12 @@ const { fixture, mockGet, mockRemoteRequire, mockRemoteStringify } = vi.hoisted(
     },
     plugin: {},
   }
-  const mockRemoteStringify = vi.fn(() => JSON.stringify(fixture))
-  const mockRemoteRequire = vi.fn(() => ({ remoteStringify: mockRemoteStringify }))
+  const mockRemoteConfigStringify = vi.fn()
+  const mockRemoteRequire = vi.fn(() => ({
+    remoteConfigStringify: mockRemoteConfigStringify,
+  }))
   const mockGet = vi.fn(() => fixture)
-  return { fixture, mockGet, mockRemoteRequire, mockRemoteStringify }
+  return { fixture, mockGet, mockRemoteRequire, mockRemoteConfigStringify }
 })
 
 vi.mock('views/env', () => ({
@@ -32,12 +34,14 @@ vi.mock('@electron/remote', () => ({
   require: mockRemoteRequire,
 }))
 
+import { remoteConfigStringify } from '../../../../lib/utils'
 import { createConfigAction } from '../../actions/config'
 
 describe('config reducer initialization', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    mockRemoteConfigStringify.mockImplementation(remoteConfigStringify)
   })
 
   it('uses the serialized snapshot for its initial state', async () => {
@@ -46,7 +50,7 @@ describe('config reducer initialization', () => {
     expect(reducer(undefined, { type: '@@INIT' })).toEqual(fixture)
     expect(mockGet).toHaveBeenCalledWith('')
     expect(mockRemoteRequire).toHaveBeenCalledWith('./lib/utils')
-    expect(mockRemoteStringify).toHaveBeenCalledWith(fixture)
+    expect(mockRemoteConfigStringify).toHaveBeenCalledWith(fixture)
   })
 
   it('still applies live config changes after initialization', async () => {
