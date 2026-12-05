@@ -12,12 +12,12 @@ const mockBroken = vi.hoisted<Record<string, unknown>>(() => ({
   'weekly.cson': [{ practice: { required: 1 } }],
 }))
 
-vi.mock('cson', () => {
+vi.mock('../quests/cson', () => {
   const parseCSONFile = vi.fn((file: string) => {
     const name = String(file).split(/[\\/]/).pop() ?? ''
     return name in mockBroken ? mockBroken[name] : { [name]: { practice: { required: 1 } } }
   })
-  return { parseCSONFile, default: { parseCSONFile } }
+  return { loadCSON: () => ({ parseCSONFile }) }
 })
 
 afterEach(() => {

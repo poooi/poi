@@ -1,7 +1,6 @@
 import type { Dispatch } from 'redux'
 
 import { createSlice } from '@reduxjs/toolkit'
-import CSON from 'cson'
 import Scheduler from 'views/services/scheduler'
 import { QuestState } from 'views/utils/game-utils'
 import { copyIfSame } from 'views/utils/tools'
@@ -17,6 +16,7 @@ import {
   createInfoQuestsDailyRefreshAction,
   createInfoQuestsGoalsUpdatedAction,
 } from '../../actions'
+import { loadCSON } from './cson'
 import { loadBundledQuestGoals, mergeQuestGoals, resyncQuestRecords } from './goals'
 import { questTrackingPath } from './persistence'
 import {
@@ -72,7 +72,7 @@ const questsSlice = createSlice({
         let records: Record<string | number, QuestRecord> & { time?: number } = {}
         try {
           records = JSON.parse(
-            JSON.stringify(CSON.parseCSONFile(questTrackingPath(String(admiralId)))),
+            JSON.stringify(loadCSON().parseCSONFile(questTrackingPath(String(admiralId)))),
           )
           if (records && typeof records.time === 'number') {
             records = outdateRecords(

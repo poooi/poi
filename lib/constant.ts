@@ -1,5 +1,4 @@
-import CSON from 'cson'
-import path from 'path'
+import constantData from '../assets/data/constant.json'
 
 export interface ThanksToEntry {
   name: string
@@ -13,7 +12,7 @@ export interface Constant {
   thanksTo: ThanksToEntry[]
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-export default CSON.parseCSONFile(
-  path.join(__dirname, '..', 'assets', 'data', 'constant.cson'),
-) as Constant
+// Static JSON: the main process no longer loads CSON just for this table.
+const constant: Constant = constantData
+
+export default constant

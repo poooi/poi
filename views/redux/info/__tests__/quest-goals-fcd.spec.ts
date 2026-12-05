@@ -34,14 +34,14 @@ const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
   return { BUNDLED, mockSavedTracking }
 })
 
-vi.mock('cson', () => {
+vi.mock('../quests/cson', () => {
   const parseCSONFile = vi.fn((file: string) => {
     if (String(file).includes('quest_goal')) return BUNDLED
     if (String(file).includes('quest_tracking')) return mockSavedTracking
     throw new Error('no such file')
   })
   const stringify = (value: unknown) => JSON.stringify(value)
-  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
+  return { loadCSON: () => ({ parseCSONFile, stringify }) }
 })
 
 vi.mock('views/utils/file-writer', () => ({

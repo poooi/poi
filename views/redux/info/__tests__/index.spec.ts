@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('cson', () => {
+vi.mock('../quests/cson', () => {
   const parseCSONFile = () => ({})
   const stringify = (value: unknown) => JSON.stringify(value)
-  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
+  return { loadCSON: () => ({ parseCSONFile, stringify }) }
 })
 
 vi.mock('views/services/scheduler', () => ({

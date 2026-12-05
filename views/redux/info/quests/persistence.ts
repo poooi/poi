@@ -1,10 +1,11 @@
-import CSON from 'cson'
 import { map, forEach } from 'lodash'
 import path from 'path'
 import FileWriter from 'views/utils/file-writer'
 import { arraySum } from 'views/utils/tools'
 
 import type { ActiveQuest, QuestRecord, SubgoalRecord } from './types'
+
+import { loadCSON } from './cson'
 
 export function questTrackingPath(admiralId: string): string {
   return path.join(APPDATA_PATH, `quest_tracking_${admiralId}.cson`)
@@ -51,7 +52,7 @@ export function saveQuestTracking(
 ): void {
   fileWriter.write(
     questTrackingPath(admiralId),
-    CSON.stringify(processQuestRecords(records, activeQuests)),
+    loadCSON().stringify(processQuestRecords(records, activeQuests)),
     'utf8',
   )
 }

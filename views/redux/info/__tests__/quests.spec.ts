@@ -37,10 +37,10 @@ import mapStartFixture from './__fixtures__/api_req_map_start_updates_event_gaug
 import missionResultFixture from './__fixtures__/api_req_mission_result_success.json'
 import practiceResultFixture from './__fixtures__/api_req_practice_battle_result_rank_a.json'
 
-vi.mock('cson', () => {
+vi.mock('../quests/cson', () => {
   const parseCSONFile = () => ({})
   const stringify = (value: unknown) => JSON.stringify(value)
-  return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
+  return { loadCSON: () => ({ parseCSONFile, stringify }) }
 })
 
 const { writeMock } = vi.hoisted(() => ({ writeMock: vi.fn() }))
