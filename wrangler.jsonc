@@ -1,0 +1,7 @@
+{
+  "name": "poi-storybook",
+  "compatibility_date": "2026-12-05",
+  "assets": { "directory": "./storybook-static" },
+  "workers_dev": false,
+  "routes": [{ "pattern": "components.poi.moe", "custom_domain": true }]
+}
