@@ -1,6 +1,9 @@
 require('../babel-hook')(require('../babel-register.config'))
 // Must run before the first @blueprintjs/core or @blueprintjs/icons import.
 require('../lib/lazy-blueprint-icons')
+// Patches plugin-only dependencies when they are first required instead of
+// loading react-bootstrap and friends on every startup.
+require('./polyfills/module-patches').installPluginModulePatches()
 
 import type * as RemoteUtils from 'lib/utils'
 import type * as WebContentUtils from 'lib/webcontent-utils'
@@ -88,12 +91,7 @@ if (process.env.NODE_ENV === 'production' && config.get?.('poi.misc.exceptionRep
 require('./polyfills/blueprint-measurement')
 
 // Polyfill for old plugins
-require('./polyfills/react-bootstrap')
 require('./polyfills/react-fontawesome')
-require('./polyfills/react-i18next')
-require('./polyfills/react-virtualized-auto-sizer')
-require('./polyfills/react-window')
-require('./polyfills/reselect')
 
 // i18n config
 require('./env-parts/i18next')

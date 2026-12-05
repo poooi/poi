@@ -408,7 +408,7 @@ const SNAPSHOT_EXPRESSION = `(() => {
       reactBootstrap: normalized.some((item) => item.includes('/react-bootstrap/')),
       blueprintsIconPaths: normalized.filter((item) => item.includes('/@blueprintjs/icons/') && item.includes('/paths/') && item.endsWith('.js')).length,
       blueprintsIconComponents: normalized.filter((item) => item.includes('/@blueprintjs/icons/') && item.includes('/components/') && item.endsWith('.js')).length,
-      fontAwesomePacks: normalized.filter((item) => /@fortawesome\\/free-(solid|regular|brands)-svg-icons/.test(item)).length,
+      fontAwesomePacks: normalized.filter((item) => /@fortawesome\\/free-(solid|regular|brands)-svg-icons\\/index\\.js$/.test(item)).length,
     }
   } catch (error) {
     result.cache = null

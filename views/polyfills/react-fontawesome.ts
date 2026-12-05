@@ -1,7 +1,251 @@
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
+
 import { library } from '@fortawesome/fontawesome-svg-core'
-import { fab } from '@fortawesome/free-brands-svg-icons'
-import { far } from '@fortawesome/free-regular-svg-icons'
-import { fas } from '@fortawesome/free-solid-svg-icons'
+import { faDiscord } from '@fortawesome/free-brands-svg-icons/faDiscord'
+import { faGithub } from '@fortawesome/free-brands-svg-icons/faGithub'
+import { faQq } from '@fortawesome/free-brands-svg-icons/faQq'
+import { faWeibo } from '@fortawesome/free-brands-svg-icons/faWeibo'
+import { faCircleDot as farCircleDot } from '@fortawesome/free-regular-svg-icons/faCircleDot'
+import { faTrashAlt as farTrashAlt } from '@fortawesome/free-regular-svg-icons/faTrashAlt'
+import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft'
+import { faAngleRight } from '@fortawesome/free-solid-svg-icons/faAngleRight'
+import { faArrowRight } from '@fortawesome/free-solid-svg-icons/faArrowRight'
+import { faArrowsRotate } from '@fortawesome/free-solid-svg-icons/faArrowsRotate'
+import { faBan } from '@fortawesome/free-solid-svg-icons/faBan'
+import { faBars } from '@fortawesome/free-solid-svg-icons/faBars'
+import { faBath } from '@fortawesome/free-solid-svg-icons/faBath'
+import { faBookmark } from '@fortawesome/free-solid-svg-icons/faBookmark'
+import { faCalendarDays } from '@fortawesome/free-solid-svg-icons/faCalendarDays'
+import { faCircleDot } from '@fortawesome/free-solid-svg-icons/faCircleDot'
+import { faCloudArrowDown } from '@fortawesome/free-solid-svg-icons/faCloudArrowDown'
+import { faDatabase } from '@fortawesome/free-solid-svg-icons/faDatabase'
+import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload'
+import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis'
+import { faFileLines } from '@fortawesome/free-solid-svg-icons/faFileLines'
+import { faFill } from '@fortawesome/free-solid-svg-icons/faFill'
+import { faGamepad } from '@fortawesome/free-solid-svg-icons/faGamepad'
+import { faGear } from '@fortawesome/free-solid-svg-icons/faGear'
+import { faHouse } from '@fortawesome/free-solid-svg-icons/faHouse'
+import { faInbox } from '@fortawesome/free-solid-svg-icons/faInbox'
+import { faIndustry } from '@fortawesome/free-solid-svg-icons/faIndustry'
+import { faLink } from '@fortawesome/free-solid-svg-icons/faLink'
+import { faLock } from '@fortawesome/free-solid-svg-icons/faLock'
+import { faPause } from '@fortawesome/free-solid-svg-icons/faPause'
+import { faPlaneDeparture } from '@fortawesome/free-solid-svg-icons/faPlaneDeparture'
+import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay'
+import { faPuzzlePiece } from '@fortawesome/free-solid-svg-icons/faPuzzlePiece'
+import { faQuestion } from '@fortawesome/free-solid-svg-icons/faQuestion'
+import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons/faQuestionCircle'
+import { faReply } from '@fortawesome/free-solid-svg-icons/faReply'
+import { faRightLeft } from '@fortawesome/free-solid-svg-icons/faRightLeft'
+import { faRotate } from '@fortawesome/free-solid-svg-icons/faRotate'
+import { faSitemap } from '@fortawesome/free-solid-svg-icons/faSitemap'
+import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner'
+import { faStar } from '@fortawesome/free-solid-svg-icons/faStar'
+import { faTag } from '@fortawesome/free-solid-svg-icons/faTag'
+import { faTelevision } from '@fortawesome/free-solid-svg-icons/faTelevision'
+import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash'
+import { faTrashCan } from '@fortawesome/free-solid-svg-icons/faTrashCan'
+import { faUser } from '@fortawesome/free-solid-svg-icons/faUser'
+import { faWrench } from '@fortawesome/free-solid-svg-icons/faWrench'
+import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark'
 import '@skagami/react-fontawesome/inject'
 
-library.add(fas, far, fab)
+/**
+ * Icons poi itself renders. Every other FontAwesome icon is only pulled in when
+ * a plugin (or a future poi component) actually asks for it.
+ *
+ * The subset is registered through the per-icon entry points, so startup never
+ * loads any of the complete FontAwesome packs. The legacy names used by poi's
+ * old <FontAwesome> call sites are resolved through the same aliases and v4
+ * shims FontAwesome already ships (for example cog -> gear, times -> xmark,
+ * trash-o -> far/trash-can).
+ */
+const CORE_ICONS: IconDefinition[] = [
+  faAngleLeft,
+  faAngleRight,
+  faArrowRight,
+  faArrowsRotate,
+  faBan,
+  faBars,
+  faBath,
+  faBookmark,
+  faCalendarDays,
+  faCircleDot,
+  faCloudArrowDown,
+  faDatabase,
+  faDownload,
+  faEllipsis,
+  faFileLines,
+  faFill,
+  faGamepad,
+  faGear,
+  faHouse,
+  faInbox,
+  faIndustry,
+  faLink,
+  faLock,
+  faPause,
+  faPlaneDeparture,
+  faPlay,
+  faPuzzlePiece,
+  faQuestion,
+  faQuestionCircle,
+  faReply,
+  faRightLeft,
+  faRotate,
+  faSitemap,
+  faSpinner,
+  faStar,
+  faTag,
+  faTelevision,
+  faTrash,
+  faTrashCan,
+  faUser,
+  faWrench,
+  faXmark,
+  farCircleDot,
+  farTrashAlt,
+  faDiscord,
+  faGithub,
+  faQq,
+  faWeibo,
+]
+
+library.add(...CORE_ICONS)
+
+type Definitions = Record<string, Record<string, IconDefinition>>
+
+type PackLoader = () => Record<string, unknown>
+
+const PACK_LOADERS: Record<string, PackLoader> = {
+  fas: () => require('@fortawesome/free-solid-svg-icons'),
+  far: () => require('@fortawesome/free-regular-svg-icons'),
+  fab: () => require('@fortawesome/free-brands-svg-icons'),
+}
+
+const isDefinitions = (value: unknown): value is Definitions =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isIconDefinition = (value: unknown): value is IconDefinition =>
+  typeof value === 'object' &&
+  value !== null &&
+  'prefix' in value &&
+  typeof value.prefix === 'string' &&
+  'iconName' in value &&
+  typeof value.iconName === 'string' &&
+  'icon' in value &&
+  Array.isArray(value.icon)
+
+const aliasesOf = (icon: IconDefinition): string[] =>
+  Array.isArray(icon.icon[2])
+    ? icon.icon[2].filter((alias): alias is string => typeof alias === 'string')
+    : []
+
+/**
+ * Drop every definition that would overwrite an icon or alias that is already
+ * registered. This is what keeps an explicit plugin `library.add()` override in
+ * place when a lazy pack is loaded later.
+ */
+const collectMissing = (
+  prefix: string,
+  registered: Record<string, IconDefinition>,
+  pack: Record<string, unknown>,
+): Record<string, IconDefinition> => {
+  const missing: Record<string, IconDefinition> = {}
+  const reserved = new Set(Object.keys(registered))
+
+  for (const value of Object.values(pack)) {
+    if (!isIconDefinition(value) || value.prefix !== prefix) continue
+
+    const names = [value.iconName, ...aliasesOf(value)]
+    if (names.some((name) => reserved.has(name))) continue
+
+    missing[value.iconName] = value
+    names.forEach((name) => reserved.add(name))
+  }
+
+  return missing
+}
+
+const installLazyPacks = (definitions: Definitions): void => {
+  const loaded = new Set<string>()
+  const loading = new Set<string>()
+
+  const loadPack = (prefix: string): void => {
+    if (loaded.has(prefix) || loading.has(prefix)) return
+
+    const loader = PACK_LOADERS[prefix]
+    if (!loader) return
+
+    loading.add(prefix)
+    try {
+      const pack = loader()
+      const missing = collectMissing(prefix, definitions[prefix] ?? {}, pack)
+      if (Object.keys(missing).length > 0) {
+        library.add(missing)
+      }
+      loaded.add(prefix)
+    } catch (error) {
+      console.error(`[react-fontawesome] failed to load the ${prefix} icon pack`, error)
+    } finally {
+      loading.delete(prefix)
+    }
+  }
+
+  const prefixProxy = (prefix: string): Record<string, IconDefinition> => {
+    if (!definitions[prefix]) definitions[prefix] = {}
+
+    return new Proxy(definitions[prefix], {
+      get(_target, property) {
+        if (typeof property === 'string' && !(property in definitions[prefix])) {
+          loadPack(prefix)
+        }
+        return Reflect.get(definitions[prefix], property, definitions[prefix])
+      },
+      has(_target, property) {
+        if (typeof property === 'string' && !(property in definitions[prefix])) {
+          loadPack(prefix)
+        }
+        return Reflect.has(definitions[prefix], property)
+      },
+      ownKeys() {
+        return Reflect.ownKeys(definitions[prefix])
+      },
+      getOwnPropertyDescriptor(_target, property) {
+        return Reflect.getOwnPropertyDescriptor(definitions[prefix], property)
+      },
+    })
+  }
+
+  const proxy = new Proxy(definitions, {
+    get(target, property, receiver) {
+      if (
+        typeof property === 'string' &&
+        Object.prototype.hasOwnProperty.call(PACK_LOADERS, property) &&
+        !loaded.has(property)
+      ) {
+        return prefixProxy(property)
+      }
+      return Reflect.get(target, property, receiver)
+    },
+    set(target, property, value, receiver) {
+      return Reflect.set(target, property, value, receiver)
+    },
+  })
+
+  Reflect.set(library, 'definitions', proxy)
+}
+
+const definitions: unknown = Reflect.get(library, 'definitions')
+if (isDefinitions(definitions) && typeof Reflect.get(library, 'add') === 'function') {
+  installLazyPacks(definitions)
+} else {
+  // A future FontAwesome release might stop exposing the definitions table.
+  // Fall back to the old eager behaviour rather than breaking icon rendering.
+  library.add(
+    require('@fortawesome/free-solid-svg-icons').fas,
+    require('@fortawesome/free-regular-svg-icons').far,
+    require('@fortawesome/free-brands-svg-icons').fab,
+  )
+}

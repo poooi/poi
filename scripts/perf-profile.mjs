@@ -1161,7 +1161,7 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
             item.endsWith('.js'),
         ).length,
         fontAwesomePacks: paths.filter((item) =>
-          /@fortawesome\/free-(solid|regular|brands)-svg-icons/.test(item),
+          /@fortawesome\/free-(solid|regular|brands)-svg-icons\/index\.js$/.test(item),
         ).length,
       },
       topRequires: state.requires
