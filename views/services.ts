@@ -33,6 +33,7 @@ import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 import { isEqual } from 'lodash'
 import { createServerReadyAction } from 'views/redux/actions'
 
+import { startBackgroundUpdateService } from './services/background-updates'
 import { gameRefreshPage, gameRefreshPageIgnoringCache, gameReload } from './services/utils'
 
 // Update server info
@@ -176,3 +177,14 @@ remote.getCurrentWebContents().on('dom-ready', () => {
 remote.getCurrentWindow().on('show', () => {
   getStore('layout.webview.ref')?.executeJavaScript('align()')
 })
+
+// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
+// the manager has to be initialized here instead of as a side effect of loading
+// that page. The module registers its own `dom-ready` hook (and stamps
+// `window.reloadPlugin`/`gracefulResetPlugin`); requiring it synchronously here
+// keeps that hook ahead of the event.
+require('./services/plugin-manager')
+
+// FCD / WctfDB refresh used to run when Settings → About mounted; keep it on the
+// startup path but delayed until after the first paint.
+startBackgroundUpdateService()

@@ -2,7 +2,7 @@ import type { Tabs } from '@blueprintjs/core'
 import type { Plugin } from 'views/services/plugin-manager'
 
 import { Tab } from '@blueprintjs/core'
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 
@@ -10,7 +10,12 @@ import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
 import type { TabContentsUnionHandle } from './tab-contents-union'
 
 import * as MAIN_VIEW from '../main'
-import * as SETTINGS_VIEW from '../settings'
+import {
+  displayName as settingsDisplayName,
+  icon as settingsIcon,
+  name as settingsName,
+  SETTINGS_TAB_KEY,
+} from '../settings/metadata'
 import * as SHIP_VIEW from '../ship'
 import { PluginDrawer } from './plugin-drawer'
 import { PluginWindowWrap } from './plugin-window-wrapper'
@@ -27,7 +32,30 @@ import {
 } from './styles'
 import { TabContentsUnion } from './tab-contents-union'
 
-const isPluginTab = (key: string): boolean => !['main-view', 'ship-view', 'settings'].includes(key)
+const isPluginTab = (key: string): boolean =>
+  !['main-view', 'ship-view', SETTINGS_TAB_KEY].includes(key)
+
+/**
+ * Mounts the settings view only after its tab has been opened at least once,
+ * then keeps it mounted. `active` is the tab key the tab area dispatches
+ * (`activeMainTab`), which is also what `window.openSettings()` selects.
+ */
+const SettingsView = ({ active }: { active: boolean }): React.ReactElement | null => {
+  const [hasOpened, setHasOpened] = useState(active)
+  // Render-time adjustment so a programmatic open mounts in the same commit.
+  if (active && !hasOpened) setHasOpened(true)
+
+  const shouldLoad = active || hasOpened
+  const Component = useMemo(
+    // Native `import('../settings')` cannot resolve the extensionless directory
+    // (babel excludes transform-dynamic-import), so require the CJS module. It
+    // works for both source (babel-hook) and `settings/index.js` builds.
+    () => (shouldLoad ? require('../settings').reactClass : null),
+    [shouldLoad],
+  )
+
+  return Component ? <Component /> : null
+}
 
 type DrawerState = 'closed' | 'open' | 'closing'
 
@@ -129,8 +157,8 @@ export const LeftPanel = ({
         {SHIP_VIEW.displayName}
       </Tab>
       {doubleTabbed && (
-        <Tab key="settings" id="settings" icon={SETTINGS_VIEW.icon}>
-          {SETTINGS_VIEW.displayName}
+        <Tab key={SETTINGS_TAB_KEY} id={SETTINGS_TAB_KEY} icon={settingsIcon}>
+          {settingsDisplayName}
         </Tab>
       )}
       {!doubleTabbed && (
@@ -152,11 +180,11 @@ export const LeftPanel = ({
       {!doubleTabbed && (
         <Tab
           className="half-width"
-          key="settings"
-          id="settings"
+          key={SETTINGS_TAB_KEY}
+          id={SETTINGS_TAB_KEY}
           // @ts-expect-error width is a non-standard prop passed to Tab
           width={12.5}
-          icon={<FontAwesome key={0} name="cog" />}
+          icon={settingsIcon}
         />
       )}
     </NavTabs>
@@ -189,11 +217,11 @@ export const LeftPanel = ({
             </ShipViewTabpanel>
             {!doubleTabbed && pluginContents}
             <PoiAppTabpane
-              id={SETTINGS_VIEW.name}
+              id={settingsName}
               className="settings-view poi-app-tabpane"
-              key="settings"
+              key={SETTINGS_TAB_KEY}
             >
-              <SETTINGS_VIEW.reactClass />
+              <SettingsView active={activeMainTab === SETTINGS_TAB_KEY} />
             </PoiAppTabpane>
           </TabContentsUnion>
         </PluginContentWrapper>
