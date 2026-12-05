@@ -25,6 +25,7 @@ import {
   prepareScenario,
   pruneSeedTransients,
   scanCacheEvidence,
+  summarizeStoreCacheStorage,
 } from './perf-fixtures.mjs'
 import {
   createDiagnosticProbeFiles,
@@ -463,7 +464,6 @@ const SNAPSHOT_EXPRESSION = `(() => {
           shardBytes[shard] = fs.statSync(path.join(shardRoot, shard + '.json')).size
         } catch (error) {}
       }
-      const shardTotal = Object.values(shardBytes).reduce((sum, bytes) => sum + bytes, 0)
       const legacyBytes =
         cacheValue == null
           ? 0
@@ -486,11 +486,9 @@ const SNAPSHOT_EXPRESSION = `(() => {
           windowURL: Boolean(plugin.windowURL),
           windowMode: Boolean(plugin.windowMode),
         })),
-        storeCacheBytes: shardTotal || legacyBytes,
         legacyBytes,
         shardBytes,
         shardsPresent: Object.keys(shardBytes),
-        storageMode: shardTotal > 0 ? 'shards' : 'legacy',
       }
     } catch (error) {
       result.store = { error: String(error && error.stack || error) }
@@ -635,6 +633,12 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
         metrics.metrics.map((metric) => [metric.name, metric.value]),
       )
       const snapshot = await cdp.evaluate(SNAPSHOT_EXPRESSION, { timeoutMs })
+      if (snapshot?.store && !snapshot.store.error) {
+        const storage = summarizeStoreCacheStorage(snapshot.store)
+        snapshot.store.storeCacheBytes = storage.storeCacheBytes
+        snapshot.store.storageMode = storage.storageMode
+        snapshot.store.shardTotalBytes = storage.shardTotalBytes
+      }
       const targetEndedAt = performance.now()
       const isMain = Boolean(targetIsMain || snapshot?.isMain === true)
       const role = roleForTarget(target, isMain)
@@ -1500,22 +1504,18 @@ function verifyStoreCacheStorage(snapshot, scenario, label) {
   if (!store || store.error) {
     throw new Error(`Cannot read store cache storage in ${label}: ${store?.error ?? 'no snapshot'}`)
   }
-  const shards = store.shardsPresent ?? []
-  if (shards.length === 0) {
+  const storage = summarizeStoreCacheStorage(store)
+  if (storage.storageMode === 'legacy') {
     // The previous release still stores the cache in one localStorage key.
-    if (!store.legacyBytes) {
-      throw new Error(`S2/S4 ${label} loaded neither shards nor the legacy store cache`)
-    }
     return
   }
-  if (shards.length !== 4) {
+  if (storage.storageMode !== 'shards') {
     throw new Error(
-      `S2/S4 ${label} has an incomplete sharded store cache after migration: ${JSON.stringify(store.shardBytes)}`,
-    )
-  }
-  if (store.legacyBytes > 0) {
-    throw new Error(
-      `S2/S4 ${label} kept the legacy store cache after shards were persisted (${store.legacyBytes} bytes)`,
+      `S2/S4 ${label} has an incomplete sharded store cache after migration: ${JSON.stringify({
+        storageMode: storage.storageMode,
+        shardBytes: store.shardBytes,
+        legacyBytes: store.legacyBytes,
+      })}`,
     )
   }
 }

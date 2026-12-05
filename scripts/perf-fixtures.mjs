@@ -683,6 +683,40 @@ export async function prepareScenario({
   return result
 }
 
+/**
+ * Logical store-cache size and lifecycle state for a single snapshot.
+ *
+ * During the first sharded launch, some shard files can exist while the
+ * asynchronous migration is still writing the rest. Those early files overlap
+ * the still-valid legacy `_storeCache` snapshot, so neither size may be used
+ * alone: the larger of the two represents the data the renderer actually
+ * loaded. Legacy-only and shard-only snapshots keep their natural size.
+ */
+export function summarizeStoreCacheStorage({ shardBytes = {}, legacyBytes = 0 } = {}) {
+  const entries = Object.entries(shardBytes ?? {}).filter(
+    ([, bytes]) => typeof bytes === 'number' && Number.isFinite(bytes),
+  )
+  const shardTotalBytes = entries.reduce((sum, [, bytes]) => sum + bytes, 0)
+  const legacyTotalBytes =
+    typeof legacyBytes === 'number' && Number.isFinite(legacyBytes) ? legacyBytes : 0
+  const shardCount = entries.length
+  const storageMode =
+    shardCount === 0
+      ? legacyTotalBytes > 0
+        ? 'legacy'
+        : 'empty'
+      : shardCount === 4 && legacyTotalBytes === 0
+        ? 'shards'
+        : 'migrating'
+  return {
+    shardTotalBytes,
+    legacyTotalBytes,
+    shardCount,
+    storeCacheBytes: Math.max(shardTotalBytes, legacyTotalBytes),
+    storageMode,
+  }
+}
+
 export async function scanCacheEvidence(appDataDir, userDataDir) {
   const evidence = {
     babelCacheFiles: 0,
