@@ -110,8 +110,15 @@ const LINKS: Link[] = [
 
 const openLink = memoize((link: string) => () => void shell.openExternal(link))
 
-const audio = new Audio(`file://${ROOT}/assets/audio/about.mp3`)
-const playPoiAudio = throttle(() => void audio.play(), 3000, { trailing: false })
+let audio: HTMLAudioElement | undefined
+const playPoiAudio = throttle(
+  () => {
+    audio ??= new Audio(`file://${ROOT}/assets/audio/about.mp3`)
+    void audio.play()
+  },
+  3000,
+  { trailing: false },
+)
 
 const os = (() => {
   try {
