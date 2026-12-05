@@ -235,11 +235,6 @@ const preview: Preview = {
     a11y: {
       test: 'error',
     },
-    options: {
-      storySort: {
-        order: ['Foundation', 'Main', 'Ship', 'Chrome', 'Settings'],
-      },
-    },
   },
   tags: ['autodocs'],
 }
