@@ -40,12 +40,9 @@ module.exports = {
     '**/*',
     '!**/*.{map,tsbuildinfo,flow}',
     '!**/node_modules/**/*.md',
-    // Type declarations are compile-time only. Runtime deep imports that plugins
-    // rely on stay untouched; this only drops files no `require()` can load.
+    // Drop dependency type declarations and the test trees that these two
+    // packages ship. Package entries and non-test sources are unaffected.
     '!**/node_modules/**/*.{d.ts,d.mts,d.cts}',
-    // Cut set A from the Vite packaging experiment: the two dependencies that
-    // ship their test trees. Their published runtime entries, sources and
-    // fixtures outside these test directories remain available to plugins.
     '!**/node_modules/@reduxjs/toolkit/**/tests/**',
     '!**/node_modules/css-to-react-native/src/__tests__/**',
     // Installer resources are consumed from the source tree, not at runtime.
