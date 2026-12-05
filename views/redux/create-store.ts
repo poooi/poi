@@ -3,11 +3,20 @@ import type { IPC } from 'lib/ipc'
 import type { DeepKeyOf, DeepValueOf } from 'shims/utils'
 
 import * as remote from '@electron/remote'
-import { get, set, debounce, compact, cloneDeep, isEqual } from 'lodash'
+import { ipcRenderer } from 'electron'
+import {
+  STORE_CACHE_CHANGED_CHANNEL,
+  STORE_CACHE_DIR_NAME,
+  STORE_CACHE_SHARDS,
+  STORE_CACHE_UPDATED_CHANNEL,
+  type StoreCacheShard,
+} from 'lib/store-cache-channels'
+import { get, compact, cloneDeep, isEqual } from 'lodash'
+import { join } from 'path'
 import { createStore, applyMiddleware, compose, type Store } from 'redux'
 import { observer, observe } from 'redux-observers'
 import { thunk } from 'redux-thunk'
-import { isMain } from 'views/env'
+import { APPDATA_PATH, isMain } from 'views/env'
 
 import type { FcdState, FcdValue } from './fcd'
 
@@ -22,52 +31,54 @@ import { questsCrossSliceMiddleware } from './middlewares/quests-cross-slice'
 import { resourcesCrossSliceMiddleware } from './middlewares/resources-cross-slice'
 import { shipsCrossSliceMiddleware } from './middlewares/ships-cross-slice'
 import { reducerFactory, onConfigChange, type RootState, onConfigDelete } from './reducer-factory'
+import { createStoreCachePersistence, loadStoreCache, readStoreCacheShard } from './store-cache'
 
 function isRecord<T>(x: T): x is T & Record<string, unknown> {
   return typeof x === 'object' && x !== null
 }
 
+const FCD_KEYS: readonly (keyof FcdState)[] = [
+  'version',
+  'map',
+  'shipavatar',
+  'shiptag',
+  'gameselector',
+  'questgoal',
+]
+
+function isFcdKey(value: string): value is keyof FcdState {
+  return FCD_KEYS.some((key) => key === value)
+}
+
 const cachePosition = '_storeCache'
-const targetPaths = ['const', 'info', 'fcd', 'wctf']
-const storeCache: Record<string, unknown> = (function () {
-  try {
-    // clears store when in safe mode
-    const item = !window.isSafeMode ? localStorage.getItem(cachePosition) : '{}'
-    const parsed: unknown = JSON.parse(item ?? '{}')
-    return isRecord(parsed) ? parsed : {}
-  } catch (_) {
-    return {}
+const targetPaths = STORE_CACHE_SHARDS
+const storeCacheDir = join(APPDATA_PATH, STORE_CACHE_DIR_NAME)
+
+const readLegacyCache = (): string | null => {
+  if (window.isSafeMode) {
+    return null
   }
-})()
+  try {
+    return localStorage.getItem(cachePosition)
+  } catch (_) {
+    return null
+  }
+}
+
+const loadedStoreCache = loadStoreCache(storeCacheDir, readLegacyCache(), window.isSafeMode)
+const storeCache = loadedStoreCache.state
 
 //### Utils ###
 
-const setLocalStorage = (): void => {
-  if (!isMain) {
-    return
-  }
-  process.nextTick(() => {
-    localStorage.setItem(cachePosition, JSON.stringify(storeCache))
-  })
-}
-
-const setLocalStorageDebounced = debounce(setLocalStorage, 5000)
-
-function autoCacheObserver(store: Store<RootState>, path: string) {
+function autoCacheObserver(
+  persistence: ReturnType<typeof createStoreCachePersistence>,
+  shard: StoreCacheShard,
+) {
   return observer(
-    (state: RootState) => get(state, path),
-    (_dispatch: unknown, current: unknown) => {
-      set(storeCache, path, current)
-      setLocalStorageDebounced()
-    },
+    (state: RootState) => state[shard],
+    () => persistence.markDirty(shard),
   )
 }
-
-remote.getCurrentWindow().on('close', () => {
-  if (isMain) {
-    localStorage.setItem(cachePosition, JSON.stringify(storeCache))
-  }
-})
 
 //### Executing code ###
 
@@ -95,6 +106,43 @@ export const store: Store<RootState> = createStore(
     ),
   ),
 )
+
+const storeCachePersistence = createStoreCachePersistence({
+  store,
+  cacheDir: storeCacheDir,
+  onPersisted: (shards) => {
+    if (isMain && shards.length > 0) {
+      ipcRenderer.send(STORE_CACHE_CHANGED_CHANNEL, { shards })
+    }
+  },
+})
+
+const removeLegacyCache = (): void => {
+  try {
+    localStorage.removeItem(cachePosition)
+  } catch (_) {
+    // The shards are already persisted; a leftover key is harmless and will be
+    // retried on the next start.
+  }
+}
+
+if (isMain && loadedStoreCache.legacyPresent) {
+  if (loadedStoreCache.migrationShards.length > 0) {
+    void storeCachePersistence.migrate(loadedStoreCache.migrationShards).then((migrated) => {
+      if (migrated) {
+        // Only drop the legacy key after every shard that only lived there has
+        // been written and renamed into place.
+        removeLegacyCache()
+      }
+    })
+  } else {
+    removeLegacyCache()
+  }
+}
+
+if (isMain) {
+  remote.getCurrentWindow().on('close', () => storeCachePersistence.flushSync())
+}
 
 //### Listeners and exports ###
 export function getStore(): RootState
@@ -147,16 +195,20 @@ if (!isMain) {
 ipc.on('update', solveIPCUpdate)
 
 window.addEventListener('unload', () => {
+  storeCachePersistence.flushSync(true)
   remoteConfig.removeListener('config.set', solveConfSet)
   remoteConfig.removeListener('config.delete', solveConfDelete)
   ipc.removeListener('update', solveIPCUpdate)
 })
+process.on('exit', () => storeCachePersistence.flushSync(true))
 
 observe(
   store,
   compact([
-    // When any targetPath is modified, store it into localStorage
-    ...(isMain ? targetPaths.map((path) => autoCacheObserver(store, path)) : []),
+    // Persist only the shards whose slice reference changed. The debounced
+    // writer serializes the current value of each dirty shard, never the other
+    // (multi-megabyte) master data shards.
+    ...(isMain ? targetPaths.map((shard) => autoCacheObserver(storeCachePersistence, shard)) : []),
 
     // Save quest tracking to the file when it changes
     isMain &&
@@ -181,33 +233,56 @@ observe(
   ]),
 )
 
-// publish data changes to plugin windows
+// Publish fcd/wctf changes to detached plugin windows. The main process relays
+// a lightweight shard notification after the atomic write succeeds; `info`
+// writes never wake a plugin window.
 if (!isMain) {
-  window.addEventListener('storage', (e: StorageEvent) => {
-    if (e.key === '_storeCache' && e.newValue) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      const { fcd, wctf = {} } = JSON.parse(e.newValue) as {
-        fcd: FcdState
-        wctf?: { lastModified?: unknown; version?: string }
-      }
-      let key: keyof FcdState
-      for (key in fcd) {
-        if (fcd[key] && !isEqual(fcd[key], get(getStore('fcd'), key))) {
-          // eslint-disable-next-line no-console
-          console.log(`Update ${key} from localStorage`)
-          const payload: FcdValue<typeof key> = {
-            path: key,
-            data: fcd[key],
+  let updateQueue = Promise.resolve()
+  ipcRenderer.on(STORE_CACHE_UPDATED_CHANNEL, (_event, payload: unknown) => {
+    if (typeof payload !== 'object' || payload === null) {
+      return
+    }
+    const { shards } = payload as { shards?: unknown }
+    if (!Array.isArray(shards)) {
+      return
+    }
+    const requested = shards.filter(
+      (shard): shard is StoreCacheShard => shard === 'fcd' || shard === 'wctf',
+    )
+    if (requested.length === 0) {
+      return
+    }
+    updateQueue = updateQueue.then(async () => {
+      for (const shard of requested) {
+        const data = readStoreCacheShard(storeCacheDir, shard)
+        if (shard === 'fcd') {
+          if (!isRecord(data)) continue
+          for (const key of Object.keys(data)) {
+            if (!isFcdKey(key) || !data[key]) continue
+            if (isEqual(data[key], get(getStore('fcd'), key))) continue
+            // eslint-disable-next-line no-console
+            console.log(`Update ${key} from store cache`)
+            // readStoreCacheShard returns a JSON-parsed shard; FcdState is the
+            // shape the main window persisted for this key.
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+            const value: FcdValue<typeof key> = {
+              path: key,
+              data: data[key] as FcdState[typeof key],
+            }
+            store.dispatch(createReplaceFCDAction(value))
           }
-          store.dispatch(createReplaceFCDAction(payload))
+        } else if (isRecord(data)) {
+          if (data.lastModified && data.lastModified !== getStore('wctf').lastModified) {
+            // eslint-disable-next-line no-console
+            console.log(`Update wctf-db to ${String(data.version)} from store cache`)
+            store.dispatch(createWctfDbUpdateAction(data))
+          }
         }
       }
-      if (wctf.lastModified && wctf.lastModified !== getStore('wctf').lastModified) {
-        // eslint-disable-next-line no-console
-        console.log(`Update wctf-db to ${wctf.version} from localstorage`)
-        store.dispatch(createWctfDbUpdateAction(wctf))
-      }
-    }
+    })
+  })
+  window.addEventListener('unload', () => {
+    ipcRenderer.removeAllListeners(STORE_CACHE_UPDATED_CHANNEL)
   })
 }
 

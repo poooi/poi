@@ -29,6 +29,7 @@ export default defineConfig({
       {
         resolve: {
           alias: {
+            lib: path.resolve(rootDir, 'lib'),
             views: path.resolve(rootDir, 'views'),
           },
         },

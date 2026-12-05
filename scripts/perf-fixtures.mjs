@@ -722,6 +722,20 @@ export async function scanCacheEvidence(appDataDir, userDataDir) {
   evidence.codeCacheFiles = code.files
   evidence.codeCacheBytes = code.bytes
 
+  const shardRoot = path.join(appDataDir, 'poi', 'store-cache')
+  const shardEntries = await readdir(shardRoot, { withFileTypes: true }).catch(() => [])
+  evidence.storeCacheShards = []
+  evidence.storeCacheBytes = 0
+  for (const entry of shardEntries) {
+    const match = /^(const|info|fcd|wctf)[.]json$/.exec(entry.name)
+    if (!match || !entry.isFile()) continue
+    const info = await stat(path.join(shardRoot, entry.name)).catch(() => null)
+    if (!info) continue
+    evidence.storeCacheShards.push({ shard: match[1], bytes: info.size })
+    evidence.storeCacheBytes += info.size
+  }
+  evidence.storeCacheShards.sort((a, b) => a.shard.localeCompare(b.shard))
+
   const pluginRoot = path.join(appDataDir, 'poi', 'plugins')
   const pluginFiles = []
   const collectPluginFiles = async (current, relative = '') => {
