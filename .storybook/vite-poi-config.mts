@@ -22,6 +22,10 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
         { find: /^electron$/, replacement: path.join(shims, 'electron.ts') },
         { find: /^views\/env$/, replacement: path.join(shims, 'views-env.ts') },
         {
+          find: /^views\/env-parts\/remote-snapshot$/,
+          replacement: path.join(shims, 'remote-snapshot.ts'),
+        },
+        {
           find: /^views\/env-parts\/i18next$/,
           replacement: path.join(shims, 'views-i18next.ts'),
         },
