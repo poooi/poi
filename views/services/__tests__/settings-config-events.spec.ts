@@ -58,8 +58,8 @@ describe('settings config events', () => {
       service.resetSettingsConfigEventsForTests()
       remoteRequireMock.mockClear()
       changeChannelMock.mockClear()
-      service.startSettingsConfigEvents()
-      service.startSettingsConfigEvents()
+      service.startSettingsConfigEvents('win32')
+      service.startSettingsConfigEvents('win32')
       const emit = configListeners.get('config.set')
       expect(emit).toBeTypeOf('function')
 
@@ -102,6 +102,32 @@ describe('settings config events', () => {
       expect(ipcSendMock).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps beta updater access lazy on unsupported platforms', async () => {
+    vi.resetModules()
+    vi.stubGlobal('window', { dispatchEvent: dispatchEventMock })
+    vi.stubGlobal('Event', StoryEvent)
+    vi.stubGlobal('CustomEvent', StoryCustomEvent)
+    try {
+      const service = await import('../settings-config-events')
+      service.resetSettingsConfigEventsForTests()
+      remoteRequireMock.mockClear()
+      changeChannelMock.mockClear()
+      ipcSendMock.mockClear()
+      service.startSettingsConfigEvents('linux')
+      const emit = configListeners.get('config.set')
+
+      emit?.('poi.update.beta', true)
+
+      expect(remoteRequireMock).not.toHaveBeenCalled()
+      expect(changeChannelMock).not.toHaveBeenCalled()
+      // Non-updater side effects still run on Linux.
+      emit?.('poi.shortcut.bosskey', 'CmdOrCtrl+K')
+      expect(ipcSendMock).toHaveBeenCalledWith('refresh-shortcut')
+    } finally {
       vi.unstubAllGlobals()
     }
   })

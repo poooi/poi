@@ -29,7 +29,7 @@ const toggleLayoutWarning = (): void => {
   )
 }
 
-export function startSettingsConfigEvents(): void {
+export function startSettingsConfigEvents(platform: NodeJS.Platform = process.platform): void {
   if (started) return
   started = true
 
@@ -62,7 +62,7 @@ export function startSettingsConfigEvents(): void {
         ipcRenderer.send('refresh-shortcut')
         break
       case 'poi.update.beta':
-        if (process.platform !== 'linux') {
+        if (platform !== 'linux') {
           // Lazy: registering this listener must not load electron-updater.
           const { changeChannel }: { changeChannel?: ChangeChannel } =
             remote.require('./lib/updater')
