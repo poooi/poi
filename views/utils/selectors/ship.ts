@@ -15,7 +15,10 @@ export type ShipBaseState = { info: { ships: ShipsState } }
 /** Slice state that a per-ship data selector actually reads. */
 export type ShipDataState = ShipBaseState & { const: ConstState }
 /** Slice state that escape status actually reads. */
-export type EscapeStatusState = { info: { fleets: FleetsState }; sortie: SortieState }
+export type EscapeStatusState = {
+  info: { fleets: FleetsState }
+  sortie: Pick<SortieState, 'sortieStatus' | 'escapedPos'>
+}
 
 function sortieShipIds(fleet: FleetsState | undefined, sortieStatus: SortieState['sortieStatus']) {
   return flatMap(sortieStatus, (sortie, index) =>

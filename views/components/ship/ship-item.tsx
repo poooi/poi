@@ -1,11 +1,9 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { Intent, Position, ProgressBar, Tag, Tooltip } from '@blueprintjs/core'
-import { memoize } from 'lodash'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
 import { MaterialIcon } from 'views/components/etc/icon'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
@@ -34,47 +32,16 @@ import {
   getCondStyle,
   getHpStyle,
   getMaterialStyle,
-  getShipLabelStatus,
   getSpeedLabel,
   getStatusStyle,
-  selectShipAvatarColor,
 } from 'views/utils/game-utils'
-import {
-  constSelector,
-  escapeStatusSelectorFactory,
-  fcdShipTagColorSelector,
-  shipDataSelectorFactory,
-  shipRepairDockSelectorFactory,
-} from 'views/utils/selectors'
 import { resolveTime } from 'views/utils/tools'
 
+import { shipRowDataSelectorFactory } from '../ship-parts/selector-factories'
 import { AACIIndicator } from './aaci-indicator'
 import { AAPBIndicator } from './aapb-indicator'
 import { OASWIndicator } from './oasw-indicator'
 import { Slotitems } from './slotitems'
-
-const shipRowDataSelectorFactory = memoize((shipId: number) =>
-  createSelector(
-    [
-      shipDataSelectorFactory(shipId),
-      shipRepairDockSelectorFactory(shipId),
-      constSelector,
-      escapeStatusSelectorFactory(shipId),
-      fcdShipTagColorSelector,
-      (state: RootState) => state.config?.poi?.appearance?.avatarType,
-    ],
-    (shipPair, repairDock, { $shipTypes }, escaped, shipTagColor, avatarType) => {
-      const [ship, $ship] = shipPair ?? []
-      return {
-        ship: ship,
-        $ship: $ship,
-        $shipTypes: $shipTypes ?? {},
-        labelStatus: getShipLabelStatus(ship, $ship, !!repairDock, escaped),
-        shipAvatarColor: selectShipAvatarColor(ship, $ship, shipTagColor, avatarType ?? ''),
-      }
-    },
-  ),
-)
 
 interface ShipRowProps {
   shipId: number

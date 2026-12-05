@@ -162,6 +162,28 @@ describe('unrelated state changes', () => {
     expect(selector(state)).toBe(first)
     expect(selector.recomputations?.()).toBe(0)
   })
+
+  it('does not recompute escape-aware fleet selectors on unrelated sortie churn', () => {
+    const shipId = 7003
+    const ships: ShipsState = { [shipId]: makeShip(shipId) }
+    const fleets = fleet(shipId)
+    const selector = fleetShipsDataWithEscapeSelectorFactory(0)
+    const state = { info: { fleets, ships }, const: constState, sortie }
+
+    const first = selector(state)
+    selector.resetRecomputations?.()
+
+    const unrelated = {
+      ...state,
+      sortie: { ...sortie, currentNode: 3, dropCount: 2, itemHistory: [{ 1: 1 }] },
+    }
+    expect(selector(unrelated)).toBe(first)
+    expect(selector.recomputations?.()).toBe(0)
+
+    const escaped = { ...state, sortie: { ...sortie, escapedPos: [0] } }
+    selector(escaped)
+    expect(selector.recomputations?.()).toBe(1)
+  })
 })
 
 describe('primitive id factories', () => {
@@ -199,6 +221,30 @@ describe('primitive id factories', () => {
     expect(shipBaseDataSelectorFactory(firstId + ID_SELECTOR_CACHE_LIMIT)).toBe(
       shipBaseDataSelectorFactory(firstId + ID_SELECTOR_CACHE_LIMIT),
     )
+  })
+
+  it('keeps a live equipment roster beyond the default LRU size after pruning', () => {
+    const count = ID_SELECTOR_CACHE_LIMIT + 552 // >2048 equipped items
+    const base = 200_000
+    const live = new Set<number>()
+    const equips: EquipsState = {}
+    for (let i = 0; i < count; i++) {
+      const id = base + i
+      live.add(id)
+      equips[id] = makeEquip(id)
+    }
+    const state = { info: { equips }, const: constState }
+
+    for (const id of live) equipDataSelectorFactory(id)(state)
+
+    // Live-set pruning raises capacity to fit the observed roster.
+    pruneIdSelectorCaches({ equips: live })
+    for (const id of live) equipDataSelectorFactory(id)(state)
+
+    const first = equipDataSelectorFactory(base)
+    equipDataSelectorFactory(base + count - 1)(state)
+    expect(equipDataSelectorFactory(base)).toBe(first)
+    expect(first(state)?.[0]?.api_id).toBe(base)
   })
 
   it('clears cross-domain selectors when equipment leaves the roster', () => {

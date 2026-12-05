@@ -75,9 +75,9 @@ export function arrayResultWrapper<Args extends unknown[], T>(
 
 /**
  * Primitive ids (shipId / equipId / fleetId ...) cannot use a WeakMap, so every
- * id factory needs an explicit bound. The limit covers a full live roster,
- * keeps in-service selectors memoized, and evicts long-dead ids in LRU order
- * instead of growing forever.
+ * id factory needs an explicit bound. The default covers a normal roster, and
+ * pruning raises capacity to the live set it just observed. Selectors that were
+ * never covered by a roster snapshot stay under the default LRU bound.
  *
  * A `Map` preserves insertion order and gives O(1) lookup. Reselect's
  * `lruMemoize` scans an array on every hit, which would turn warm full-roster
@@ -106,6 +106,7 @@ export function memoizeId<Id extends number | string, T>(
   const normalized = typeof options === 'number' ? { maxSize: options } : options
   const { maxSize = ID_SELECTOR_CACHE_LIMIT, domain, clearOn = [] } = normalized
   const cache = new Map<Id, { value: T }>()
+  let capacity = maxSize
   if (domain || clearOn.length > 0) {
     idSelectorCachePruners.push((live) => {
       const liveIds = domain ? live[domain] : undefined
@@ -113,6 +114,10 @@ export function memoizeId<Id extends number | string, T>(
         for (const id of cache.keys()) {
           if (typeof id !== 'number' || !liveIds.has(id)) cache.delete(id)
         }
+        // Fit the observed live roster plus room for ids added before the next
+        // snapshot. The cache stays bounded, but a >2048-item profile is not
+        // forced to thrash its in-service entries.
+        capacity = Math.max(capacity, liveIds.size + Math.max(64, Math.ceil(liveIds.size / 4)))
       }
       if (clearOn.some((candidate) => live[candidate])) cache.clear()
     })
@@ -127,7 +132,7 @@ export function memoizeId<Id extends number | string, T>(
     }
     const value = factory(id)
     cache.set(id, { value })
-    if (cache.size > maxSize) {
+    if (cache.size > capacity) {
       const oldest = cache.keys().next().value
       if (oldest !== undefined) cache.delete(oldest)
     }

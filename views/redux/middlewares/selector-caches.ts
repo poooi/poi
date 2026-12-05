@@ -7,8 +7,10 @@ import {
   createAPIGetMemberRequireInfoAction,
   createAPIGetMemberSlotItemResponseAction,
   createAPIPortPortResponseAction,
+  createAPIReqKaisouPowerupResponseAction,
   createAPIReqKousyouDestroyitem2ResponseAction,
   createAPIReqKousyouDestroyshipResponseAction,
+  createAPIReqKousyouRemodelSlotResponseAction,
   createInfoEquipsRemoveByIdsAction,
 } from '../actions'
 
@@ -29,28 +31,34 @@ function liveIds(record: object | undefined): Set<number> {
  * responses tell us exactly which ids are still live; drop the rest immediately
  * instead of waiting for the LRU bound.
  */
+export function pruneSelectorCachesForAction(
+  action: unknown,
+  state: { info: { ships?: object; equips?: object } },
+): void {
+  if (
+    createAPIPortPortResponseAction.match(action) ||
+    createAPIReqKousyouDestroyshipResponseAction.match(action) ||
+    createAPIReqKaisouPowerupResponseAction.match(action)
+  ) {
+    pruneIdSelectorCaches({ ships: liveIds(state.info.ships) })
+  } else if (
+    createAPIGetMemberSlotItemResponseAction.match(action) ||
+    createAPIReqKousyouDestroyitem2ResponseAction.match(action) ||
+    createAPIReqKousyouRemodelSlotResponseAction.match(action) ||
+    createInfoEquipsRemoveByIdsAction.match(action)
+  ) {
+    pruneIdSelectorCaches({ equips: liveIds(state.info.equips) })
+  } else if (createAPIGetMemberRequireInfoAction.match(action)) {
+    pruneIdSelectorCaches({
+      ships: liveIds(state.info.ships),
+      equips: liveIds(state.info.equips),
+    })
+  }
+}
+
 export const selectorCachesMiddleware: Middleware<unknown, RootState> =
   (store) => (next) => (action) => {
     const result = next(action)
-    const state = store.getState()
-
-    if (
-      createAPIPortPortResponseAction.match(action) ||
-      createAPIReqKousyouDestroyshipResponseAction.match(action)
-    ) {
-      pruneIdSelectorCaches({ ships: liveIds(state.info.ships) })
-    } else if (
-      createAPIGetMemberSlotItemResponseAction.match(action) ||
-      createAPIReqKousyouDestroyitem2ResponseAction.match(action) ||
-      createInfoEquipsRemoveByIdsAction.match(action)
-    ) {
-      pruneIdSelectorCaches({ equips: liveIds(state.info.equips) })
-    } else if (createAPIGetMemberRequireInfoAction.match(action)) {
-      pruneIdSelectorCaches({
-        ships: liveIds(state.info.ships),
-        equips: liveIds(state.info.equips),
-      })
-    }
-
+    pruneSelectorCachesForAction(action, store.getState())
     return result
   }
