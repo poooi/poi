@@ -1,6 +1,3 @@
-import { isEqual } from 'lodash'
-import moment from 'moment-timezone'
-
 // as quests refresh at 5:00 Japan Time (UTC+9), equivalent to 0:00 UTC+4
 // for calculation convenience we shift Date object with a 4-hour offset
 const FOUR_HOUR_OFFSET = 1000 * 60 * 60 * 4
@@ -13,6 +10,12 @@ const ONE_WEEK = ONE_DAY * 7
 
 // A UTC+4 timezone without daylight saving
 export const ARMENIA_TIMEZONE = 'Asia/Yerevan'
+
+// `moment-timezone` used to resolve Asia/Yerevan for us; the zone has been a
+// fixed UTC+4 since 2012, which is the entire lifetime of the game data we
+// track. Keep the conversion explicit so the host never loads the tz table.
+const toArmeniaDate = (time: number | Date): Date =>
+  new Date((time instanceof Date ? time.getTime() : time) + FOUR_HOUR_OFFSET)
 
 export function isDifferentDay(time1: number, time2: number): boolean {
   const day1 = Math.floor((time1 + FOUR_HOUR_OFFSET) / ONE_DAY)
@@ -27,8 +30,8 @@ export function isDifferentWeek(time1: number, time2: number): boolean {
 }
 export function isDifferentMonth(time1: number, time2: number): boolean {
   // UTC time to UTC+4
-  const date1 = new Date(time1 + FOUR_HOUR_OFFSET)
-  const date2 = new Date(time2 + FOUR_HOUR_OFFSET)
+  const date1 = toArmeniaDate(time1)
+  const date2 = toArmeniaDate(time2)
   return (
     date1.getUTCMonth() !== date2.getUTCMonth() || date1.getUTCFullYear() !== date2.getUTCFullYear()
   )
@@ -38,21 +41,23 @@ export function isDifferentMonth(time1: number, time2: number): boolean {
 // and m <- [0,1,2] describes the relative month within that quarter.
 // Tanaka quater starts from Feb
 export const getTanakalendarQuarterMonth = (time: number | Date): [number, number] => {
-  const y = moment(time).tz(ARMENIA_TIMEZONE).year()
+  const date = toArmeniaDate(time)
+  const y = date.getUTCFullYear()
   // yup, month apparently starts at 0
-  const m = moment(time).tz(ARMENIA_TIMEZONE).month() + 1
+  const m = date.getUTCMonth() + 1
 
   const v = y * 12 + m
   return [Math.floor(v / 3), v % 3]
 }
 
 export const isDifferentQuarter = (time1: number, time2: number): boolean =>
-  !isEqual(getTanakalendarQuarterMonth(time1)[0], getTanakalendarQuarterMonth(time2)[0])
+  getTanakalendarQuarterMonth(time1)[0] !== getTanakalendarQuarterMonth(time2)[0]
 
 const getTanakalendarYearlyYear = (time: number, resetMonth: number): number => {
-  const y = moment(time).tz(ARMENIA_TIMEZONE).year()
+  const date = toArmeniaDate(time)
+  const y = date.getUTCFullYear()
   // yup, month apparently starts at 0
-  const m = moment(time).tz(ARMENIA_TIMEZONE).month() + 1
+  const m = date.getUTCMonth() + 1
   return m >= resetMonth ? y : y - 1
 }
 

@@ -1,6 +1,5 @@
 import type { FcdValue } from 'views/redux/fcd'
 
-import BluebirdPromise from 'bluebird'
 import fs from 'fs-extra'
 import { globSync } from 'glob'
 import _, { get } from 'lodash'
@@ -180,16 +179,18 @@ const parseWctfData = async (): Promise<Record<string, unknown> | undefined> => 
   const data: Record<string, unknown> = {}
   try {
     const dbPaths = globSync(`${WCTF_DB_FILE_PATH}/*.nedb`, { windowsPathsNoEscape: true })
-    await BluebirdPromise.map(dbPaths, async (dbPath) => {
-      const name = basename(dbPath, '.nedb')
-      if (!(name in WCTF_DB_KEY)) return
-      const buf = await fs.readFile(dbPath)
-      const entryLines = buf.toString().split('\n').filter(Boolean)
-      data[name] = _(entryLines)
-        .map((content) => JSON.parse(content) as unknown)
-        .keyBy(WCTF_DB_KEY[name])
-        .value()
-    })
+    await Promise.all(
+      dbPaths.map(async (dbPath) => {
+        const name = basename(dbPath, '.nedb')
+        if (!(name in WCTF_DB_KEY)) return
+        const buf = await fs.readFile(dbPath)
+        const entryLines = buf.toString().split('\n').filter(Boolean)
+        data[name] = _(entryLines)
+          .map((content) => JSON.parse(content) as unknown)
+          .keyBy(WCTF_DB_KEY[name])
+          .value()
+      }),
+    )
   } catch (e) {
     console.error(e instanceof Error ? e.stack : String(e))
     return undefined

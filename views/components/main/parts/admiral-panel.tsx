@@ -2,7 +2,6 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import { Tag, Position, Intent, Tooltip, Button } from '@blueprintjs/core'
 import { map } from 'lodash'
-import moment from 'moment-timezone'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
@@ -16,6 +15,13 @@ import i18next from 'views/env-parts/i18next'
 import { getSlotitemCount } from 'views/utils/game-utils'
 import { configSelector, basicSelector, equipsSelector, shipsSelector } from 'views/utils/selectors'
 
+import {
+  getNextEO,
+  getNextPractice,
+  getNextQuarterlyQuest,
+  getNextQuest,
+  getNextSenka,
+} from './countdown-time'
 import { CountdownNotifierLabel } from './countdown-timer'
 import { CardWrapper as CardWrapperL } from './styled-components'
 
@@ -96,54 +102,11 @@ const ExpContent = () => {
   )
 }
 
-const getNextPractice = () => {
-  const now = moment.utc()
-  const nowHour = now.hour()
-  if (nowHour < 6) {
-    now.hour(6)
-  } else if (nowHour < 18) {
-    now.hour(18)
-  } else {
-    now.hour(30)
-  }
-  return now.startOf('hour')
-}
+const TIMER_KEYS = ['Practice', 'Quest', 'QuarterlyQuest', 'Senka', 'EO'] as const
 
-const getNextQuest = () => {
-  const now = moment.utc()
-  const nowHour = now.hour()
-  if (nowHour < 20) {
-    now.hour(20)
-  } else {
-    now.hour(44)
-  }
-  return now.startOf('hour')
-}
+type TimerKey = (typeof TIMER_KEYS)[number]
 
-const getNextQuarterlyQuest = () => {
-  const now = Date.now()
-  const m = moment.tz('Asia/Tokyo').month(1).endOf('month').add(5, 'hour')
-  while (+m <= now) {
-    m.add(3, 'months')
-  }
-  return m
-}
-
-const getNextSenka = () => {
-  const m = moment.tz('Asia/Tokyo').endOf('month').subtract(2, 'hour')
-  if (+m <= Date.now()) {
-    return m.add(1, 'months')
-  }
-  return m
-}
-
-const getNextEO = () => moment.tz('Asia/Tokyo').endOf('month')
-
-const MOMENT_KEYS = ['Practice', 'Quest', 'QuarterlyQuest', 'Senka', 'EO'] as const
-
-type MomentKey = (typeof MOMENT_KEYS)[number]
-
-const getNewMomentMap: Record<MomentKey, () => moment.Moment> = {
+const getNewTimeMap: Record<TimerKey, () => number> = {
   Practice: getNextPractice,
   Quest: getNextQuest,
   QuarterlyQuest: getNextQuarterlyQuest,
@@ -182,9 +145,9 @@ const SearchControl = () => {
 
 const isActive = () => getStore('ui.activeMainTab') === 'main-view'
 
-const CountdownContent = ({ moments }: { moments: Record<MomentKey, moment.Moment> }) => (
+const CountdownContent = ({ times }: { times: Record<TimerKey, number> }) => (
   <div>
-    {MOMENT_KEYS.map((name) => (
+    {TIMER_KEYS.map((name) => (
       <CountdownItem className="info-tooltip-entry countdown-item" key={name}>
         <CountdownRow className="info-tooltip-item">
           <Trans>main:Next {name}</Trans>
@@ -192,7 +155,7 @@ const CountdownContent = ({ moments }: { moments: Record<MomentKey, moment.Momen
         <span>
           <CountdownNotifierLabel
             timerKey={`next-${name}`}
-            completeTime={+moments[name]}
+            completeTime={times[name]}
             resolveTime={resolveDayTime}
             getLabelStyle={getTagIntent}
             isActive={isActive}
@@ -204,7 +167,7 @@ const CountdownContent = ({ moments }: { moments: Record<MomentKey, moment.Momen
   </div>
 )
 
-const getInitialMoments = (): Record<MomentKey, moment.Moment> => ({
+const getInitialTimes = (): Record<TimerKey, number> => ({
   Practice: getNextPractice(),
   Quest: getNextQuest(),
   QuarterlyQuest: getNextQuarterlyQuest(),
@@ -213,25 +176,25 @@ const getInitialMoments = (): Record<MomentKey, moment.Moment> => ({
 })
 
 const CountDownControl = () => {
-  // moments live in state so an open tooltip refreshes when one rolls over;
+  // timers live in state so an open tooltip refreshes when one rolls over;
   // rollovers are rare, so this re-renders at most a few times a day. The ref
   // mirror lets the stable tick callback read the latest value.
-  const [moments, setMoments] = useState(getInitialMoments)
-  const momentsRef = useRef(moments)
+  const [times, setTimes] = useState(getInitialTimes)
+  const timesRef = useRef(times)
   const [intent, setIntent] = useState<Intent>(Intent.NONE)
 
   const tick = useCallback((currentTime: number) => {
-    let next = momentsRef.current
-    MOMENT_KEYS.forEach((key) => {
-      if (+next[key] - currentTime < 0) {
-        next = { ...next, [key]: getNewMomentMap[key]() }
+    let next = timesRef.current
+    TIMER_KEYS.forEach((key) => {
+      if (next[key] - currentTime < 0) {
+        next = { ...next, [key]: getNewTimeMap[key]() }
       }
     })
-    if (next !== momentsRef.current) {
-      momentsRef.current = next
-      setMoments(next)
+    if (next !== timesRef.current) {
+      timesRef.current = next
+      setTimes(next)
     }
-    const minRemaining = Math.min(...map(next, (m) => +m - currentTime))
+    const minRemaining = Math.min(...map(next, (time) => time - currentTime))
     const newIntent = getTagIntent(null, minRemaining / 1000)
     setIntent((prev) => (prev !== newIntent ? newIntent : prev))
   }, [])
@@ -257,7 +220,7 @@ const CountDownControl = () => {
 
   return (
     <TeitokuTimer className="teitoku-timer">
-      <Tooltip position={Position.LEFT_BOTTOM} content={<CountdownContent moments={moments} />}>
+      <Tooltip position={Position.LEFT_BOTTOM} content={<CountdownContent times={times} />}>
         <Tag intent={intent} minimal>
           <FontAwesome name="calendar" />
         </Tag>

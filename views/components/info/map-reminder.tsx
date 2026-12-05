@@ -5,7 +5,6 @@ import type { RootState } from 'views/redux/reducer-factory'
 import { ProgressBar, PopoverInteractionKind, Intent, Button, PopoverNext } from '@blueprintjs/core'
 import classNames from 'classnames'
 import { map, zip, each } from 'lodash'
-import { rgba } from 'polished'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -15,6 +14,7 @@ import { Avatar } from 'views/components/etc/avatar'
 import { CustomTag } from 'views/components/etc/custom-tag'
 import { MaterialIcon } from 'views/components/etc/icon'
 import { config } from 'views/env'
+import { rgba } from 'views/utils/color'
 import {
   sortieMapDataSelector,
   sortieMapHpSelector,
