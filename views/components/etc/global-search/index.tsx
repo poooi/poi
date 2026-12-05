@@ -105,11 +105,11 @@ const translateName = (name: string | undefined): string =>
  * The English name, whatever poi's display language is.
  *
  * poi-plugin-translator declares `poiPlugin.id: "resources"`, so the plugin
- * manager loads its per-locale name files into poi's own i18next under that
- * namespace — for every locale, not just the active one. Asking for `en-US`
- * therefore works while poi is displaying Japanese, which is what lets a romaji
- * query find 大和改二重. Without the plugin the namespace is absent and i18next
- * hands the key back, so this degrades to the raw name.
+ * manager loads its name files into poi's own i18next under that namespace.
+ * It loads the active locale plus `en-US`, so asking for `en-US` works while
+ * poi is displaying Japanese, which is what lets a romaji query find 大和改二重.
+ * Without the plugin the namespace is absent and i18next hands the key back,
+ * so this degrades to the raw name.
  */
 const translateNameEn = (name: string | undefined): string =>
   name ? i18next.t(`resources:${name}`, { lng: 'en-US', keySeparator: 'chiba' }) : ''
