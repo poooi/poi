@@ -11,8 +11,9 @@
 // External plugin files (outside the app root) are cached under
 // APPDATA_PATH/babel-cache; a warm launch returns the compiled source without
 // loading Babel. The cache is keyed by the file identity, the Babel config and
-// the installed dependency lockfile. There is one atomically replaced record
-// per source path, so stale entries do not accumulate.
+// the installed build identity (package-lock in source trees, package.json in
+// release ASARs). There is one atomically replaced record per source path, so
+// stale entries do not accumulate.
 //
 // Accepts the options object from babel-register.config.js.
 const crypto = require('crypto')
@@ -111,13 +112,7 @@ const cacheKey = (code, filename) => {
     return null
   }
   return sha256(
-    [
-      config,
-      filename,
-      fileStat.mtimeMs,
-      fileStat.size,
-      sha256(code).slice(0, 16),
-    ].join('\0'),
+    [config, filename, fileStat.mtimeMs, fileStat.size, sha256(code).slice(0, 16)].join('\0'),
   )
 }
 
@@ -140,7 +135,10 @@ const writeCache = (file, key, code, map) => {
   try {
     fs.mkdirSync(cacheDirectory, { recursive: true })
     temporary = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`
-    fs.writeFileSync(temporary, JSON.stringify({ format: CACHE_FORMAT, key, code, map: map ?? null }))
+    fs.writeFileSync(
+      temporary,
+      JSON.stringify({ format: CACHE_FORMAT, key, code, map: map ?? null }),
+    )
     // Rename is atomic on the same filesystem: an interrupted write leaves a
     // .tmp file behind, never a half-written record that a later launch reads.
     fs.renameSync(temporary, file)

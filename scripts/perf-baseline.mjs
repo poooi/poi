@@ -410,8 +410,16 @@ const SNAPSHOT_EXPRESSION = `(() => {
       blueprintsIconComponents: normalized.filter((item) => item.includes('/@blueprintjs/icons/') && item.includes('/components/') && item.endsWith('.js')).length,
       fontAwesomePacks: normalized.filter((item) => /@fortawesome\\/free-(solid|regular|brands)-svg-icons/.test(item)).length,
     }
+    try {
+      const hookPath = paths.find((item, index) => normalized[index].endsWith('/babel-hook.js'))
+      const hook = hookPath ? require.cache[hookPath]?.exports : null
+      result.babelCache = hook && typeof hook.getStats === 'function' ? hook.getStats() : null
+    } catch (error) {
+      result.babelCache = null
+    }
   } catch (error) {
     result.cache = null
+    result.babelCache = null
   }
   try {
     result.compileCacheDir = require('node:module').getCompileCacheDir?.() ?? null
@@ -1511,6 +1519,10 @@ async function readS3State(cdp, timeoutMs) {
       }
       const probe = globalThis.__poiPerfProfile
       const frozen = probe?.frozenSummary
+      const hookPath = Object.keys(require.cache).find((item) =>
+        item.split('\\\\').join('/').endsWith('/babel-hook.js'),
+      )
+      const hook = hookPath ? require.cache[hookPath]?.exports : null
       return {
         plugins: plugins.map((plugin) => ({
           id: plugin.id,
@@ -1528,6 +1540,8 @@ async function readS3State(cdp, timeoutMs) {
             probe?.babel?.transformSync?.atFirstVisible?.calls ?? null,
           liveSyntheticEs: probe?.babel?.transformSync?.syntheticEs ?? null,
         },
+        babelCache:
+          hook && typeof hook.getStats === 'function' ? hook.getStats() : null,
       }
     })()`,
     { timeoutMs },
@@ -2466,13 +2480,16 @@ function summarizeCacheEvidence(records) {
           ? frozenCalls
           : null
     const compileCacheDir = main?.compileCacheDir ?? null
+    const babelCache = record.pluginWindows?.babelCache ?? main?.babelCache ?? null
+    const babelCacheFiles = record.cacheEvidence?.babelCacheFiles ?? 0
     return {
       index: record.index,
       profileId: record.profileId,
-      babelCacheFiles: record.cacheEvidence?.babelCacheFiles ?? 0,
+      babelCacheFiles,
       babelCacheBytes: record.cacheEvidence?.babelCacheBytes ?? 0,
-      babelCacheStatus:
-        (record.cacheEvidence?.babelCacheFiles ?? 0) > 0 ? 'observed' : 'no-cache-files',
+      babelCacheStatus: babelCacheFiles > 0 ? 'observed' : 'no-cache-files',
+      babelCacheHits: babelCache?.hits ?? null,
+      babelCacheMisses: babelCache?.misses ?? null,
       nodeCompileCacheStatus: compileCacheDir ? 'observed' : 'disabled-or-unavailable',
       nodeCompileCacheDir: compileCacheDir,
       compileCacheFiles: record.cacheEvidence?.compileCacheFiles ?? 0,
