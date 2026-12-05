@@ -8,7 +8,7 @@
 // packaged binary ignores NODE_OPTIONS; the method is labelled explicitly.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomInt } from 'node:crypto'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import net from 'node:net'
 import os from 'node:os'
@@ -429,6 +429,7 @@ const SNAPSHOT_EXPRESSION = `(() => {
       electron: process.versions.electron ?? null,
       node: process.versions.node ?? null,
       chrome: process.versions.chrome ?? null,
+      v8: process.versions.v8 ?? null,
     }
   } catch (error) {
     result.versions = null
@@ -459,7 +460,11 @@ const SNAPSHOT_EXPRESSION = `(() => {
           windowURL: Boolean(plugin.windowURL),
           windowMode: Boolean(plugin.windowMode),
         })),
-        storeCacheBytes: cacheValue ? cacheValue.length : 0,
+        storeCacheBytes: cacheValue
+          ? typeof Buffer !== 'undefined'
+            ? Buffer.byteLength(cacheValue, 'utf8')
+            : cacheValue.length * 2
+          : 0,
       }
     } catch (error) {
       result.store = { error: String(error && error.stack || error) }
@@ -545,8 +550,14 @@ function roleForTarget(target, isMain) {
 }
 
 function roleForWindow(window, mainPid) {
-  if (window.pid === mainPid) return 'Main Renderer'
-  return roleForTarget({ url: window.url, type: 'page' }, false)
+  const role = roleForTarget({ url: window.url, type: 'page' }, false)
+  if (
+    role === 'Main Renderer' ||
+    (window.pid === mainPid && !window.url?.includes('index-plugin.html'))
+  ) {
+    return 'Main Renderer'
+  }
+  return role
 }
 
 function appMetricRole(metric, pidRoles) {
@@ -557,9 +568,18 @@ function appMetricRole(metric, pidRoles) {
   return `${metric.type} (${metric.pid})`
 }
 
-async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutMs }) {
-  const targets = (await fetchTargets(port)).filter((target) => target.webSocketDebuggerUrl)
+async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutMs, origin }) {
+  const startedAt = performance.now()
+  const discovered = (await fetchTargets(port)).filter((target) => target.webSocketDebuggerUrl)
+  // Take the primary process tree/heap first so the snapshot delay is at least
+  // attributable to the main renderer rather than plugin/guest discovery order.
+  const targets = [...discovered].sort((left, right) => {
+    const leftMain = Boolean(mainCdp && left.webSocketDebuggerUrl === mainCdp.wsUrl)
+    const rightMain = Boolean(mainCdp && right.webSocketDebuggerUrl === mainCdp.wsUrl)
+    return Number(rightMain) - Number(leftMain)
+  })
   const snapshots = []
+  const gcTargets = []
   let mainSnapshot = null
   const opened = []
 
@@ -567,6 +587,7 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
     let cdp = null
     let ownsCdp = false
     let performanceMetrics = null
+    const targetStartedAt = performance.now()
     const targetIsMain = Boolean(mainCdp && target.webSocketDebuggerUrl === mainCdp.wsUrl)
     try {
       if (targetIsMain) {
@@ -588,21 +609,56 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
         metrics.metrics.map((metric) => [metric.name, metric.value]),
       )
       const snapshot = await cdp.evaluate(SNAPSHOT_EXPRESSION, { timeoutMs })
+      const targetEndedAt = performance.now()
       const isMain = Boolean(targetIsMain || snapshot?.isMain === true)
       const role = roleForTarget(target, isMain)
       const entry = {
         role,
         targetType: target.type,
+        targetId: target.id ?? null,
+        targetUrl: target.url ?? null,
+        startedAtMs: origin == null ? null : targetStartedAt - origin,
+        endedAtMs: origin == null ? null : targetEndedAt - origin,
+        durationMs: targetEndedAt - targetStartedAt,
+        pidSource:
+          snapshot?.pid != null ? (targetIsMain ? 'target-process-main' : 'target-process') : null,
         title: snapshot?.windows?.find((window) => window.pid === snapshot?.mainPid)?.title ?? null,
         performance: performanceMetrics,
         ...snapshot,
       }
+      if (collectGarbage) {
+        gcTargets.push({
+          role,
+          targetId: entry.targetId,
+          targetUrl: entry.targetUrl,
+          pid: entry.pid,
+          collected: true,
+        })
+      }
       if (role === 'Main Renderer') mainSnapshot = entry
       snapshots.push(entry)
     } catch (error) {
+      const targetEndedAt = performance.now()
+      const role = roleForTarget(target, targetIsMain)
+      if (collectGarbage) {
+        gcTargets.push({
+          role,
+          targetId: target.id ?? null,
+          targetUrl: target.url ?? null,
+          pid: null,
+          collected: false,
+          error: sanitize(String((error && error.stack) || error)),
+        })
+      }
       snapshots.push({
-        role: roleForTarget(target, targetIsMain),
+        role,
         targetType: target.type,
+        targetId: target.id ?? null,
+        targetUrl: target.url ?? null,
+        startedAtMs: origin == null ? null : targetStartedAt - origin,
+        endedAtMs: origin == null ? null : targetEndedAt - origin,
+        durationMs: targetEndedAt - targetStartedAt,
+        pidSource: null,
         performance: performanceMetrics,
         error: sanitize(String((error && error.stack) || error)),
       })
@@ -617,34 +673,76 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
   if (mainSnapshot) {
     for (const entry of snapshots) {
       if (entry.pid != null) continue
-      const window = mainSnapshot.windows?.find((item) => item.url === entry.url)
+      const window = mainSnapshot.windows?.find((item) => item.url === entry.targetUrl)
       if (window?.pid) {
         entry.pid = window.pid
+        entry.pidSource = 'main-window-url'
+        entry.samePidAsMain = entry.pid === mainSnapshot.mainPid
         continue
       }
       const contents = mainSnapshot.webContents?.find(
-        (item) => item.url === entry.url && (!entry.targetType || item.type === entry.targetType),
+        (item) =>
+          item.url === entry.targetUrl && (!entry.targetType || item.type === entry.targetType),
       )
-      if (contents?.pid) entry.pid = contents.pid
+      if (contents?.pid) {
+        entry.pid = contents.pid
+        entry.pidSource = 'main-webcontents-url'
+        entry.samePidAsMain = entry.pid === mainSnapshot.mainPid
+        continue
+      }
+      const sameType = (mainSnapshot.webContents ?? []).filter(
+        (item) => entry.targetType && item.type === entry.targetType,
+      )
+      if (sameType.length === 1 && sameType[0].pid) {
+        entry.pid = sameType[0].pid
+        entry.pidSource = 'main-webcontents-single-type'
+        entry.samePidAsMain = entry.pid === mainSnapshot.mainPid
+      }
+    }
+    for (const gcTarget of gcTargets) {
+      if (gcTarget.pid != null) continue
+      const entry = snapshots.find((item) => item.targetId === gcTarget.targetId)
+      if (entry?.pid != null) {
+        gcTarget.pid = entry.pid
+        gcTarget.pidSource = entry.pidSource
+        gcTarget.samePidAsMain = entry.samePidAsMain ?? null
+      }
     }
   }
 
   const processTree = []
   if (mainSnapshot?.appMetrics) {
     const pidRoles = new Map()
+    const coResidentRoles = new Map()
+    const addRole = (pid, role, isMain) => {
+      if (!pid) return
+      const roles = coResidentRoles.get(pid) ?? new Set()
+      const previous = pidRoles.get(pid)
+      if (previous && previous !== role) roles.add(previous)
+      roles.add(role)
+      coResidentRoles.set(pid, roles)
+      if (isMain || !pidRoles.has(pid)) pidRoles.set(pid, role)
+    }
     for (const snapshot of snapshots) {
-      if (snapshot.mainPid) pidRoles.set(snapshot.mainPid, 'Main Renderer')
+      if (snapshot.mainPid) addRole(snapshot.mainPid, 'Main Renderer', true)
       for (const contents of snapshot.webContents ?? []) {
-        if (contents.pid && contents.type === 'webview') pidRoles.set(contents.pid, 'WebView Guest')
+        if (contents.pid && contents.type === 'webview')
+          addRole(contents.pid, 'WebView Guest', false)
       }
       for (const window of snapshot.windows ?? []) {
         if (!window.pid) continue
-        pidRoles.set(window.pid, roleForWindow(window, snapshot.mainPid))
+        const role = roleForWindow(window, snapshot.mainPid)
+        addRole(window.pid, role, role === 'Main Renderer')
       }
     }
     for (const metric of mainSnapshot.appMetrics) {
+      const role = appMetricRole(metric, pidRoles)
+      const coResident = [...(coResidentRoles.get(metric.pid) ?? [])].filter(
+        (item) => item !== role,
+      )
       processTree.push({
-        role: appMetricRole(metric, pidRoles),
+        role,
+        coResidentRoles: coResident,
         pid: metric.pid,
         type: metric.type,
         memory: metric.memory,
@@ -653,7 +751,17 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
     }
   }
 
-  return { targets: snapshots, processTree }
+  const endedAt = performance.now()
+  return {
+    targets: snapshots,
+    processTree,
+    gcTargets,
+    startedAt,
+    endedAt,
+    startedAtMs: origin == null ? null : startedAt - origin,
+    endedAtMs: origin == null ? null : endedAt - origin,
+    durationMs: endedAt - startedAt,
+  }
 }
 
 function flattenNumeric(prefix, value, output, seen = new Set()) {
@@ -1058,7 +1166,11 @@ async function launchOnce({
       port,
       mainCdp,
       timeoutMs: options.timeoutMs,
+      origin: start,
     })
+    t0.label = 'first snapshot after visibility'
+    t0.visibilityAtMs = visibleMs
+    t0.delayAfterVisibleMs = typeof t0.startedAtMs === 'number' ? t0.startedAtMs - visibleMs : null
 
     verifyScenario({ scenario, fixture, snapshot: t0, target, label })
 
@@ -1077,9 +1189,11 @@ async function launchOnce({
 
     let pluginReadyMs = null
     let pluginWindows = null
+    let babelEvidence = null
     if (scenario === 'S3') {
       pluginWindows = await waitForPlugins(mainCdp, fixture, deadline, options.timeoutMs)
       pluginReadyMs = performance.now() - start
+      babelEvidence = pluginWindows?.babel ?? null
     }
 
     if (options.warmup) {
@@ -1097,6 +1211,7 @@ async function launchOnce({
         appPathCheck: expectedAppPathCheck(target, t0),
         pluginReadyMs,
         pluginWindows,
+        babelEvidence,
         t0,
         runtime: runtimeFromSnapshot(t0),
       }
@@ -1109,6 +1224,7 @@ async function launchOnce({
       port,
       mainCdp,
       timeoutMs: options.timeoutMs,
+      origin: start,
     })
 
     let t1gc = null
@@ -1122,6 +1238,7 @@ async function launchOnce({
         mainCdp,
         collectGarbage: true,
         timeoutMs: options.timeoutMs,
+        origin: start,
       })
       stress = { part: options.s4Part }
       if (options.s4Part === 'all' || options.s4Part === 'dispatch') {
@@ -1139,6 +1256,7 @@ async function launchOnce({
       mainCdp,
       collectGarbage: true,
       timeoutMs: options.timeoutMs,
+      origin: start,
     })
 
     const appPathCheck = expectedAppPathCheck(target, t0)
@@ -1151,13 +1269,19 @@ async function launchOnce({
       startedAt: new Date(spawnWall).toISOString(),
       order: options.order ?? null,
       target: { kind: target.kind, label: target.label },
+      packaged: options.packagedMetadata?.get(target.executable) ?? null,
       profileId: profile.id,
       mount,
       visibleMs,
+      visibility: {
+        atMs: visibleMs,
+        atWall: new Date(spawnWall + visibleMs).toISOString(),
+      },
       appPathCheck,
       profileEvidence,
       pluginReadyMs,
       pluginWindows,
+      babelEvidence,
       t0,
       t1,
       t1gc,
@@ -1171,6 +1295,22 @@ async function launchOnce({
       },
       runtime: runtimeFromSnapshot(t0),
     }
+    record.snapshotOffsets = Object.fromEntries(
+      ['t0', 't1', 't1gc', 't2']
+        .filter((phase) => record[phase])
+        .map((phase) => [
+          phase,
+          {
+            startedAtMs: record[phase].startedAtMs,
+            endedAtMs: record[phase].endedAtMs,
+            durationMs: record[phase].durationMs,
+            delayAfterVisibleMs:
+              typeof record[phase].startedAtMs === 'number'
+                ? record[phase].startedAtMs - visibleMs
+                : null,
+          },
+        ]),
+    )
     record.metrics = buildRecordMetrics(record)
     return record
   } finally {
@@ -1193,21 +1333,67 @@ function runtimeFromSnapshot(snapshot) {
     electron: target?.versions?.electron ?? null,
     node: target?.versions?.node ?? null,
     chrome: target?.versions?.chrome ?? null,
+    v8: target?.versions?.v8 ?? null,
     appPath: target?.appPath ? target.appPath : null,
   }
+}
+
+function packagedAsarPath(target) {
+  if (target.kind !== 'packaged') return null
+  return process.platform === 'darwin'
+    ? path.resolve(target.executable, '..', '..', 'Resources', 'app.asar')
+    : path.resolve(path.dirname(target.executable), 'resources', 'app.asar')
 }
 
 function expectedAppPathCheck(target, snapshot) {
   const actual = snapshot.targets?.find((item) => item.role === 'Main Renderer')?.appPath ?? null
   if (!actual) return { actual: null, expected: null, matches: null }
   if (target.kind === 'packaged') {
-    const expected =
-      process.platform === 'darwin'
-        ? path.resolve(target.executable, '..', '..', 'Resources', 'app.asar')
-        : path.resolve(path.dirname(target.executable), 'resources', 'app.asar')
+    const expected = packagedAsarPath(target)
     return { actual, expected, matches: actual === expected }
   }
   return { actual, expected: target.appDir, matches: actual === target.appDir }
+}
+
+function countAsarEntries(files) {
+  const counts = { fileEntries: 0, symlinkEntries: 0, directoryEntries: 0 }
+  for (const entry of Object.values(files ?? {})) {
+    if (entry && typeof entry === 'object' && entry.files) {
+      counts.directoryEntries += 1
+      const nested = countAsarEntries(entry.files)
+      counts.fileEntries += nested.fileEntries
+      counts.symlinkEntries += nested.symlinkEntries
+      counts.directoryEntries += nested.directoryEntries
+    } else if (entry?.link) {
+      counts.symlinkEntries += 1
+    } else {
+      counts.fileEntries += 1
+    }
+  }
+  return counts
+}
+
+async function inspectPackagedTarget(target) {
+  if (target.kind !== 'packaged') return null
+  const asarPath = packagedAsarPath(target)
+  const info = await stat(asarPath)
+  const asar = require('@electron/asar')
+  const raw = asar.getRawHeader(asarPath)
+  let manifest
+  try {
+    const text = asar.extractFile(asarPath, 'package.json').toString('utf8')
+    manifest = JSON.parse(text)
+  } catch {
+    manifest = null
+  }
+  const entries = countAsarEntries(raw.header?.files)
+  return {
+    asarBytes: info.size,
+    ...entries,
+    nonDirectoryEntries: entries.fileEntries + entries.symlinkEntries,
+    manifestVersion: manifest?.version ?? null,
+    latestCommit: manifest?.latestCommit ?? null,
+  }
 }
 
 function verifyScenario({ scenario, fixture, snapshot, target, label }) {
@@ -1299,6 +1485,8 @@ async function readS3State(cdp, timeoutMs) {
           pages.push({ url, pid: contents.getOSProcessId(), error: String(error && error.message || error) })
         }
       }
+      const probe = globalThis.__poiPerfProfile
+      const frozen = probe?.frozenSummary
       return {
         plugins: plugins.map((plugin) => ({
           id: plugin.id,
@@ -1309,6 +1497,13 @@ async function readS3State(cdp, timeoutMs) {
           windowMode: Boolean(plugin.windowMode),
         })),
         pages,
+        babel: {
+          frozenSummaryAt: frozen?.frozenSummaryAt ?? null,
+          frozenSummaryReason: frozen?.frozenSummaryReason ?? null,
+          frozenTransformCallsAtFirstVisible:
+            probe?.babel?.transformSync?.atFirstVisible?.calls ?? null,
+          liveSyntheticEs: probe?.babel?.transformSync?.syntheticEs ?? null,
+        },
       }
     })()`,
     { timeoutMs },
@@ -1387,7 +1582,11 @@ async function runS4Dispatch(cdp, fixture, options) {
         const text = originalStringify.call(this, value, ...rest)
         const elapsed = performance.now() - begin
         if (typeof text === 'string' && text.length > 1000000) {
-          serializations.push({ ms: elapsed, bytes: text.length, at: performance.now() })
+          serializations.push({
+            ms: elapsed,
+            utf16Units: text.length,
+            at: performance.now(),
+          })
         }
         return text
       }
@@ -1399,7 +1598,11 @@ async function runS4Dispatch(cdp, fixture, options) {
         try {
           return originalSet.apply(this, arguments)
         } finally {
-          writes.push({ ms: performance.now() - begin, bytes: String(value).length, at: performance.now() })
+          writes.push({
+            ms: performance.now() - begin,
+            utf16Units: String(value).length,
+            at: performance.now(),
+          })
         }
       }
       const steps = [
@@ -1738,6 +1941,18 @@ function buildRecordMetrics(record) {
   if (typeof record.pluginReadyMs === 'number') {
     metrics['s3.pluginReadyMs'] = record.pluginReadyMs
   }
+  if (record.babelEvidence) {
+    const live = record.babelEvidence.liveSyntheticEs?.calls
+    const frozen = record.babelEvidence.frozenTransformCallsAtFirstVisible
+    const observed = typeof live === 'number' ? live : typeof frozen === 'number' ? frozen : null
+    if (typeof observed === 'number') metrics['s3.babelTransformCount'] = observed
+  }
+  if (record.packaged) {
+    metrics['packaged.asarBytes'] = record.packaged.asarBytes
+    metrics['packaged.fileEntries'] = record.packaged.fileEntries
+    metrics['packaged.symlinkEntries'] = record.packaged.symlinkEntries
+    metrics['packaged.directoryEntries'] = record.packaged.directoryEntries
+  }
   for (const phase of ['t0', 't1', 't1gc', 't2']) {
     if (record[phase]) Object.assign(metrics, snapshotMetrics(phase, record[phase]))
   }
@@ -1751,15 +1966,18 @@ function buildRecordMetrics(record) {
     metrics['s4.longTaskMaxMs'] = Math.max(0, ...dispatch.longTasks.map((task) => task.duration))
     metrics['s4.storageWriteCount'] = dispatch.writes.length
     metrics['s4.storageWriteMaxMs'] = Math.max(0, ...dispatch.writes.map((write) => write.ms))
-    metrics['s4.storageWriteBytes'] = Math.max(0, ...dispatch.writes.map((write) => write.bytes))
+    metrics['s4.storageWriteUtf16Units'] = Math.max(
+      0,
+      ...dispatch.writes.map((write) => write.utf16Units),
+    )
     metrics['s4.serializeCount'] = (dispatch.serializations ?? []).length
     metrics['s4.serializeMaxMs'] = Math.max(
       0,
       ...(dispatch.serializations ?? []).map((item) => item.ms),
     )
-    metrics['s4.serializeBytes'] = Math.max(
+    metrics['s4.serializeUtf16Units'] = Math.max(
       0,
-      ...(dispatch.serializations ?? []).map((item) => item.bytes),
+      ...(dispatch.serializations ?? []).map((item) => item.utf16Units),
     )
     metrics['s4.writeBatchesComplete'] =
       (dispatch.writesByBatch ?? []).length > 0 &&
@@ -2043,6 +2261,17 @@ async function prepareWarmProfileOnce({ target, label, scenario, outputDir, prob
   options.warmState.add(key)
 }
 
+async function clearWarmLocalStorage(profile) {
+  await rm(path.join(profile.userDataDir, 'Local Storage'), {
+    recursive: true,
+    force: true,
+  })
+  await rm(path.join(profile.userDataDir, 'Session Storage'), {
+    recursive: true,
+    force: true,
+  })
+}
+
 async function removeOwnedProfile(outputDir, profile) {
   const base = path.resolve(outputDir, 'profiles') + path.sep
   const target = path.resolve(profile.root)
@@ -2111,8 +2340,12 @@ async function runBuildScenario({ target, label, scenario, outputDir, probePaths
         throw new Error(`Warm profile was not prepared for ${label}/${scenario}`)
       }
       ;({ profile, fixture } = prepared)
-      // S4 mutates persisted state, so reset it while keeping the prepared
-      // plugin files, stable mtimes, and warm caches untouched.
+      // S1/S3 are empty-store scenarios. Clear Chromium local storage between
+      // warm launches without disturbing the stable profile path or compiler
+      // caches. S4 resets its seeded store cache; S2 keeps the seeded cache.
+      if (scenario === 'S1' || scenario === 'S3') {
+        await clearWarmLocalStorage(profile)
+      }
       if (fixture.seedStoreCachePath && scenario === 'S4') {
         await seedStoreCache({ target, fixture, profile, options })
       }
@@ -2200,18 +2433,41 @@ function summarizeEnvironmentLoad(records) {
 function summarizeCacheEvidence(records) {
   const runs = records.map((record) => {
     const main = record.t0?.targets?.find((target) => target.role === 'Main Renderer')
+    const liveCalls = record.babelEvidence?.liveSyntheticEs?.calls
+    const frozenCalls = record.babelEvidence?.frozenTransformCallsAtFirstVisible
+    const observedCalls =
+      typeof liveCalls === 'number'
+        ? liveCalls
+        : typeof frozenCalls === 'number'
+          ? frozenCalls
+          : null
+    const compileCacheDir = main?.compileCacheDir ?? null
     return {
       index: record.index,
       profileId: record.profileId,
       babelCacheFiles: record.cacheEvidence?.babelCacheFiles ?? 0,
       babelCacheBytes: record.cacheEvidence?.babelCacheBytes ?? 0,
+      babelCacheStatus:
+        (record.cacheEvidence?.babelCacheFiles ?? 0) > 0 ? 'observed' : 'no-cache-files',
+      nodeCompileCacheStatus: compileCacheDir ? 'observed' : 'disabled-or-unavailable',
+      nodeCompileCacheDir: compileCacheDir,
       compileCacheFiles: record.cacheEvidence?.compileCacheFiles ?? 0,
       compileCacheBytes: record.cacheEvidence?.compileCacheBytes ?? 0,
       codeCacheFiles: record.cacheEvidence?.codeCacheFiles ?? 0,
       pluginFileCount: record.cacheEvidence?.pluginFileCount ?? 0,
       pluginMtimeFingerprint: record.cacheEvidence?.pluginMtimeFingerprint ?? null,
       hasBabelCore: main?.cache?.babelCore ?? null,
-      compileCacheDir: main?.compileCacheDir ?? null,
+      babelTransformCount: observedCalls,
+      liveBabelTransformCount: typeof liveCalls === 'number' ? liveCalls : null,
+      frozenBabelTransformCount: typeof frozenCalls === 'number' ? frozenCalls : null,
+      babelTransformStatus:
+        typeof observedCalls === 'number'
+          ? observedCalls > 0
+            ? 'observed'
+            : 'observed-zero'
+          : record.mode === 'profile'
+            ? 'unavailable-probe-counter-missing'
+            : 'not-measured-in-measure-mode',
     }
   })
   const fingerprints = new Set(
@@ -2350,6 +2606,12 @@ async function main() {
   const version = (await readFile(path.join(ROOT, 'package.json'), 'utf8')).match(
     /"version"\s*:\s*"([^"]+)"/,
   )?.[1]
+  const packagedMetadata = new Map()
+  for (const target of [baselineTarget, candidateTarget].filter(Boolean)) {
+    if (target.kind === 'packaged') {
+      packagedMetadata.set(target.executable, await inspectPackagedTarget(target))
+    }
+  }
   const options = {
     mode,
     cache,
@@ -2369,6 +2631,7 @@ async function main() {
     allowElectronMismatch: booleanArg(args['allow-electron-mismatch']),
     verbose: booleanArg(args.verbose),
     version,
+    packagedMetadata,
     warmState: new Set(),
     warmFixtures: new Map(),
     pageWarmState: new Set(),
@@ -2383,9 +2646,19 @@ async function main() {
     environment: environmentFingerprint(),
     outputDir: sanitize(outputDir),
     targets: {
-      baseline: { kind: baselineTarget.kind, label: baselineTarget.label },
+      baseline: {
+        kind: baselineTarget.kind,
+        label: baselineTarget.label,
+        packaged: packagedMetadata.get(baselineTarget.executable) ?? null,
+      },
       ...(candidateTarget
-        ? { candidate: { kind: candidateTarget.kind, label: candidateTarget.label } }
+        ? {
+            candidate: {
+              kind: candidateTarget.kind,
+              label: candidateTarget.label,
+              packaged: packagedMetadata.get(candidateTarget.executable) ?? null,
+            },
+          }
         : {}),
     },
     results: {},

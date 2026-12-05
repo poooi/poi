@@ -1,6 +1,10 @@
 # Electron performance baseline
 
-This report measures poi at `7a05f5d90133206a98da9eeb0049cd676e56863c`. The startup endpoint is the first observation of all six main panels. Plugin readiness has its own endpoint because the built-in panels can appear while plugins are still loading.
+This baseline records the modules poi loads, which processes own its memory, and what the main renderer retains after game updates at `7a05f5d90133206a98da9eeb0049cd676e56863c`. Fixed-fixture module observations can be checked on the same build. The memory and timing snapshots below are specific to the recorded environment. Later optimization work is tracked in [#2797](https://github.com/poooi/poi/issues/2797).
+
+Five empty-profile launches loaded the same 3,422 third-party CommonJS entries by the time all six panels appeared, including Babel Core and three FontAwesome packages. With plugins enabled, the portal shared the main renderer process. The two standalone plugin renderers retained 9.7 MiB and 37.7 MiB of JavaScript heap after garbage collection, depending on whether the page loaded `views/env`.
+
+In each of two roster stress runs, the main renderer retained 786 event listeners before and after 36 game API responses. Its post-GC heap grew by 1.16 MiB and 1.53 MiB respectively. Each burst produced one observed storage write after it settled. Every return to the main window triggered a resize event.
 
 ## Reference build
 
@@ -12,11 +16,11 @@ This report measures poi at `7a05f5d90133206a98da9eeb0049cd676e56863c`. The star
 | Application | poi 12.0.1, repository production build, unpacked arm64 macOS application |
 | ASAR | 118,639,508 bytes, 30,085 file entries and 4,952 directory entries |
 
-The archive manifest contains the reference commit above. The development, compiled and packaged smoke tests each launched an isolated profile and opened a plugin backed by the host Redux store.
+The archive manifest contains the reference commit above. Two S1 control pairs used the same package with separate stable profiles for the baseline and candidate. All four launches started with an empty store cache and reported identical archive sizes and file counts. The development, compiled and packaged smoke tests each launched an isolated profile and opened a plugin backed by the host Redux store.
 
 ## S1 module loading
 
-These observations come from the main renderer of the packaged build with an empty configuration and no plugins. The counts refer to CommonJS cache entries. They can be reproduced against the same build and fixture without comparing startup times across machines.
+These observations come from the main renderer of the packaged build with an empty configuration and no plugins. The counts refer to CommonJS cache entries at the first observation of all six main panels. Plugin readiness has a separate endpoint because the panels can appear while plugins are still loading.
 
 | Module or group | Observed in the main renderer |
 | --- | --- |
@@ -32,9 +36,9 @@ All five S1 samples had 276 cache entries outside `node_modules` and 3,422 insid
 
 ### S1 · Empty profile
 
-Five launches on December 5, 2026 used fresh profiles with updates disabled, an offline game page and no plugins. A discarded launch preceded each sample. From process spawn to the first external observation of all six panels, P50 was **1,479.6 ms**, P75 **1,584.1 ms** and P90 **1,705.5 ms**. The harness polled visibility at 100 ms intervals.
+Five launches on December 5, 2026 used fresh profiles with updates disabled, an offline game page and no plugins. This batch used one discarded launch per sample. To reproduce that schedule with the delivered CLI, repeat `--scenario=S1 --runs=1 --warmups=1` five times. A single multi-run command warms once per build and scenario. From process spawn to the first external observation of all six panels, P50 was **1,479.6 ms**, P75 **1,584.1 ms** and P90 **1,705.5 ms**. The harness polled visibility at 100 ms intervals.
 
-| Median per launch | First visible (T0) | After 10 s idle (T1) | After target GC (T2) |
+| Median per launch | After first visibility (T0) | After 10 s idle (T1) | After target GC (T2) |
 | --- | ---: | ---: | ---: |
 | Browser working set, MiB | 222.3 | 229.2 | 229.9 |
 | Main renderer working set, MiB | 354.5 | 365.1 | 290.7 |
@@ -46,7 +50,7 @@ Five launches on December 5, 2026 used fresh profiles with updates disabled, an 
 | Main renderer DOM nodes | 3,683 | 3,686 | 3,451 |
 | Main renderer JS event listeners | 505 | 505 | 490 |
 
-The T0 tree total includes a transient Electron Tab PID without a matching live webContents. All five T1 and T2 samples mapped the surviving renderer PIDs. Working sets include shared pages and macOS did not supply private bytes. Each row is the median of its own samples.
+T0 collection starts after the harness observes the six panels. It queries the process tree and renderer targets in sequence, so their values describe a sampling interval. The T0 tree total includes a transient Electron Tab PID without a matching live webContents. All five T1 and T2 samples mapped the surviving renderer PIDs. Working sets include shared pages and macOS did not supply private bytes. Each row is the median of its own samples.
 
 ### S2 and S3 · Populated roster and plugin windows
 
@@ -76,7 +80,7 @@ The upper percentiles both select the largest of three observations. In S3 the i
 
 After target GC in S3, the preload-only renderer had a 9.7 MiB JS heap, 16 DOM nodes and 3 JS event listeners. The renderer that imported `views/env` had a 37.7 MiB JS heap, 21 nodes and 8 listeners.
 
-Two additional S3 launches reused the same application profile after a discarded warm-up. All 12 plugin files retained their modification times. Both launches loaded `@babel/core`, and the baseline produced zero Babel transform-cache files. Chromium produced four code-cache files, which do not establish a Babel or Node compile-cache hit.
+Two additional S3 launches reused the same application profile after a discarded warm-up. All 12 plugin files retained their modification times. Both launches loaded `@babel/core`, and the baseline produced zero Babel transform-cache files. In two diagnostic warm launches, the legacy plugin's Babel transform count was zero at first visibility and one by the time all five plugin markers appeared in each launch. The main renderer reported no active Node compile-cache directory. Chromium produced four code-cache files.
 
 ### S4 · API dispatch, persistence and focus
 
@@ -84,14 +88,14 @@ Each of two launches restored the S2 roster, idled for 10 seconds and collected 
 
 | Observation | Run 1 | Run 2 |
 | --- | ---: | ---: |
-| Dispatch P95, ms | 18.0 | 17.7 |
-| JSON serialization per batch, ms | 12.8 / 6.4 / 11.6 | 11.8 / 7.7 / 7.1 |
-| Synchronous storage call per batch, ms | 5.2 / 4.5 / 6.3 | 5.7 / 7.8 / 4.9 |
-| Long tasks during dispatch and quiet intervals, ms | 160 / 132 / 140 | 160 / 136 / 132 |
 | Tree working set at T0 / T1 / T2, MiB | 940.6 / 828.8 / 732.0 | 956.2 / 853.5 / 729.4 |
 | Main renderer JS heap after GC, before / after stress, MiB | 66.38 / 67.54 | 66.27 / 67.80 |
 | Main renderer JS listener count after GC, before / after stress | 786 / 786 | 786 / 786 |
 | Window focus switches / resulting main-window resize events | 10 / 5 | 10 / 5 |
+| Dispatch P95, ms | 18.0 | 17.7 |
+| JSON serialization per batch, ms | 12.8 / 6.4 / 11.6 | 11.8 / 7.7 / 7.1 |
+| Synchronous storage call per batch, ms | 5.2 / 4.5 / 6.3 | 5.7 / 7.8 / 4.9 |
+| Long tasks during dispatch and quiet intervals, ms | 160 / 132 / 140 | 160 / 136 / 132 |
 
 The storage measurement covers the synchronous `localStorage.setItem` call on the renderer thread. Chromium controls subsequent disk persistence. The long-task observer includes the dispatch burst. The post-stress heap grew by 1.16 MiB and 1.53 MiB on the same renderer PID within each run.
 

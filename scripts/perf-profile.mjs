@@ -207,6 +207,11 @@ function relativizeRemote(remote, plan) {
   }
 }
 
+export function extractDiagnosticBabelEvidence(snapshot) {
+  const renderer = snapshot.targets?.find((item) => item.role === 'Main Renderer')?.probe
+  return renderer?.babel ?? null
+}
+
 export function extractDiagnosticProfile(snapshot, { spawnWall, plan } = {}) {
   const mainTarget = snapshot.targets?.find((item) => item.role === 'Main Renderer')
   const renderer = mainTarget?.probe
@@ -287,6 +292,7 @@ export function extractDiagnosticProfile(snapshot, { spawnWall, plan } = {}) {
         }
       : null,
     storage: renderer?.storage ?? null,
+    babelTransforms: renderer?.babel ?? null,
     largeJsonParses: renderer?.json?.large ?? [],
     cloneDeep: renderer?.cloneDeep
       ? {
@@ -344,7 +350,7 @@ export function validateDiagnosticProfile(evidence, { scenario } = {}) {
   if (!evidence.mainTopRequires?.length) throw new Error('Main top-20 requires are empty')
   if (scenario === 'S2' || scenario === 'S4') {
     const store = evidence.storage?.storeCache
-    if (!store?.reads?.calls || !store.reads.bytes) {
+    if (!store?.reads?.calls || !store.reads.codeUnits) {
       throw new Error(`Persisted _storeCache was not read: ${JSON.stringify(store)}`)
     }
     if (!store.parse?.calls) {
@@ -430,7 +436,16 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     visibleWall: null,
     requires: [],
     errors: [],
-    fs: { calls: 0, ms: 0, bytes: 0, byMethod: {}, slow: [] },
+    fs: { calls: 0, ms: 0, bytes: 0, codeUnits: 0, byMethod: {}, slow: [] },
+    babel: {
+      hookInstalled: false,
+      transformSync: {
+        calls: 0,
+        ms: 0,
+        syntheticEs: { calls: 0, ms: 0 },
+        atFirstVisible: { calls: 0, ms: 0 },
+      },
+    },
     remote: {
       sendSync: { calls: 0, ms: 0, callers: {} },
       getGlobal: { calls: 0, ms: 0, byName: {}, callers: {} },
@@ -450,9 +465,9 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
       getItem: { calls: 0, ms: 0 },
       setItem: { calls: 0, ms: 0 },
       storeCache: {
-        reads: { calls: 0, ms: 0, bytes: 0, callers: {} },
-        writes: { calls: 0, ms: 0, bytes: 0 },
-        parse: { calls: 0, ms: 0, bytes: 0, callers: {} },
+        reads: { calls: 0, ms: 0, codeUnits: 0, callers: {} },
+        writes: { calls: 0, ms: 0, codeUnits: 0 },
+        parse: { calls: 0, ms: 0, codeUnits: 0, callers: {} },
         lastText: null,
       },
     },
@@ -618,15 +633,83 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     }
   }
 
-  // Patch a remote module that was already in require.cache before the hook.
+  const hookedBabel = new WeakSet()
+  const babelFacades = new WeakMap()
+  function hookBabel(moduleValue) {
+    if (!moduleValue || typeof moduleValue.transformSync !== 'function') return moduleValue
+    if (hookedBabel.has(moduleValue)) return babelFacades.get(moduleValue) ?? moduleValue
+    hookedBabel.add(moduleValue)
+    const original = moduleValue.transformSync
+    const wrapper = function (...args) {
+      if (state.__snapshotting || state.__internal) return original.apply(this, args)
+      const begin = now()
+      let result
+      try {
+        result = original.apply(this, args)
+        return result
+      } finally {
+        const options = args[1] && typeof args[1] === 'object' ? args[1] : {}
+        const filename = normalize(options.filename ?? options.sourceFileName ?? '')
+        if (filename.includes('poi-plugin-perf-babel')) {
+          const elapsed = now() - begin
+          const counter = state.babel.transformSync
+          counter.calls += 1
+          counter.ms += elapsed
+          counter.syntheticEs.calls += 1
+          counter.syntheticEs.ms += elapsed
+        }
+      }
+    }
+    let installed = false
+    try {
+      Object.defineProperty(moduleValue, 'transformSync', {
+        configurable: false,
+        enumerable: true,
+        writable: true,
+        value: wrapper,
+      })
+      installed = moduleValue.transformSync === wrapper
+    } catch (_) {
+      try {
+        moduleValue.transformSync = wrapper
+        installed = moduleValue.transformSync === wrapper
+      } catch (_) {}
+    }
+    if (!installed) {
+      // @babel/core is sealed and its export cannot be redefined. Hand the
+      // require caller a shallow facade that keeps every other export.
+      const facade = {}
+      for (const key of Reflect.ownKeys(moduleValue)) {
+        if (key === 'transformSync') continue
+        const descriptor = Object.getOwnPropertyDescriptor(moduleValue, key)
+        try {
+          Object.defineProperty(facade, key, descriptor)
+        } catch (_) {}
+      }
+      Object.defineProperty(facade, 'transformSync', {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: wrapper,
+      })
+      babelFacades.set(moduleValue, facade)
+      state.babel.hookInstalled = true
+      return facade
+    }
+    state.babel.hookInstalled = true
+    return moduleValue
+  }
+
+  // Patch modules that were already in require.cache before the hook.
   function patchCachedModules() {
     for (const filename of Object.keys(require.cache)) {
       const normalized = normalize(filename)
-      if (!normalized.includes('/@electron/remote/')) continue
-      try {
-        hookRemote(require.cache[filename].exports)
-      } catch (_) {
-        // A partially initialised cache entry is harmless here.
+      if (normalized.includes('/@electron/remote/')) {
+        try {
+          hookRemote(require.cache[filename].exports)
+        } catch (_) {
+          // A partially initialised cache entry is harmless here.
+        }
       }
     }
   }
@@ -641,6 +724,9 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     let succeeded = false
     try {
       loaded = originalLoad.apply(this, arguments)
+      if (loaded && (id === '@babel/core' || normalize(id).endsWith('/@babel/core'))) {
+        loaded = hookBabel(loaded)
+      }
       succeeded = true
       return loaded
     } finally {
@@ -728,13 +814,16 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
           state.fs.calls += 1
           state.fs.ms += elapsed
           const item = state.fs.byMethod[name] ||
-            (state.fs.byMethod[name] = { calls: 0, ms: 0, bytes: 0 })
+            (state.fs.byMethod[name] = { calls: 0, ms: 0, bytes: 0, codeUnits: 0 })
           item.calls += 1
           item.ms += elapsed
-          if (typeof result === 'string') item.bytes += result.length
-          else if (result && typeof result.byteLength === 'number') item.bytes += result.byteLength
-          if (typeof result === 'string') state.fs.bytes += result.length
-          else if (result && typeof result.byteLength === 'number') state.fs.bytes += result.byteLength
+          if (typeof result === 'string') {
+            item.codeUnits += result.length
+            state.fs.codeUnits += result.length
+          } else if (result && typeof result.byteLength === 'number') {
+            item.bytes += result.byteLength
+            state.fs.bytes += result.byteLength
+          }
           if (elapsed > 1 && state.fs.slow.length < 200) {
             state.fs.slow.push({ method: name, ms: elapsed, caller: callerFromStack(String(new Error().stack || ''), 2) })
           }
@@ -756,8 +845,8 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
       state.json.parses += 1
       state.json.parseMs += elapsed
       if (typeof text === 'string' && text.length > 100000) {
-        state.json.large.push({ bytes: text.length, ms: elapsed })
-        state.json.large.sort((a, b) => b.bytes - a.bytes)
+        state.json.large.push({ codeUnits: text.length, ms: elapsed })
+        state.json.large.sort((a, b) => b.codeUnits - a.codeUnits)
         if (state.json.large.length > 20) state.json.large.length = 20
       }
       const store = state.storage.storeCache
@@ -768,7 +857,7 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
       ) {
         store.parse.calls += 1
         store.parse.ms += elapsed
-        store.parse.bytes = text.length
+        store.parse.codeUnits = text.length
         const parseCaller = callerFromStack(String(new Error().stack || ''), 2)
         const parseItem = store.parse.callers[parseCaller] ||
           (store.parse.callers[parseCaller] = { calls: 0, ms: 0 })
@@ -799,7 +888,7 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
             const store = state.storage.storeCache
             store.reads.calls += 1
             store.reads.ms += elapsed
-            store.reads.bytes = typeof value === 'string' ? value.length : 0
+            store.reads.codeUnits = typeof value === 'string' ? value.length : 0
             store.lastText = typeof value === 'string' ? value : null
             const readCaller = callerFromStack(String(new Error().stack || ''), 2)
             const readItem = store.reads.callers[readCaller] ||
@@ -822,7 +911,7 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
             const store = state.storage.storeCache
             store.writes.calls += 1
             store.writes.ms += elapsed
-            store.writes.bytes = String(value).length
+            store.writes.codeUnits = String(value).length
           }
         }
       }
@@ -857,6 +946,12 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     if (typeof state.summary !== 'function') return null
     state.__internal = true
     try {
+      if (processType === 'renderer') {
+        state.babel.transformSync.atFirstVisible = {
+          calls: state.babel.transformSync.calls,
+          ms: state.babel.transformSync.ms,
+        }
+      }
       state.frozenSummary = state.summary()
       state.frozenSummaryAt = now()
       state.frozenSummaryReason = reason
@@ -1029,9 +1124,11 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         calls: state.fs.calls,
         ms: state.fs.ms,
         bytes: state.fs.bytes,
+        codeUnits: state.fs.codeUnits,
         byMethod: state.fs.byMethod,
         slow: state.fs.slow.slice().sort((a, b) => b.ms - a.ms).slice(0, 20),
       },
+      babel: state.babel,
       storage: {
         getItem: state.storage.getItem,
         setItem: state.storage.setItem,
