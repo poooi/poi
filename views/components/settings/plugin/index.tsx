@@ -12,15 +12,20 @@ import {
 } from '@blueprintjs/core'
 import { shell } from 'electron'
 import { join } from 'path'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
-import { config, PLUGIN_PATH } from 'views/env'
+import { PLUGIN_PATH } from 'views/env'
 import { toggleModal } from 'views/env-parts/modal'
+import {
+  isStartupPluginUpdateRunning,
+  subscribeStartupPluginUpdate,
+} from 'views/services/plugin-auto-update'
 import pluginManager, { type Plugin } from 'views/services/plugin-manager'
 import { bundlePluginMetaToPlugin } from 'views/services/plugin-manager/utils'
+import { describeError, summarizeFailures } from 'views/services/plugin-update-errors'
 
 import { Section } from '../components/section'
 import { NameInput } from './name-input'
@@ -48,32 +53,15 @@ const PluginList = styled.div`
   margin-top: 4em;
 `
 
-const MAX_DISPLAYED_ERROR_LENGTH = 240
-
-const describeError = (error: unknown): string => {
-  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-  const detail = raw.replace(/\s+/g, ' ').trim()
-  return detail.length > MAX_DISPLAYED_ERROR_LENGTH
-    ? `${detail.slice(0, MAX_DISPLAYED_ERROR_LENGTH - 3)}...`
-    : detail
-}
-
-const summarizeFailures = (failures: Array<{ name: string; error: unknown }>): string =>
-  failures
-    .map(({ name, error }) => {
-      const detail = describeError(error)
-      if (!name) return detail
-      return detail ? `${name}: ${detail}` : name
-    })
-    .filter(Boolean)
-    .join('; ')
-
 export const PluginConfig = (): React.ReactElement => {
   const { t } = useTranslation(['setting', 'others'])
 
   const plugins = useSelector((state: RootState) => state.plugins)
-  const autoUpdate = useSelector(
-    (state: RootState) => state?.config?.packageManager?.enableAutoUpdate ?? true,
+  // A startup auto-update may already be running when this page is opened.
+  const startupUpdateRunning = useSyncExternalStore(
+    subscribeStartupPluginUpdate,
+    isStartupPluginUpdateRunning,
+    isStartupPluginUpdateRunning,
   )
 
   const [checkingUpdate, setCheckingUpdate] = useState(false)
@@ -82,6 +70,9 @@ export const PluginConfig = (): React.ReactElement => {
   const [installingPluginNames, setInstallingPluginNames] = useState<string[]>([])
   const [updatingAll, setUpdatingAll] = useState(false)
   const [manuallyInstallStatus, setManuallyInstallStatus] = useState(0)
+
+  const checkingUpdateBusy = checkingUpdate || startupUpdateRunning
+  const npmWorkingBusy = npmWorking || startupUpdateRunning
 
   const batchOperationRef = useRef(false)
   const prevManuallyInstallStatus = useRef(manuallyInstallStatus)
@@ -139,7 +130,7 @@ export const PluginConfig = (): React.ReactElement => {
 
   const showGracefulRepairToast = useCallback(
     (packageName?: string, error?: unknown) => {
-      if (batchOperationRef.current) return
+      if (isStartupPluginUpdateRunning() || batchOperationRef.current) return
       const detail = describeError(error)
       const label = packageName ? `${packageName}: ` : ''
       window.toast(`${label}${detail || t('plugin-install-failed-message')}`, {
@@ -174,44 +165,10 @@ export const PluginConfig = (): React.ReactElement => {
   }, [])
 
   useEffect(() => {
-    const isNotif = config.get('packageManager.enablePluginCheck', true) && !autoUpdate
-
-    const handleAutoUpdate = async () => {
-      const failures: Array<{ name: string; error: unknown }> = []
-      setCheckingUpdate(true)
-      setNpmWorking(true)
-      batchOperationRef.current = true
-      try {
-        await pluginManager.getOutdatedPlugins(isNotif)
-        if (autoUpdate) {
-          const installedPlugins = pluginManager.getInstalledPlugins()
-          for (const plugin of installedPlugins) {
-            if (!plugin.isOutdated) continue
-            try {
-              await updatePlugin(plugin)
-            } catch (error) {
-              failures.push({ name: plugin.packageName, error })
-            }
-          }
-        }
-      } catch (error) {
-        failures.push({ name: '', error })
-      } finally {
-        batchOperationRef.current = false
-        setCheckingUpdate(false)
-        setNpmWorking(false)
-      }
-      if (failures.length > 0) {
-        reportFailure([summarizeFailures(failures)])
-      }
-    }
-
     pluginManager.on('installfailed', showGracefulRepairToast)
-    pluginManager.once('initialized', handleAutoUpdate)
 
     return () => {
       pluginManager.off('installfailed', showGracefulRepairToast)
-      pluginManager.off('initialized', handleAutoUpdate)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -347,20 +304,20 @@ export const PluginConfig = (): React.ReactElement => {
       <Section>
         <Control className="plugin-manage-control">
           <ButtonGroup fill>
-            <SettingButton onClick={checkUpdate} disabled={checkingUpdate}>
-              <FontAwesome name="refresh" spin={checkingUpdate} />
+            <SettingButton onClick={checkUpdate} disabled={checkingUpdateBusy}>
+              <FontAwesome name="refresh" spin={checkingUpdateBusy} />
               <span> {t('setting:Check Update')}</span>
             </SettingButton>
             <SettingButton
               onClick={handleUpdateAll}
-              disabled={npmWorking || checkingUpdate || !pluginManager.getUpdateStatus()}
+              disabled={npmWorkingBusy || checkingUpdateBusy || !pluginManager.getUpdateStatus()}
             >
               <FontAwesome name={updateStatusFAname} pulse={updatingAll} />
               <span> {t('setting:Update all')}</span>
             </SettingButton>
             <SettingButton
               onClick={handleInstallAll}
-              disabled={npmWorking || Object.keys(uninstalledPluginSettings).length === 0}
+              disabled={npmWorkingBusy || Object.keys(uninstalledPluginSettings).length === 0}
             >
               <FontAwesome name={installStatusFAname} pulse={installingAll} />
               <span> {t('setting:Install all')}</span>
@@ -400,7 +357,7 @@ export const PluginConfig = (): React.ReactElement => {
           <NameInput
             onInstall={handleInstallByName}
             status={manuallyInstallStatus}
-            npmWorking={npmWorking}
+            npmWorking={npmWorkingBusy}
           />
         </Control>
       </Section>
@@ -410,7 +367,7 @@ export const PluginConfig = (): React.ReactElement => {
           <PluginItem
             key={plugin.id}
             plugin={plugin}
-            npmWorking={npmWorking}
+            npmWorking={npmWorkingBusy}
             onUpdate={() => {
               void handleUpdate(plugin)
             }}
@@ -438,7 +395,7 @@ export const PluginConfig = (): React.ReactElement => {
               installable
               key={name}
               plugin={plugin}
-              npmWorking={npmWorking}
+              npmWorking={npmWorkingBusy}
               installing={installingPluginNames.includes(name)}
               onInstall={() => {
                 void handleInstallByName(name)

@@ -34,6 +34,9 @@ import { isEqual } from 'lodash'
 import { createServerReadyAction } from 'views/redux/actions'
 
 import { startBackgroundUpdateService } from './services/background-updates'
+import { startDownloadProgressService } from './services/download-progress'
+import { startPluginAutoUpdateService } from './services/plugin-auto-update'
+import { startSettingsConfigEvents } from './services/settings-config-events'
 import { gameRefreshPage, gameRefreshPageIgnoringCache, gameReload } from './services/utils'
 
 // Update server info
@@ -184,6 +187,12 @@ remote.getCurrentWindow().on('show', () => {
 // `window.reloadPlugin`/`gracefulResetPlugin`); requiring it synchronously here
 // keeps that hook ahead of the event.
 require('./services/plugin-manager')
+
+// Settings now mounts on first visit; these used to run as side effects of
+// loading that page, so start them with the rest of the renderer services.
+startSettingsConfigEvents()
+startDownloadProgressService()
+startPluginAutoUpdateService()
 
 // FCD / WctfDB refresh used to run when Settings → About mounted; keep it on the
 // startup path but delayed until after the first paint.

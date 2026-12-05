@@ -53,7 +53,12 @@ vi.doMock('@electron/remote', () => ({
   require: vi.fn(),
 }))
 
-vi.doMock('node-fetch', () => ({ default: vi.fn() }))
+vi.doMock('node-fetch', () => ({
+  default: vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ version: '2.0.0' }),
+  })),
+}))
 
 vi.doMock('views/env-parts/i18next', () => ({
   default: { t: (key: string) => key },
@@ -67,6 +72,8 @@ const { PluginManager } = await import('../index')
 const utils: typeof PluginUtils = await import('../utils')
 const store: typeof CreateStoreModule = await import('views/create-store')
 const mockDispatch = vi.mocked(store.dispatch)
+const fetchModule = await import('node-fetch')
+const mockedFetch = vi.mocked(fetchModule.default)
 const { reducer: pluginsReducer }: typeof PluginsReducerModule = await import('views/redux/plugins')
 
 const mockedStage = vi.mocked(utils.stagePluginPackage)
@@ -148,6 +155,7 @@ beforeEach(async () => {
   mockedRead.mockReset()
   mockedEnable.mockReset()
   mockedNotify.mockReset()
+  mockedFetch.mockClear()
   mockedUnload.mockImplementation((plugin) => plugin)
   mockedEnable.mockImplementation(async (plugin) => plugin)
   mockedRead.mockImplementation(async (pluginPath: string) => {
@@ -417,6 +425,23 @@ describe('PluginManager isolated lifecycle', () => {
     expect(mockedRead).toHaveBeenCalledWith(
       path.join(mockPluginNodeModules, '@scope', 'poi-plugin-scoped'),
       false,
+    )
+  })
+
+  it('marks newer local-registry versions as outdated and notifies', async () => {
+    const plugin = makePlugin('poi-plugin-a', { version: '1.0.0' })
+    mockPluginStore.plugins = [plugin]
+
+    const manager = new PluginManager()
+    await manager.getOutdatedPlugins(true)
+
+    expect(getStoredPlugin('poi-plugin-a')).toMatchObject({
+      isOutdated: true,
+      latestVersion: '2.0.0',
+    })
+    expect(vi.mocked(window.toast)).toHaveBeenCalledWith(
+      expect.stringContaining('poi-plugin-a'),
+      expect.objectContaining({ type: 'info' }),
     )
   })
 })

@@ -1,13 +1,12 @@
-import type { Updater } from 'lib/updater'
-
 import { ProgressBar, Intent } from '@blueprintjs/core'
-import * as remote from '@electron/remote'
-import { throttle } from 'lodash'
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
-
-const updater: Updater = remote.require('./lib/updater').updater
+import {
+  getDownloadProgress,
+  startDownloadProgressService,
+  subscribeDownloadProgress,
+} from 'views/services/download-progress'
 
 const Wrapper = styled.div`
   display: flex;
@@ -19,40 +18,19 @@ const Indicator = styled.div`
   margin-left: 1em;
 `
 
-interface ProgressState {
-  bytesPerSecond: number
-  percent: number
-  total: number
-  transferred: number
-  downloaded: boolean
-}
-
 export const DownloadProgress = () => {
   const { t } = useTranslation('setting')
-  const [state, setState] = useState<ProgressState>({
-    bytesPerSecond: 0,
-    percent: 0,
-    total: 0,
-    transferred: 0,
-    downloaded: false,
-  })
-
-  const updateProgress = useMemo(
-    () =>
-      throttle((progress: Omit<ProgressState, 'downloaded'>) => {
-        remote.getCurrentWindow().setProgressBar(progress.percent / 100)
-        setState((prev) => ({ ...prev, ...progress }))
-      }, 1500),
-    [],
+  // The service keeps the latest progress, so mounting this panel mid-download
+  // renders the current state instead of starting from 0.
+  const state = useSyncExternalStore(
+    subscribeDownloadProgress,
+    getDownloadProgress,
+    getDownloadProgress,
   )
 
   useEffect(() => {
-    updater.on('download-progress', (progress) => updateProgress(progress))
-    updater.on('update-downloaded', () => {
-      remote.getCurrentWindow().setProgressBar(-1)
-      setState((prev) => ({ ...prev, downloaded: true }))
-    })
-  }, [updateProgress])
+    startDownloadProgressService()
+  }, [])
 
   const { percent, downloaded, bytesPerSecond, transferred, total } = state
   const isFinished = percent >= 100
