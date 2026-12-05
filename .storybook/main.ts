@@ -21,6 +21,7 @@ const config: StorybookConfig = {
     reactDocgen: false,
   },
   viteFinal: async (viteConfig) => mergeConfig(viteConfig, getPoiViteConfig(rootDir)),
+  storySorts: [{ order: ['Foundation', 'Main', 'Ship', 'Chrome', 'Settings'] }],
 }
 
 export default config

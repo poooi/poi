@@ -23,6 +23,9 @@ ln -s ../skills .claude/skills              # macOS / Linux
 
 Reading `skills/<name>/SKILL.md` directly works regardless of whether the junction exists.
 
+For Storybook work, consult the [official Storybook skills](https://github.com/storybookjs/skills/tree/v11.0.2/skills).
+Use `write-stories` when adding stories and `test-stories` when updating their browser tests.
+
 | Skill                 | Load it when                                                                                                                                                                                                             |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `combat-mechanics`    | editing `views/utils/combat/**` or `views/utils/{aaci,oasw,aapb,sp_attack}.ts`; validating ship/equipment eligibility; "check game data", "new ships were added", "update combat conditions"                             |
