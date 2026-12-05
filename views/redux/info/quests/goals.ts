@@ -1,10 +1,10 @@
-import CSON from 'cson'
 import fs from 'fs'
 import { cloneDeep } from 'lodash'
 import path from 'path'
 
 import type { GoalKey, QuestGoalTable, QuestRecord, SubgoalRecord } from './types'
 
+import { loadCSON } from './cson'
 import { describeQuestGoals } from './description'
 
 /**
@@ -24,18 +24,60 @@ import { describeQuestGoals } from './description'
  */
 const questGoalsDir = path.join(ROOT, 'assets', 'data', 'quest_goal')
 const bundledPayloadPath = path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal.json')
+const compiledEntryPath = path.join(ROOT, 'views', 'env.js')
+
+interface BundledPayload {
+  data: unknown
+  version?: string
+}
 
 let bundledQuestGoals: QuestGoalTable | undefined
-let bundledVersion: string | undefined | null
+let bundledPayload: BundledPayload | null | undefined
+
+const isTable = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isQuestGoalTable = (value: unknown): value is QuestGoalTable =>
+  isTable(value) && Object.values(value).every((goal) => isTable(goal))
 
 /**
- * The bundled quest goal table: every `*.cson` in `assets/data/quest_goal/`, merged.
- * An unreadable directory degrades to an empty table, as a missing file always did;
- * a broken file is skipped on its own so it cannot take the rest of the table with
- * it. CSON *returns* parse errors instead of throwing them. `fcd/build.js` rejects
- * duplicate ids, so here the later file simply wins.
+ * The bundled fcd payload, read once for its `data` and its `meta.version`.
+ * `undefined` after a read failure, which keeps the cson fallback available.
  */
-function parseBundledQuestGoals(): QuestGoalTable {
+function readBundledPayload(): BundledPayload | undefined {
+  if (bundledPayload !== undefined) return bundledPayload ?? undefined
+  bundledPayload = null
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(bundledPayloadPath, 'utf-8'))
+    if (!isTable(parsed)) throw new Error('not a payload table')
+    const meta = parsed.meta
+    const version = isTable(meta) && typeof meta.version === 'string' ? meta.version : undefined
+    bundledPayload = { data: parsed.data, version }
+  } catch (e) {
+    console.warn('No bundled questgoal payload!', e instanceof Error ? e.message : String(e))
+  }
+  return bundledPayload ?? undefined
+}
+
+/**
+ * Compiled hosts carry `views/env.js` instead of the source tree (the same probe
+ * `index.html` uses) and ship the `questgoal.json` that `fcd/build.js` generates
+ * from the goal files. Reading it skips CSON and CoffeeScript on startup. Source
+ * runs keep reading the cson files, so a goal edit takes effect without first
+ * regenerating the payload.
+ */
+function shouldUseBundledPayload(): boolean {
+  return fs.existsSync(compiledEntryPath) && fs.existsSync(bundledPayloadPath)
+}
+
+/**
+ * The bundled quest goal table from `assets/data/quest_goal/*.cson`. An
+ * unreadable directory degrades to an empty table, as a missing file always
+ * did; a broken file is skipped on its own so it cannot take the rest of the
+ * table with it. CSON *returns* parse errors instead of throwing them.
+ * `fcd/build.js` rejects duplicate ids, so here the later file simply wins.
+ */
+function parseBundledQuestGoalFiles(): QuestGoalTable {
   let files: string[]
   try {
     files = fs
@@ -46,6 +88,7 @@ function parseBundledQuestGoals(): QuestGoalTable {
     console.warn('No quest goal data!', e instanceof Error ? e.message : String(e))
     return {}
   }
+  const CSON = loadCSON()
   const merged: QuestGoalTable = {}
   for (const file of files) {
     try {
@@ -68,6 +111,17 @@ function parseBundledQuestGoals(): QuestGoalTable {
   return merged
 }
 
+function parseBundledQuestGoals(): QuestGoalTable {
+  if (shouldUseBundledPayload()) {
+    const payload = readBundledPayload()
+    if (payload && isQuestGoalTable(payload.data)) {
+      // Fill in anything a hand-edited payload left out, as the source path does.
+      return describeQuestGoals(payload.data)
+    }
+  }
+  return parseBundledQuestGoalFiles()
+}
+
 export function loadBundledQuestGoals(): QuestGoalTable {
   if (!bundledQuestGoals) {
     bundledQuestGoals = parseBundledQuestGoals()
@@ -80,7 +134,7 @@ export function loadBundledQuestGoals(): QuestGoalTable {
 /** Only for tests — drops the parsed copies so the next load re-reads the files. */
 export function resetBundledQuestGoals(): void {
   bundledQuestGoals = undefined
-  bundledVersion = undefined
+  bundledPayload = undefined
 }
 
 /**
@@ -89,26 +143,7 @@ export function resetBundledQuestGoals(): void {
  * itself, which is what makes it a usable floor in `mergeQuestGoals`.
  */
 export function bundledQuestGoalsVersion(): string | undefined {
-  if (bundledVersion === undefined) {
-    bundledVersion = null
-    try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(bundledPayloadPath, 'utf-8'))
-      if (parsed && typeof parsed === 'object' && 'meta' in parsed) {
-        const meta = parsed.meta
-        if (
-          meta &&
-          typeof meta === 'object' &&
-          'version' in meta &&
-          typeof meta.version === 'string'
-        ) {
-          bundledVersion = meta.version
-        }
-      }
-    } catch (e) {
-      console.warn('No bundled questgoal payload!', e instanceof Error ? e.message : String(e))
-    }
-  }
-  return bundledVersion ?? undefined
+  return readBundledPayload()?.version
 }
 
 /**
