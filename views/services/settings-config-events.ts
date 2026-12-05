@@ -1,3 +1,6 @@
+import type { ChangeChannel } from 'lib/updater'
+
+import * as remote from '@electron/remote'
 import { ipcRenderer } from 'electron'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
@@ -57,6 +60,14 @@ export function startSettingsConfigEvents(): void {
         break
       case 'poi.shortcut.bosskey':
         ipcRenderer.send('refresh-shortcut')
+        break
+      case 'poi.update.beta':
+        if (process.platform !== 'linux') {
+          // Lazy: registering this listener must not load electron-updater.
+          const { changeChannel }: { changeChannel?: ChangeChannel } =
+            remote.require('./lib/updater')
+          changeChannel?.(value ? 'beta' : 'latest')
+        }
         break
       default:
     }

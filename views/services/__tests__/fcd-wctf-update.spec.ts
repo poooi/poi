@@ -46,6 +46,8 @@ vi.mock('glob', () => ({
 
 import {
   ensureWctfDbDirs,
+  isWctfUpdating,
+  resetWctfUpdateForTests,
   updateFcd,
   updateWctfDb,
   type FetchLike,
@@ -97,7 +99,9 @@ describe('updateFcd', () => {
 
 describe('updateWctfDb', () => {
   beforeEach(() => {
+    resetWctfUpdateForTests()
     installPackageMock.mockClear()
+    ensureDirMock.mockClear()
     readJSONMock.mockReset()
     readFileMock.mockReset()
     globSyncMock.mockReset()
@@ -113,6 +117,8 @@ describe('updateWctfDb', () => {
 
     await updateWctfDb(dispatch, { fetchImpl, version: '1.0.0' })
 
+    // Manual-first path: the update creates the prefix before installing.
+    expect(ensureDirMock).toHaveBeenCalledWith(join(APPDATA_PATH, 'wctf-db'))
     expect(installPackageMock).toHaveBeenCalledWith(
       'whocallsthefleet-database',
       '2.0.0',
@@ -146,6 +152,49 @@ describe('updateWctfDb', () => {
         payload: expect.objectContaining({ ships: { 2: { id: 2, name: 'fresh' } } }),
       }),
     )
+  })
+
+  it('serializes a manual force reload behind an in-flight background install', async () => {
+    let metaVersion = '1.0.0'
+    let storeVersion = '1.0.0'
+    readJSONMock.mockImplementation(async () => ({ version: metaVersion }))
+    readFileMock.mockResolvedValue(Buffer.from('{"id":3,"name":"db"}\n'))
+    globSyncMock.mockReturnValue([`${DB_FILE_PATH}/ships.nedb`])
+
+    let finishInstall!: () => void
+    installPackageMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishInstall = () => {
+            metaVersion = '2.0.0'
+            storeVersion = '2.0.0'
+            resolve()
+          }
+        }),
+    )
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom({ [LATEST_URL]: { version: '2.0.0' } })
+
+    const background = updateWctfDb(dispatch, { fetchImpl, version: () => storeVersion })
+    await vi.waitFor(() => expect(installPackageMock).toHaveBeenCalledTimes(1))
+    expect(isWctfUpdating()).toBe(true)
+
+    const manual = updateWctfDb(dispatch, {
+      fetchImpl,
+      version: () => storeVersion,
+      force: true,
+    })
+    // The manual reload waits for the background install instead of starting a
+    // second npm install on the same prefix.
+    expect(installPackageMock).toHaveBeenCalledTimes(1)
+
+    finishInstall()
+    await Promise.all([background, manual])
+
+    expect(installPackageMock).toHaveBeenCalledTimes(1)
+    expect(isWctfUpdating()).toBe(false)
+    // Background install load + manual force reload.
+    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('creates the local database directories', async () => {

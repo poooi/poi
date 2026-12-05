@@ -68,8 +68,12 @@ export interface FcdUpdateOptions {
 
 export interface WctfUpdateOptions {
   fetchImpl?: FetchLike
-  /** version carried by `state.wctf` */
-  version?: string
+  /**
+   * Version carried by `state.wctf`. Pass a getter when the value can change
+   * while this call is queued (e.g. a manual force-reload behind a background
+   * install) so it is read when the operation actually runs.
+   */
+  version?: string | (() => string)
   force?: boolean
 }
 
@@ -217,19 +221,56 @@ export async function ensureWctfDbDirs(): Promise<void> {
   await fs.ensureDir(join(WCTF_DB_ROOT, 'node_modules'))
 }
 
-/**
- * Ensure the local wctf-db directory, then install the latest package when the
- * installed or in-state version is behind the registry.
- */
-export async function updateWctfDb(
+let wctfQueue: Promise<unknown> = Promise.resolve()
+let pendingWctfUpdates = 0
+const wctfUpdatingListeners = new Set<() => void>()
+
+const notifyWctfUpdating = (): void => {
+  for (const listener of wctfUpdatingListeners) listener()
+}
+
+export const isWctfUpdating = (): boolean => pendingWctfUpdates > 0
+
+/** Lets the About button reflect a background install / queued manual reload. */
+export const subscribeWctfUpdating = (listener: () => void): (() => void) => {
+  wctfUpdatingListeners.add(listener)
+  return () => wctfUpdatingListeners.delete(listener)
+}
+
+const beginWctfUpdate = (): void => {
+  pendingWctfUpdates++
+  if (pendingWctfUpdates === 1) notifyWctfUpdating()
+}
+
+const endWctfUpdate = (): void => {
+  pendingWctfUpdates--
+  if (pendingWctfUpdates === 0) notifyWctfUpdating()
+}
+
+// Serialize installs/reloads for the shared wctf-db prefix. A manual force
+// reload queued behind a background install runs after it, not concurrently.
+const enqueueWctfUpdate = <T>(task: () => Promise<T>): Promise<T> => {
+  const next = wctfQueue.then(task, task)
+  wctfQueue = next.then(
+    () => undefined,
+    () => undefined,
+  )
+  return next
+}
+
+const resolveWctfVersion = (version: string | (() => string) | undefined): string =>
+  typeof version === 'function' ? version() : (version ?? '0.0.0')
+
+const runWctfDbUpdate = async (
   dispatch: WctfDispatch,
-  { fetchImpl = defaultFetch, version = '0.0.0', force = false }: WctfUpdateOptions = {},
-): Promise<void> {
+  { fetchImpl = defaultFetch, version, force = false }: WctfUpdateOptions,
+): Promise<void> => {
+  const currentVersion = resolveWctfVersion(version)
   let updateFlag = false
   const meta = await readWctfMeta()
 
   if (!meta) updateFlag = true
-  if (get(meta, 'version') !== version) updateFlag = true
+  if (get(meta, 'version') !== currentVersion) updateFlag = true
 
   const npmConfig = getNpmConfig(WCTF_DB_ROOT)
   const data = await fetchJSON<{ version?: string }>(
@@ -241,7 +282,7 @@ export async function updateWctfDb(
     console.warn("Can't find update info for wctf-db")
   }
 
-  updateFlag = updateFlag || get(data, 'version', version) !== version
+  updateFlag = updateFlag || get(data, 'version', currentVersion) !== currentVersion
 
   if (updateFlag) {
     try {
@@ -255,6 +296,35 @@ export async function updateWctfDb(
   } else {
     if (force) await loadWctfDb(dispatch)
     // eslint-disable-next-line no-console
-    console.log(`No update for wctf-db, current: ${version}, remote: ${get(data, 'version')}`)
+    console.log(
+      `No update for wctf-db, current: ${currentVersion}, remote: ${get(data, 'version')}`,
+    )
   }
+}
+
+/**
+ * Ensure the local wctf-db directory, then install the latest package when the
+ * installed or in-state version is behind the registry. Calls are serialized so
+ * a manual force-reload can safely wait for a background install on the same
+ * prefix.
+ */
+export function updateWctfDb(
+  dispatch: WctfDispatch,
+  options: WctfUpdateOptions = {},
+): Promise<void> {
+  beginWctfUpdate()
+  return enqueueWctfUpdate(async () => {
+    try {
+      await ensureWctfDbDirs()
+    } catch (error) {
+      console.error(error instanceof Error ? error.stack : error)
+    }
+    await runWctfDbUpdate(dispatch, options)
+  }).finally(endWctfUpdate)
+}
+
+export function resetWctfUpdateForTests(): void {
+  wctfQueue = Promise.resolve()
+  pendingWctfUpdates = 0
+  wctfUpdatingListeners.clear()
 }

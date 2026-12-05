@@ -1,10 +1,11 @@
 import { getStore, dispatch } from 'views/create-store'
-import { ensureWctfDbDirs, updateFcd, updateWctfDb } from 'views/services/fcd-wctf-update'
+import { updateFcd, updateWctfDb } from 'views/services/fcd-wctf-update'
 
 /**
  * Startup entry for the FCD / WctfDB refresh that used to be a side effect of
- * mounting Settings → About. It is scheduled after the first paint so it never
- * delays the initial panels, and it does not depend on Settings being opened.
+ * mounting Settings → About. It is started from the shell mount effect after the
+ * first paint and keeps its own delay, so it never delays the initial panels and
+ * does not depend on Settings being opened.
  */
 export const BACKGROUND_UPDATE_DELAY_MS = 5000
 
@@ -20,9 +21,8 @@ export async function runBackgroundUpdates(): Promise<void> {
       logFailure('fcd-update', error),
     ),
     (async () => {
-      await ensureWctfDbDirs()
       await updateWctfDb(dispatch, {
-        version: String(getStore('wctf.version') ?? '0.0.0'),
+        version: () => String(getStore('wctf.version') ?? '0.0.0'),
       })
     })().catch((error) => logFailure('wctf-db-update', error)),
   ])

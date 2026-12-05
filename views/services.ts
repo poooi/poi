@@ -33,7 +33,6 @@ import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 import { isEqual } from 'lodash'
 import { createServerReadyAction } from 'views/redux/actions'
 
-import { startBackgroundUpdateService } from './services/background-updates'
 import { startDownloadProgressService } from './services/download-progress'
 import { startPluginAutoUpdateService } from './services/plugin-auto-update'
 import { startSettingsConfigEvents } from './services/settings-config-events'
@@ -194,6 +193,5 @@ startSettingsConfigEvents()
 startDownloadProgressService()
 startPluginAutoUpdateService()
 
-// FCD / WctfDB refresh used to run when Settings → About mounted; keep it on the
-// startup path but delayed until after the first paint.
-startBackgroundUpdateService()
+// FCD / WctfDB refresh is started from the shell mount effect in views/app.tsx,
+// which anchors its delay to the actual first paint.

@@ -1,22 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { updateFcdMock, updateWctfDbMock, ensureWctfDbDirsMock, getStoreMock, dispatchMock } =
-  vi.hoisted(() => ({
-    updateFcdMock: vi.fn(() => Promise.resolve()),
-    updateWctfDbMock: vi.fn(() => Promise.resolve()),
-    ensureWctfDbDirsMock: vi.fn(() => Promise.resolve()),
-    getStoreMock: vi.fn((path?: string) => {
-      if (path === 'fcd.version') return { questgoal: '2024/01/01/00' }
-      if (path === 'wctf.version') return '1.2.3'
-      return undefined
-    }),
-    dispatchMock: vi.fn(),
-  }))
+const { updateFcdMock, updateWctfDbMock, getStoreMock, dispatchMock } = vi.hoisted(() => ({
+  updateFcdMock: vi.fn(() => Promise.resolve()),
+  updateWctfDbMock: vi.fn((_dispatch: unknown, _options: { version: () => string }) =>
+    Promise.resolve(),
+  ),
+  getStoreMock: vi.fn((path?: string) => {
+    if (path === 'fcd.version') return { questgoal: '2024/01/01/00' }
+    if (path === 'wctf.version') return '1.2.3'
+    return undefined
+  }),
+  dispatchMock: vi.fn(),
+}))
 
 vi.mock('views/services/fcd-wctf-update', () => ({
   updateFcd: updateFcdMock,
   updateWctfDb: updateWctfDbMock,
-  ensureWctfDbDirs: ensureWctfDbDirsMock,
 }))
 
 vi.mock('views/create-store', () => ({
@@ -39,7 +38,6 @@ describe('background update service', () => {
   beforeEach(() => {
     updateFcdMock.mockClear()
     updateWctfDbMock.mockClear()
-    ensureWctfDbDirsMock.mockClear()
     backgroundUpdates.resetBackgroundUpdateServiceForTests()
   })
 
@@ -49,8 +47,10 @@ describe('background update service', () => {
     expect(updateFcdMock).toHaveBeenCalledWith(dispatchMock, {
       version: { questgoal: '2024/01/01/00' },
     })
-    expect(ensureWctfDbDirsMock).toHaveBeenCalledTimes(1)
-    expect(updateWctfDbMock).toHaveBeenCalledWith(dispatchMock, { version: '1.2.3' })
+    expect(updateWctfDbMock).toHaveBeenCalledTimes(1)
+    const options = updateWctfDbMock.mock.calls[0]?.[1]
+    expect(typeof options?.version).toBe('function')
+    expect(options?.version()).toBe('1.2.3')
   })
 
   it('schedules the refresh after the configured delay and only once', async () => {
