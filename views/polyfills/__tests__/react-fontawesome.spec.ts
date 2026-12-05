@@ -36,9 +36,16 @@ const quoted = (source: string): string[] =>
  * choices stored in maps. New literal icons therefore fail this test when they
  * are not part of the eager subset, instead of silently pulling a full pack.
  */
-const collectHostIcons = (): { legacy: Set<string>; official: Map<string, string> } => {
+const collectHostIcons = (): {
+  legacy: Set<string>
+  official: Map<string, string>
+  statusLabelIcons: Set<string>
+  pluginButtonIcons: Set<string>
+} => {
   const legacy = new Set<string>()
   const official = new Map<string, string>()
+  const statusLabelIcons = new Set<string>()
+  const pluginButtonIcons = new Set<string>()
   const files = readdirSync(viewsRoot, { recursive: true })
     .map((file) => String(file))
     .filter(
@@ -70,7 +77,20 @@ const collectHostIcons = (): { legacy: Set<string>; official: Map<string, string
 
     // Static plugin-button icon choices such as updateStatusFAname.
     for (const line of source.split('\n')) {
-      if (line.includes('FAname')) quoted(line).forEach((name) => legacy.add(name))
+      if (!line.includes('FAname')) continue
+      quoted(line).forEach((name) => {
+        legacy.add(name)
+        pluginButtonIcons.add(name)
+      })
+    }
+
+    // The status label ICONS map is a literal record, not a JSX prop.
+    const statusLabelMap = source.match(/\bconst ICONS\b[^=]*=\s*\{([\s\S]*?)\n\}/)
+    if (statusLabelMap) {
+      for (const match of statusLabelMap[1].matchAll(/\[ShipLabelStatus\.[^\]]+\]:\s*'([^']+)'/g)) {
+        legacy.add(match[1])
+        statusLabelIcons.add(match[1])
+      }
     }
 
     // Static icon maps such as settings' TABS and the About links.
@@ -107,14 +127,16 @@ const collectHostIcons = (): { legacy: Set<string>; official: Map<string, string
     }
   }
 
-  return { legacy, official }
+  return { legacy, official, statusLabelIcons, pluginButtonIcons }
 }
 
 describe('core FontAwesome icons', () => {
   it('resolves and renders every static icon poi uses without loading a complete pack', () => {
-    const { legacy, official } = collectHostIcons()
+    const { legacy, official, statusLabelIcons, pluginButtonIcons } = collectHostIcons()
     expect(legacy.size).toBeGreaterThan(20)
     expect(official.size).toBeGreaterThan(5)
+    expect(statusLabelIcons.size).toBeGreaterThan(0)
+    expect(pluginButtonIcons.size).toBeGreaterThan(0)
 
     for (const name of legacy) {
       const [prefix, iconName] = shim(name)
@@ -144,6 +166,18 @@ describe('core FontAwesome icons', () => {
   })
 
   it('loads a cold icon and alias lazily while preserving a plugin override', () => {
+    const definitions: Record<string, unknown> = Reflect.get(library, 'definitions')
+    for (const prefix of ['fas', 'far', 'fab']) {
+      const map = definitions[prefix]
+      if (typeof map !== 'object' || map === null) throw new Error(`missing ${prefix} definitions`)
+      expect(Object.values(map).every((value) => Array.isArray(value))).toBe(true)
+    }
+    const fas = definitions['fas']
+    if (typeof fas !== 'object' || fas === null) throw new Error('missing fas definitions')
+    expect(Reflect.has(fas, 'dragon')).toBe(false)
+    expect(Object.keys(fas)).not.toContain('dragon')
+    expect(packLoaded('fas')).toBe(false)
+
     const pluginCoffee = {
       prefix: 'fas',
       iconName: 'coffee',
@@ -156,6 +190,9 @@ describe('core FontAwesome icons', () => {
     const dragon = findIconDefinition({ prefix: 'fas', iconName: 'dragon' })
     expect(dragon).toBeDefined()
     expect(packLoaded('fas')).toBe(true)
+    const loadedFas = Reflect.get(Reflect.get(library, 'definitions'), 'fas')
+    expect(Reflect.has(loadedFas, 'dragon')).toBe(true)
+    expect(Object.keys(loadedFas)).toContain('dragon')
 
     // v5/v6 alias lookup goes through the upstream alias table after the pack loads.
     expect(findIconDefinition({ prefix: 'fas', iconName: 'times' })?.iconName).toBe('xmark')

@@ -71,7 +71,7 @@ const pluginData = JSON.parse(
 const metadataIcons = Object.values(pluginData)
   .map((plugin) => plugin && plugin.icon)
   .filter((icon) => typeof icon === 'string')
-const hostRenders = [...legacyIcons, ...metadataIcons].every((name) =>
+const hostRenders = [...legacyIcons, ...metadataIcons, 'th-large'].every((name) =>
   rendersSvg(React.createElement(FontAwesome, { name })),
 )
 const packsBeforeCold = {
