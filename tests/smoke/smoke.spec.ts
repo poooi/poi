@@ -28,6 +28,36 @@ it('boots poi and opens a plugin backed by the host Redux store', async () => {
       })
       .toEqual({ tabDisplay: 'flex', decodedResource: true })
 
+    const startupCompatCache = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const keys = Object.keys(require.cache)
+        const normalized = keys.map((item) => item.split(String.fromCharCode(92)).join('/'))
+        const isPackEntry = (item) =>
+          (item.includes('/@fortawesome/free-solid-svg-icons/') ||
+            item.includes('/@fortawesome/free-regular-svg-icons/') ||
+            item.includes('/@fortawesome/free-brands-svg-icons/')) &&
+          item.endsWith('/index.js')
+        return {
+          reactBootstrap: normalized.some((item) => item.includes('/react-bootstrap/')),
+          fontAwesomePacks: normalized.filter(isPackEntry).length,
+        }
+      })()`,
+      returnByValue: true,
+    })
+    if (startupCompatCache.exceptionDetails) {
+      throw new Error(
+        startupCompatCache.exceptionDetails.exception?.description ??
+          startupCompatCache.exceptionDetails.text,
+      )
+    }
+    // Ordinary startup must not pull the plugin-compat packages or FontAwesome
+    // aggregate packs. Missing live host inputs (for example plugin metadata)
+    // fail here even if the static icon scan does not know about them.
+    expect(startupCompatCache.result.value).toEqual({
+      reactBootstrap: false,
+      fontAwesomePacks: 0,
+    })
+
     await page.getByRole('tab', { name: 'Smoke Fixture', exact: true }).click()
     await page.getByText('Resources: []', { exact: true }).waitFor()
 
