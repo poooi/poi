@@ -3,10 +3,17 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { library } from '@fortawesome/fontawesome-svg-core'
 import { faDiscord } from '@fortawesome/free-brands-svg-icons/faDiscord'
 import { faGithub } from '@fortawesome/free-brands-svg-icons/faGithub'
+import { faOdnoklassniki } from '@fortawesome/free-brands-svg-icons/faOdnoklassniki'
 import { faQq } from '@fortawesome/free-brands-svg-icons/faQq'
 import { faWeibo } from '@fortawesome/free-brands-svg-icons/faWeibo'
 import { faCircleDot as farCircleDot } from '@fortawesome/free-regular-svg-icons/faCircleDot'
+import { faCompass as farCompass } from '@fortawesome/free-regular-svg-icons/faCompass'
+import { faFaceSmile as farFaceSmile } from '@fortawesome/free-regular-svg-icons/faFaceSmile'
+import { faFileAudio as farFileAudio } from '@fortawesome/free-regular-svg-icons/faFileAudio'
+import { faImage as farImage } from '@fortawesome/free-regular-svg-icons/faImage'
+import { faSquareCheck as farSquareCheck } from '@fortawesome/free-regular-svg-icons/faSquareCheck'
 import { faTrashAlt as farTrashAlt } from '@fortawesome/free-regular-svg-icons/faTrashAlt'
+import { faAnchor } from '@fortawesome/free-solid-svg-icons/faAnchor'
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft'
 import { faAngleRight } from '@fortawesome/free-solid-svg-icons/faAngleRight'
 import { faAnglesUp } from '@fortawesome/free-solid-svg-icons/faAnglesUp'
@@ -16,22 +23,32 @@ import { faArrowsRotate } from '@fortawesome/free-solid-svg-icons/faArrowsRotate
 import { faBan } from '@fortawesome/free-solid-svg-icons/faBan'
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars'
 import { faBath } from '@fortawesome/free-solid-svg-icons/faBath'
+import { faBatteryThreeQuarters } from '@fortawesome/free-solid-svg-icons/faBatteryThreeQuarters'
+import { faBook } from '@fortawesome/free-solid-svg-icons/faBook'
 import { faBookmark } from '@fortawesome/free-solid-svg-icons/faBookmark'
+import { faCalculator } from '@fortawesome/free-solid-svg-icons/faCalculator'
 import { faCalendarDays } from '@fortawesome/free-solid-svg-icons/faCalendarDays'
+import { faChartPie } from '@fortawesome/free-solid-svg-icons/faChartPie'
 import { faCircleDot } from '@fortawesome/free-solid-svg-icons/faCircleDot'
+import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo'
 import { faCloudArrowDown } from '@fortawesome/free-solid-svg-icons/faCloudArrowDown'
 import { faDatabase } from '@fortawesome/free-solid-svg-icons/faDatabase'
 import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload'
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis'
 import { faFileLines } from '@fortawesome/free-solid-svg-icons/faFileLines'
 import { faFill } from '@fortawesome/free-solid-svg-icons/faFill'
+import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen'
 import { faGamepad } from '@fortawesome/free-solid-svg-icons/faGamepad'
 import { faGear } from '@fortawesome/free-solid-svg-icons/faGear'
+import { faHeart } from '@fortawesome/free-solid-svg-icons/faHeart'
 import { faHouse } from '@fortawesome/free-solid-svg-icons/faHouse'
 import { faInbox } from '@fortawesome/free-solid-svg-icons/faInbox'
+import { faIndent } from '@fortawesome/free-solid-svg-icons/faIndent'
 import { faIndustry } from '@fortawesome/free-solid-svg-icons/faIndustry'
+import { faLanguage } from '@fortawesome/free-solid-svg-icons/faLanguage'
 import { faLink } from '@fortawesome/free-solid-svg-icons/faLink'
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock'
+import { faMicrophone } from '@fortawesome/free-solid-svg-icons/faMicrophone'
 import { faPause } from '@fortawesome/free-solid-svg-icons/faPause'
 import { faPlaneDeparture } from '@fortawesome/free-solid-svg-icons/faPlaneDeparture'
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay'
@@ -40,10 +57,14 @@ import { faQuestion } from '@fortawesome/free-solid-svg-icons/faQuestion'
 import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons/faQuestionCircle'
 import { faReply } from '@fortawesome/free-solid-svg-icons/faReply'
 import { faRightLeft } from '@fortawesome/free-solid-svg-icons/faRightLeft'
+import { faRocket } from '@fortawesome/free-solid-svg-icons/faRocket'
 import { faRotate } from '@fortawesome/free-solid-svg-icons/faRotate'
+import { faShip } from '@fortawesome/free-solid-svg-icons/faShip'
 import { faSitemap } from '@fortawesome/free-solid-svg-icons/faSitemap'
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner'
 import { faStar } from '@fortawesome/free-solid-svg-icons/faStar'
+import { faTableCellsLarge } from '@fortawesome/free-solid-svg-icons/faTableCellsLarge'
+import { faTableList } from '@fortawesome/free-solid-svg-icons/faTableList'
 import { faTag } from '@fortawesome/free-solid-svg-icons/faTag'
 import { faTelevision } from '@fortawesome/free-solid-svg-icons/faTelevision'
 import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash'
@@ -114,6 +135,27 @@ const CORE_ICONS: IconDefinition[] = [
   faGithub,
   faQq,
   faWeibo,
+  faAnchor,
+  faBatteryThreeQuarters,
+  faBook,
+  faCalculator,
+  faChartPie,
+  faCircleInfo,
+  faFolderOpen,
+  faHeart,
+  faIndent,
+  faLanguage,
+  faMicrophone,
+  faRocket,
+  faShip,
+  faTableCellsLarge,
+  faTableList,
+  farCompass,
+  farFaceSmile,
+  farFileAudio,
+  farImage,
+  farSquareCheck,
+  faOdnoklassniki,
 ]
 
 library.add(...CORE_ICONS)
