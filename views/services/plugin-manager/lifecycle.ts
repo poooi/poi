@@ -5,7 +5,7 @@ import { Module } from 'module'
 import { join, sep } from 'path'
 import { pathToFileURL } from 'url'
 import { extendReducer } from 'views/create-store'
-import { config, ROOT } from 'views/env'
+import { APPDATA_PATH, config, ROOT } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import { normalizeURL } from 'views/utils/tools'
 
@@ -16,12 +16,24 @@ import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
 
+function ensureBabelHook(): void {
+  // Load the tiny hook module only when a plugin is actually enabled. The hook
+  // itself defers Babel Core until the first .es/.ts/.tsx plugin file.
+  require(join(ROOT, 'babel-hook'))({
+    ...require(join(ROOT, 'babel-register.config')),
+    cacheDir: join(APPDATA_PATH, 'babel-cache'),
+  })
+}
+
 const clearReducer = undefined
 
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
   if (plugin.needRollback) return plugin
   let pluginMain: Partial<Plugin>
   try {
+    // Resolve and load external plugin entries only after the source hook is
+    // registered: a legacy plugin may use .es as its main or import one.
+    ensureBabelHook()
     const resolved = require.resolve(plugin.pluginPath)
     let imported: Partial<Plugin>
     try {

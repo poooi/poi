@@ -61,5 +61,26 @@ it('boots poi and opens a plugin backed by the host Redux store', async () => {
     })
     expect(iconModules.result.value.paths).toBeLessThan(200)
     expect(iconModules.result.value.components).toBeLessThan(200)
+
+    // Compiled/packaged hosts and this JS-only plugin must never load Babel.
+    // Development still needs it to compile the host sources.
+    if (process.env.POI_SMOKE_TARGET !== 'dev') {
+      const babelCore = await cdp.send('Runtime.evaluate', {
+        expression: `Object.keys(require.cache).some((filename) => filename.split(String.fromCharCode(92)).join('/').includes('/@babel/core/'))`,
+        returnByValue: true,
+      })
+      if (babelCore.exceptionDetails) {
+        throw new Error(
+          babelCore.exceptionDetails.exception?.description ?? babelCore.exceptionDetails.text,
+        )
+      }
+      expect(babelCore.result.value).toBe(false)
+    }
+
+    // The fixture's main entry is JS. Loading its .es dependency now proves the
+    // lifecycle installed the lazy hook before the plugin was enabled. If that
+    // registration is removed, this require fails or the legacy export breaks.
+    await page.getByRole('button', { name: 'Load legacy .es', exact: true }).click()
+    await page.getByText('Legacy: lazy .es loaded', { exact: true }).waitFor()
   })
 })

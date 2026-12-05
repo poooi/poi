@@ -26,10 +26,15 @@ poi migrated to Babel 8 on 2026-07-16 (`docs/babel8-migration.md` has the full l
 
 - **`@babel/register` can never come back.** register@8 compiles in a `node:worker_threads`
   worker unconditionally, and Electron renderer processes cannot create Node workers
-  (`nodeIntegrationInWorker` does not help). poi registers the hook in renderers
-  (`views/env.ts`, `assets/js/plugin-preload.js`), so it uses the local in-process
-  `babel-hook.js` (pirates + `transformSync` + `@cspotcode/source-map-support`), fed by
+  (`nodeIntegrationInWorker` does not help). poi uses the local in-process `babel-hook.js`
+  (pirates + lazy `transformSync` + `@cspotcode/source-map-support`), fed by
   `babel-register.config.js` (`configFile`-based; options must stay simple / structured-cloneable-ish).
+- **The hook only loads Babel when a file actually needs compiling.** `index.html` and
+  `index.js` probe for the compiled entry instead of catching execution errors; the plugin
+  lifecycle installs the hook lazily before an external plugin loads, and
+  `assets/js/plugin-preload.js` does the same for detached windows. External plugin transforms
+  use a stable cache under `APPDATA_PATH/babel-cache`; compiled empty and JS-only starts must
+  not load `@babel/core`.
 - **`babel-plugin-styled-components` is shimmed** in `babel.config.js`
   (`styledComponentsBabel8Shim`): it no-ops `assertVersion(7)` and strips
   `inherits: syntax-jsx`. npm `overrides` in package.json align its `@babel/core` peer and

@@ -4,9 +4,12 @@ if (process.defaultApp && process.mainModule?.filename === 'electron') {
 }
 
 try {
-  require('./lib/cli')
-} catch (_e) {
-  require('./babel-hook')(require('./babel-register.config'))
+  // Probe for the compiled entry instead of treating any startup exception as
+  // "the source hook is missing". A runtime error in lib/cli must not install
+  // Babel and execute the entry a second time.
+  if (!require('fs').existsSync(require('path').join(__dirname, 'lib', 'cli.js'))) {
+    require('./babel-hook')(require('./babel-register.config'))
+  }
   require('./lib/cli')
 } finally {
   require('./app')
