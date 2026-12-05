@@ -1,4 +1,7 @@
-require('../babel-hook')(require('../babel-register.config'))
+// The renderer entry installs the source hook when it is actually needed; the
+// plugin lifecycle installs it before loading an external plugin. Compiled
+// host renders and standalone preloads therefore never load Babel themselves.
+
 // Must run before the first @blueprintjs/core or @blueprintjs/icons import.
 require('../lib/lazy-blueprint-icons')
 

@@ -40,7 +40,15 @@
       - this meant to last lifespan in case uncaught issues fallthough.
       - no tangible benefit bookkeeping function refs as this file **is** the entry and exit.
      */
-    require('./babel-hook')(require('./babel-register.config'));
+    /*
+      Probe the compiled entry instead of trying to execute it. A compiled
+      views/env.js exists in app_compiled and packaged builds; these need no
+      source hook. Requiring it inside try/catch would also catch a real runtime
+      error thrown by views/env and incorrectly reinstall Babel.
+     */
+    if (!require('fs').existsSync(require('path').join(__dirname, 'views', 'env.js'))) {
+      require('./babel-hook')(require('./babel-register.config'));
+    }
     require('./views/env');
   </script>
 </head>
