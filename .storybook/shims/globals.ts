@@ -2,6 +2,11 @@
  * Browser globals expected by renderer code that normally runs inside
  * Electron. This module must be imported before any component module.
  */
+import * as FontAwesomeCore from '@fortawesome/fontawesome-svg-core'
+import * as FreeBrands from '@fortawesome/free-brands-svg-icons'
+import * as FreeRegular from '@fortawesome/free-regular-svg-icons'
+import * as FreeSolid from '@fortawesome/free-solid-svg-icons'
+
 import mirrorData from '../../assets/data/mirror.json'
 import { installUpdateNetworkFixture } from './update-network'
 
@@ -81,10 +86,21 @@ interface StoryRequire {
   resolve: (specifier: string) => string
 }
 
+const storyModules: Record<string, unknown> = {
+  '@fortawesome/fontawesome-svg-core': FontAwesomeCore,
+  '@fortawesome/free-brands-svg-icons': FreeBrands,
+  '@fortawesome/free-regular-svg-icons': FreeRegular,
+  '@fortawesome/free-solid-svg-icons': FreeSolid,
+}
+
 const storyRequire: StoryRequire = Object.assign(
   (specifier: string): unknown => {
-    if (specifier.replace(/\\/g, '/').endsWith('assets/data/mirror.json')) {
+    const normalized = specifier.replace(/\\/g, '/')
+    if (normalized.endsWith('assets/data/mirror.json')) {
       return mirrorData
+    }
+    if (normalized in storyModules) {
+      return storyModules[normalized]
     }
     throw new Error(`[storybook] require('${specifier}') is not shimmed`)
   },
