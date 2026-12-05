@@ -9,6 +9,8 @@ import { faCircleDot as farCircleDot } from '@fortawesome/free-regular-svg-icons
 import { faTrashAlt as farTrashAlt } from '@fortawesome/free-regular-svg-icons/faTrashAlt'
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft'
 import { faAngleRight } from '@fortawesome/free-solid-svg-icons/faAngleRight'
+import { faAnglesUp } from '@fortawesome/free-solid-svg-icons/faAnglesUp'
+import { faAngleUp } from '@fortawesome/free-solid-svg-icons/faAngleUp'
 import { faArrowRight } from '@fortawesome/free-solid-svg-icons/faArrowRight'
 import { faArrowsRotate } from '@fortawesome/free-solid-svg-icons/faArrowsRotate'
 import { faBan } from '@fortawesome/free-solid-svg-icons/faBan'
@@ -64,6 +66,8 @@ import '@skagami/react-fontawesome/inject'
 const CORE_ICONS: IconDefinition[] = [
   faAngleLeft,
   faAngleRight,
+  faAngleUp,
+  faAnglesUp,
   faArrowRight,
   faArrowsRotate,
   faBan,
@@ -143,9 +147,27 @@ const aliasesOf = (icon: IconDefinition): string[] =>
     : []
 
 /**
- * Drop every definition that would overwrite an icon or alias that is already
- * registered. This is what keeps an explicit plugin `library.add()` override in
- * place when a lazy pack is loaded later.
+ * Keep the canonical name but drop aliases that an existing registration owns.
+ * A plugin overriding one alias (for example `coffee` on `mug-saucer`) must not
+ * hide the pack's canonical name or its other aliases.
+ */
+const withoutReservedAliases = (
+  icon: IconDefinition,
+  reserved: ReadonlySet<string>,
+): IconDefinition => {
+  const aliases = icon.icon[2]
+  if (!Array.isArray(aliases)) return icon
+
+  const kept = aliases.filter((alias) => typeof alias !== 'string' || !reserved.has(alias))
+  if (kept.length === aliases.length) return icon
+
+  return { ...icon, icon: [icon.icon[0], icon.icon[1], kept, icon.icon[3], icon.icon[4]] }
+}
+
+/**
+ * Drop only the names that are already registered. This is what keeps an
+ * explicit plugin `library.add()` override in place when a lazy pack is loaded
+ * later, while still adding the pack's non-overlapping names.
  */
 const collectMissing = (
   prefix: string,
@@ -157,12 +179,12 @@ const collectMissing = (
 
   for (const value of Object.values(pack)) {
     if (!isIconDefinition(value) || value.prefix !== prefix) continue
+    if (reserved.has(value.iconName) || missing[value.iconName]) continue
 
-    const names = [value.iconName, ...aliasesOf(value)]
-    if (names.some((name) => reserved.has(name))) continue
-
-    missing[value.iconName] = value
-    names.forEach((name) => reserved.add(name))
+    const icon = withoutReservedAliases(value, reserved)
+    missing[value.iconName] = icon
+    reserved.add(icon.iconName)
+    aliasesOf(icon).forEach((name) => reserved.add(name))
   }
 
   return missing
