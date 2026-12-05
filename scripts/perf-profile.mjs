@@ -411,14 +411,13 @@ export function validateDiagnosticProfile(evidence, { scenario } = {}) {
   if (!remote?.getGlobal?.calls) throw new Error('No remote.getGlobal attribution observed')
   const clone = evidence.cloneDeep
   // Step 1 can replace both cloneDeep traversals with a serialized snapshot
-  // through views/env-parts/remote-snapshot, so accept either attribution.
-  // remote.snapshot is computed from all synchronous IPC callers in the probe
-  // and does not depend on the summary's unstable top-20 caller ordering.
-  const serializedSnapshot = Boolean(remote.snapshot?.calls)
-  if (!clone?.categories?.config?.calls && !serializedSnapshot)
-    throw new Error('No cloneDeep(config) or serialized snapshot attribution observed')
-  if (!clone?.categories?.constant?.calls && !serializedSnapshot) {
-    throw new Error('No cloneDeep(constant) or serialized snapshot attribution observed')
+  // through views/env-parts/remote-snapshot. Attribute IPC calls by the
+  // initiating source so unrelated helper use cannot cover either path.
+  const snapshotSourceCalls = (source) => remote.snapshot?.sources?.[source]?.calls ?? 0
+  if (!clone?.categories?.config?.calls && !snapshotSourceCalls('config'))
+    throw new Error('No cloneDeep(config) or serialized config snapshot attribution observed')
+  if (!clone?.categories?.constant?.calls && !snapshotSourceCalls('constant')) {
+    throw new Error('No cloneDeep(constant) or serialized constant snapshot attribution observed')
   }
   if (!evidence.syncFs?.calls) throw new Error('No startup sync FS calls observed')
   if (!evidence.moduleCounts?.total || evidence.moduleCounts.total < 100) {
@@ -527,6 +526,16 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     },
     remote: {
       sendSync: { calls: 0, ms: 0, callers: {} },
+      snapshot: {
+        calls: 0,
+        ms: 0,
+        sources: {
+          config: { calls: 0, ms: 0 },
+          constant: { calls: 0, ms: 0 },
+          defaultLayout: { calls: 0, ms: 0 },
+          other: { calls: 0, ms: 0 },
+        },
+      },
       getGlobal: { calls: 0, ms: 0, byName: {}, callers: {} },
       require: { calls: 0, ms: 0, byId: {}, callers: {} },
     },
@@ -581,6 +590,32 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
     }
     return 'unknown'
   }
+  const snapshotSourceFromStack = (stack) => {
+    const lines = String(stack || '').split('\n')
+    let helperSeen = false
+    for (let index = 2; index < lines.length; index += 1) {
+      const line = lines[index]
+      if (/perf-profile|probe\.cjs|launcher\\index\.cjs|node:internal|electron\/js2c|@electron\/remote|node_modules\/(lodash|graceful-fs|fs-extra)\//.test(line)) {
+        continue
+      }
+      const match = line.match(/(?:\(|at )([^()]+?):\d+:\d+\)?$/)
+      if (!match) continue
+      const caller = normalize(match[1]).replace(/^file:\/\//, '')
+      if (!helperSeen) {
+        if (/(?:^|\/)views\/env-parts\/remote-snapshot\.[jt]s$/.test(caller)) {
+          helperSeen = true
+        }
+        continue
+      }
+      if (/(?:^|\/)views\/redux\/config(?:\/index)?\.[jt]s$/.test(caller)) return 'config'
+      if (/(?:^|\/)views\/env-parts\/const\.[jt]s$/.test(caller)) return 'constant'
+      if (/(?:^|\/)views\/components\/main\/(?:index|parts\/task-panel)\.[jt]sx?$/.test(caller)) {
+        return 'defaultLayout'
+      }
+      return 'other'
+    }
+    return null
+  }
   const classifyClone = (stack) => {
     const text = normalize(stack)
     if (/views\/redux\/config(?:\/index)?\.[jt]s/.test(text)) return 'config'
@@ -633,6 +668,15 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
           (state.remote.sendSync.callers[caller] = { calls: 0, ms: 0 })
         item.calls += 1
         item.ms += elapsed
+        const snapshotSource = snapshotSourceFromStack(stack)
+        if (snapshotSource) {
+          const snapshot = state.remote.snapshot
+          snapshot.calls += 1
+          snapshot.ms += elapsed
+          const source = snapshot.sources[snapshotSource]
+          source.calls += 1
+          source.ms += elapsed
+        }
       }
     }
   }
@@ -1120,17 +1164,6 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         (!state.visible || state.visible >= stages.views_services.end - 0.5),
     )
     const uncoveredMs = visibleFromStart == null ? null : visibleFromStart - sequentialMs
-    const snapshotIpc = Object.entries(state.remote.sendSync.callers).reduce(
-      (total, [caller, item]) => {
-        if (!/(?:^|\/)views\/env-parts\/remote-snapshot\.[jt]s$/.test(caller)) {
-          return total
-        }
-        total.calls += item.calls || 0
-        total.ms += item.ms || 0
-        return total
-      },
-      { calls: 0, ms: 0 },
-    )
     const stageAudit = {
       probeStart: state.start,
       visible: state.visible,
@@ -1186,9 +1219,9 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 20),
       remote: {
-        // Deterministic helper attribution: unlike the top-20 caller lists,
-        // this stays available when the snapshot path has no cloneDeep calls.
-        snapshot: snapshotIpc,
+        // Counted from synchronous IPC calls, attributed to the source that
+        // initiated remote-snapshot rather than just its helper frame.
+        snapshot: state.remote.snapshot,
         sendSync: {
           calls: state.remote.sendSync.calls,
           ms: state.remote.sendSync.ms,
