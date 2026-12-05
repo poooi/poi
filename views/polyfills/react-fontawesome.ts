@@ -160,7 +160,9 @@ const CORE_ICONS: IconDefinition[] = [
 
 library.add(...CORE_ICONS)
 
-type Definitions = Record<string, Record<string, IconDefinition>>
+type IconTuple = IconDefinition['icon']
+type PrefixDefinitions = Record<string, IconTuple>
+type Definitions = Record<string, PrefixDefinitions>
 
 type PackLoader = () => Record<string, unknown>
 
@@ -170,8 +172,23 @@ const PACK_LOADERS: Record<string, PackLoader> = {
   fab: () => require('@fortawesome/free-brands-svg-icons'),
 }
 
-const isDefinitions = (value: unknown): value is Definitions =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// library.definitions stores the icon tuple itself, not the IconDefinition wrapper.
+const isIconTuple = (value: unknown): value is IconTuple =>
+  Array.isArray(value) &&
+  value.length >= 5 &&
+  typeof value[0] === 'number' &&
+  typeof value[1] === 'number' &&
+  Array.isArray(value[2]) &&
+  typeof value[3] === 'string' &&
+  (typeof value[4] === 'string' || Array.isArray(value[4]))
+
+const isPrefixDefinitions = (value: unknown): value is PrefixDefinitions =>
+  isRecord(value) && Object.values(value).every(isIconTuple)
+
+const isDefinitions = (value: unknown): value is Definitions => isRecord(value)
 
 const isIconDefinition = (value: unknown): value is IconDefinition =>
   typeof value === 'object' &&
@@ -213,7 +230,7 @@ const withoutReservedAliases = (
  */
 const collectMissing = (
   prefix: string,
-  registered: Record<string, IconDefinition>,
+  registered: PrefixDefinitions,
   pack: Record<string, unknown>,
 ): Record<string, IconDefinition> => {
   const missing: Record<string, IconDefinition> = {}
@@ -232,7 +249,7 @@ const collectMissing = (
   return missing
 }
 
-const installLazyPacks = (definitions: Definitions): void => {
+const installLazyPacks = (definitions: Definitions): boolean => {
   const loaded = new Set<string>()
   const loading = new Set<string>()
 
@@ -257,7 +274,7 @@ const installLazyPacks = (definitions: Definitions): void => {
     }
   }
 
-  const prefixProxy = (prefix: string): Record<string, IconDefinition> => {
+  const prefixProxy = (prefix: string): PrefixDefinitions => {
     if (!definitions[prefix]) definitions[prefix] = {}
 
     return new Proxy(definitions[prefix], {
@@ -268,9 +285,6 @@ const installLazyPacks = (definitions: Definitions): void => {
         return Reflect.get(definitions[prefix], property, definitions[prefix])
       },
       has(_target, property) {
-        if (typeof property === 'string' && !(property in definitions[prefix])) {
-          loadPack(prefix)
-        }
         return Reflect.has(definitions[prefix], property)
       },
       ownKeys() {
@@ -298,18 +312,29 @@ const installLazyPacks = (definitions: Definitions): void => {
     },
   })
 
-  Reflect.set(library, 'definitions', proxy)
+  if (!Reflect.set(library, 'definitions', proxy)) return false
+  return Reflect.get(library, 'definitions') === proxy
 }
 
-const definitions: unknown = Reflect.get(library, 'definitions')
-if (isDefinitions(definitions) && typeof Reflect.get(library, 'add') === 'function') {
-  installLazyPacks(definitions)
-} else {
-  // A future FontAwesome release might stop exposing the definitions table.
-  // Fall back to the old eager behaviour rather than breaking icon rendering.
+const registerEagerPacks = (): void => {
   library.add(
     require('@fortawesome/free-solid-svg-icons').fas,
     require('@fortawesome/free-regular-svg-icons').far,
     require('@fortawesome/free-brands-svg-icons').fab,
   )
+}
+
+const definitions: unknown = Reflect.get(library, 'definitions')
+const hasCoreShape =
+  isDefinitions(definitions) &&
+  Object.keys(PACK_LOADERS).every((prefix) => isPrefixDefinitions(definitions[prefix]))
+
+if (!hasCoreShape || typeof Reflect.get(library, 'add') !== 'function') {
+  // A future FontAwesome release might change the internal table. Fall back to
+  // the old eager registration rather than breaking icon rendering.
+  registerEagerPacks()
+} else if (!installLazyPacks(definitions)) {
+  // Proxy installation is part of the contract; if the runtime refuses it,
+  // use the same eager fallback instead of pretending lazy mode is active.
+  registerEagerPacks()
 }
