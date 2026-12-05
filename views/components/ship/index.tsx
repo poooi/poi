@@ -73,28 +73,30 @@ const ShipViewSwitchButton = ({
   )
 }
 
-const fleetShipViewDataSelectorFactory = memoizeId((fleetId: number) =>
-  createSelector(
-    [
-      fleetShipsIdSelectorFactory(fleetId),
-      fleetShipsDataWithEscapeSelectorFactory(fleetId),
-      (state: RootState) => state?.sortie?.spAttackCount,
-      (state: RootState) => state?.info?.useitems?.[95]?.api_count,
-      (state: RootState) => state?.sortie?.combinedFlag,
-    ],
-    (shipsId, shipsData, spAttackCount, submarineSupplyCount, combinedFlag) => ({
-      shipsId,
-      isSpAttack: isSpAttackAvailable(
-        (shipsData ?? []).map(([ship, $ship]) => ({ ...$ship, ...ship })),
-        {
-          spAttackCount: spAttackCount ?? {},
-          submarineSupplyCount: submarineSupplyCount ?? 0,
-          combinedFlag: combinedFlag != null ? Boolean(combinedFlag) : undefined,
-          fleetId,
-        },
-      ),
-    }),
-  ),
+const fleetShipViewDataSelectorFactory = memoizeId(
+  (fleetId: number) =>
+    createSelector(
+      [
+        fleetShipsIdSelectorFactory(fleetId),
+        fleetShipsDataWithEscapeSelectorFactory(fleetId),
+        (state: RootState) => state?.sortie?.spAttackCount,
+        (state: RootState) => state?.info?.useitems?.[95]?.api_count,
+        (state: RootState) => state?.sortie?.combinedFlag,
+      ],
+      (shipsId, shipsData, spAttackCount, submarineSupplyCount, combinedFlag) => ({
+        shipsId,
+        isSpAttack: isSpAttackAvailable(
+          (shipsData ?? []).map(([ship, $ship]) => ({ ...$ship, ...ship })),
+          {
+            spAttackCount: spAttackCount ?? {},
+            submarineSupplyCount: submarineSupplyCount ?? 0,
+            combinedFlag: combinedFlag != null ? Boolean(combinedFlag) : undefined,
+            fleetId,
+          },
+        ),
+      }),
+    ),
+  { clearOn: ['ships'] },
 )
 
 const FleetShipView = ({

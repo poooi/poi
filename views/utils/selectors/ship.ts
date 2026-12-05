@@ -26,8 +26,12 @@ function sortieShipIds(fleet: FleetsState | undefined, sortieStatus: SortieState
   )
 }
 
+export function isEscaped(shipId: number, sortieShipIds: number[], escapedPos: number[]): boolean {
+  return shipId > 0 && escapedPos.some((pos) => sortieShipIds[pos] === shipId)
+}
+
 // Selector for all ship ids that in sortie, including the -1 placeholders
-const sortieShipIdSelector = arrayResultWrapper(
+export const sortieShipIdSelector = arrayResultWrapper(
   createSelector(
     [
       (state: EscapeStatusState) => state.info.fleets, // we need the -1 placeholder here because escapedPos is by index
@@ -40,8 +44,7 @@ const sortieShipIdSelector = arrayResultWrapper(
 export const escapeStatusSelectorFactory = memoizeId((shipId: number) =>
   createSelector(
     [sortieShipIdSelector, (state: EscapeStatusState) => state.sortie.escapedPos],
-    (sortieShipIds, escapedPos) =>
-      shipId > 0 && escapedPos.some((pos) => sortieShipIds[pos] === shipId),
+    (sortieShipIds, escapedPos) => isEscaped(shipId, sortieShipIds, escapedPos),
   ),
 )
 

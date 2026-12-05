@@ -17,7 +17,7 @@ import {
   fleetShipsIdSelectorFactory,
   inRepairShipsIdSelector,
 } from './fleet'
-import { escapeStatusSelectorFactory, shipDataSelectorFactory } from './ship'
+import { isEscaped, shipDataSelectorFactory, sortieShipIdSelector } from './ship'
 
 type FleetShipsState = { info: { fleets: FleetsState; ships: ShipsState } }
 type FleetShipsDataState = FleetShipsState & { const: ConstState }
@@ -80,11 +80,11 @@ export const fleetShipsDataSelectorFactory = memoizeId(
         [
           fleetShipsIdSelectorFactory(fleetId),
           (state: FleetShipsDataState) => state.info.ships,
-          (state: FleetShipsDataState) => state.const,
+          (state: FleetShipsDataState) => state.const.$ships,
         ],
-        (fleetShipsId, ships, constState) => {
+        (fleetShipsId, ships, $ships) => {
           if (!fleetShipsId) return
-          const shipState = { info: { ships }, const: constState }
+          const shipState = { info: { ships }, const: { $ships } }
           return fleetShipsId.map((shipId) => shipDataSelectorFactory(shipId)(shipState))
         },
       ),
@@ -102,11 +102,11 @@ export const fleetShipsEquipDataSelectorFactory = memoizeId(
           fleetShipsIdSelectorFactory(fleetId),
           (state: FleetShipsEquipDataState) => state.info.ships,
           (state: FleetShipsEquipDataState) => state.info.equips,
-          (state: FleetShipsEquipDataState) => state.const,
+          (state: FleetShipsEquipDataState) => state.const.$equips,
         ],
-        (fleetShipsId, ships, equips, constState) => {
+        (fleetShipsId, ships, equips, $equips) => {
           if (!fleetShipsId) return
-          const shipState = { info: { ships, equips }, const: constState }
+          const shipState = { info: { ships, equips }, const: { $equips } }
           return fleetShipsId.map((shipId) => shipEquipDataSelectorFactory(shipId)(shipState))
         },
       ),
@@ -121,18 +121,16 @@ export const fleetShipsDataWithEscapeSelectorFactory = memoizeId(
       createSelector(
         [
           fleetShipsIdSelectorFactory(fleetId),
-          (state: FleetShipsEscapeState) => state.info.fleets,
           (state: FleetShipsEscapeState) => state.info.ships,
-          (state: FleetShipsEscapeState) => state.const,
-          (state: FleetShipsEscapeState) => state.sortie.sortieStatus,
+          (state: FleetShipsEscapeState) => state.const.$ships,
+          sortieShipIdSelector,
           (state: FleetShipsEscapeState) => state.sortie.escapedPos,
         ],
-        (fleetShipsId, fleets, ships, constState, sortieStatus, escapedPos) => {
+        (fleetShipsId, ships, $ships, sortieShipIds, escapedPos) => {
           if (!fleetShipsId) return
-          const escapeState = { info: { fleets }, sortie: { sortieStatus, escapedPos } }
-          const shipState = { info: { ships }, const: constState }
+          const shipState = { info: { ships }, const: { $ships } }
           return fleetShipsId
-            .filter((shipId) => !escapeStatusSelectorFactory(shipId)(escapeState))
+            .filter((shipId) => !isEscaped(shipId, sortieShipIds, escapedPos))
             .map((shipId) => shipDataSelectorFactory(shipId)(shipState))
             .filter((data): data is ShipData => data !== undefined)
         },
@@ -147,19 +145,17 @@ export const fleetShipsEquipDataWithEscapeSelectorFactory = memoizeId(
       createSelector(
         [
           fleetShipsIdSelectorFactory(fleetId),
-          (state: FleetShipsEquipEscapeState) => state.info.fleets,
           (state: FleetShipsEquipEscapeState) => state.info.ships,
           (state: FleetShipsEquipEscapeState) => state.info.equips,
-          (state: FleetShipsEquipEscapeState) => state.const,
-          (state: FleetShipsEquipEscapeState) => state.sortie.sortieStatus,
+          (state: FleetShipsEquipEscapeState) => state.const.$equips,
+          sortieShipIdSelector,
           (state: FleetShipsEquipEscapeState) => state.sortie.escapedPos,
         ],
-        (fleetShipsId, fleets, ships, equips, constState, sortieStatus, escapedPos) => {
+        (fleetShipsId, ships, equips, $equips, sortieShipIds, escapedPos) => {
           if (!fleetShipsId) return
-          const escapeState = { info: { fleets }, sortie: { sortieStatus, escapedPos } }
-          const shipState = { info: { ships, equips }, const: constState }
+          const shipState = { info: { ships, equips }, const: { $equips } }
           return fleetShipsId
-            .filter((shipId) => !escapeStatusSelectorFactory(shipId)(escapeState))
+            .filter((shipId) => !isEscaped(shipId, sortieShipIds, escapedPos))
             .map((shipId) => shipEquipDataSelectorFactory(shipId)(shipState))
             .filter((data): data is (EquipDataWithOnslot | undefined)[] => data !== undefined)
         },
