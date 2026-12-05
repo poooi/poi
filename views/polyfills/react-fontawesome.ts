@@ -176,18 +176,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // library.definitions stores the icon tuple itself, not the IconDefinition wrapper.
-const isIconTuple = (value: unknown): value is IconTuple =>
-  Array.isArray(value) &&
-  value.length >= 5 &&
-  typeof value[0] === 'number' &&
-  typeof value[1] === 'number' &&
-  Array.isArray(value[2]) &&
-  typeof value[3] === 'string' &&
-  (typeof value[4] === 'string' || Array.isArray(value[4]))
-
-const isPrefixDefinitions = (value: unknown): value is PrefixDefinitions =>
-  isRecord(value) && Object.values(value).every(isIconTuple)
-
 const isDefinitions = (value: unknown): value is Definitions => isRecord(value)
 
 const isIconDefinition = (value: unknown): value is IconDefinition =>
@@ -325,11 +313,19 @@ const registerEagerPacks = (): void => {
 }
 
 const definitions: unknown = Reflect.get(library, 'definitions')
+const registeredSamples: Array<[string, IconDefinition]> = [
+  ['fas', faStar],
+  ['far', farTrashAlt],
+  ['fab', faDiscord],
+]
 const hasCoreShape =
   isDefinitions(definitions) &&
-  Object.keys(PACK_LOADERS).every((prefix) => isPrefixDefinitions(definitions[prefix]))
+  registeredSamples.every(([prefix, icon]) => {
+    const map = definitions[prefix]
+    return isRecord(map) && map[icon.iconName] === icon.icon
+  })
 
-if (!hasCoreShape || typeof Reflect.get(library, 'add') !== 'function') {
+if (!hasCoreShape) {
   // A future FontAwesome release might change the internal table. Fall back to
   // the old eager registration rather than breaking icon rendering.
   registerEagerPacks()
