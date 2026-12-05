@@ -76,6 +76,8 @@ The upper percentiles both select the largest of three observations. In S3 the i
 
 After target GC in S3, the preload-only renderer had a 9.7 MiB JS heap, 16 DOM nodes and 3 JS event listeners. The renderer that imported `views/env` had a 37.7 MiB JS heap, 21 nodes and 8 listeners.
 
+Two additional S3 launches reused the same application profile after a discarded warm-up. All 12 plugin files retained their modification times. Both launches loaded `@babel/core`, and the baseline produced zero Babel transform-cache files. Chromium produced four code-cache files, which do not establish a Babel or Node compile-cache hit.
+
 ### S4 · API dispatch, persistence and focus
 
 Each of two launches restored the S2 roster, idled for 10 seconds and collected the main renderer heap before applying stress. Each launch dispatched three batches of 12 API responses. The ship roster reached 340 and fell to 260, and the equipment inventory reached 1,400 and fell to 1,000. Each 5.4-second quiet interval produced one observed `_storeCache` write.
@@ -92,3 +94,50 @@ Each of two launches restored the S2 roster, idled for 10 seconds and collected 
 | Window focus switches / resulting main-window resize events | 10 / 5 | 10 / 5 |
 
 The storage measurement covers the synchronous `localStorage.setItem` call on the renderer thread. Chromium controls subsequent disk persistence. The long-task observer includes the dispatch burst. The post-stress heap grew by 1.16 MiB and 1.53 MiB on the same renderer PID within each run.
+
+In a separate focus-only run, all five returns to the main window triggered a synchronous resize event followed by a write to the custom stylesheet link. The median resize dispatch took 6.1 ms. From its return to the final stylesheet update in the theme handler, the median interval was 0.1 ms.
+
+### Compiled A/A control
+
+Ten S1 pairs compared two directories containing the same reference build, using fresh profiles. Each build ran first in five pairs. The median within-pair difference from spawn to six panels was **+20.0 ms (+0.96%)**. The conservative 95% interval spanned **−269.1 to +159.9 ms**. Five differences were positive and five negative (two-sided sign test, p = 1.0). The median paired difference in the main renderer's T2 JS heap was +0.13 MiB. This control measures variation between repeated launches of unchanged application code.
+
+### Startup attribution
+
+For each scenario, a diagnostic launcher opened the reference ASAR in Electron 44.11.5 after one discarded startup. It installed a main-process probe before the application entry and a frame preload before the document scripts. The renderer froze its counters when all six panels appeared. Each cell below is one instrumented observation in milliseconds, with its share of that run's spawn-to-visible time in parentheses.
+
+| Stage | S1 | S2 | S3 | S4 |
+| --- | ---: | ---: | ---: | ---: |
+| Spawn to renderer preload | 758 (43%) | 858 (45%) | 861 (46%) | 800 (44%) |
+| Preload to first `views/env` require | 101 (6%) | 114 (6%) | 105 (6%) | 88 (5%) |
+| `views/env` | 460 (26%) | 503 (27%) | 472 (25%) | 502 (28%) |
+| `views/app` | 117 (7%) | 111 (6%) | 117 (6%) | 119 (7%) |
+| `views/services` | 10 (1%) | 10 (1%) | 11 (1%) | 8 (<1%) |
+| Services loaded to six visible panels | 288 (17%) | 285 (15%) | 303 (16%) | 299 (16%) |
+
+The S1 `views/env` require included 200 ms in `./polyfills/blueprint-measurement`, including 199 ms in `@blueprintjs/core`. The raw records rank the 20 slowest requires by inclusive duration. Nested require times overlap.
+
+| Main renderer work up to six panels | S1 | S2 | S3 | S4 |
+| --- | ---: | ---: | ---: | ---: |
+| Synchronous IPC, calls / ms | 737 / 64.1 | 832 / 67.7 | 745 / 60.8 | 991 / 73.7 |
+| `remote.getGlobal`, calls / ms | 12 / 2.7 | 60 / 13.7 | 12 / 2.2 | 60 / 11.1 |
+| Config clone, ms | 33.3 | 31.1 | 32.7 | 42.1 |
+| Constants clone, ms | 8.9 | 7.3 | 7.8 | 7.0 |
+| Wrapped synchronous FS operations, calls / ms | 16,000 / 50.9 | 15,992 / 67.2 | 16,000 / 58.1 | 16,053 / 59.1 |
+| `_storeCache` read, ms | 0.14 | 7.63 | 0.14 | 7.30 |
+| Populated `_storeCache` parse, ms | — | 6.07 | — | 5.98 |
+
+Each renderer made one observed store read. S2 and S4 each parsed the populated cache once. Clone times include synchronous remote calls, and FS hooks count nested JavaScript API calls. The rows therefore describe overlapping work.
+
+## Reproducing the measurements
+
+Use the repository's Node version and install dependencies with `npm ci`. Build a compiled app with `npx gulp build`. For a packaged run, also build an unpacked distribution with `npx electron-builder --dir --config electron-builder.config.js` and point `POI_PACKAGED_BIN` at its runnable executable. Use an unlocked graphical session for S4.
+
+```sh
+node scripts/perf-baseline.mjs --target=packaged --scenario=all --runs=3
+node scripts/perf-baseline.mjs --target=packaged --scenario=S3 --cache=warm --runs=3
+node scripts/perf-baseline.mjs --target=packaged --scenario=S2 --mode=profile --runs=1
+node scripts/perf-baseline.mjs --baseline=compiled:build-a/app_compiled \
+  --candidate=compiled:build-b/app_compiled --scenario=S1 --pairs=10
+```
+
+The default output is a new temporary directory. `visible.csv` contains the observations from spawn to first visibility. `runs.json` contains individual process and target samples, and `summary.json` includes percentiles and paired statistics. Use comparable builds in the same batch to assess a change. The absolute times above describe this reference machine.
