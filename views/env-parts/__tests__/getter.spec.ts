@@ -1,6 +1,8 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { storeState, getStore, configGet, observed } = vi.hoisted(() => {
+const { storeState, getStore, configGet, store, subscribers, notify } = vi.hoisted(() => {
   const state: {
     info: { ships: Record<string, unknown>; equips: Record<string, unknown> }
     const: { $ships: Record<string, unknown>; $equips: Record<string, unknown> }
@@ -18,13 +20,27 @@ const { storeState, getStore, configGet, observed } = vi.hoisted(() => {
     }
     return current
   }
-  const getStore = vi.fn((path?: string) => (path ? readPath(state, path) : state))
+  const getStore = (path?: string) => (path ? readPath(state, path) : state)
   const configGet = vi.fn((_path: string, fallback: unknown) => fallback)
+  const subscribers = new Set<() => void>()
+  const store = {
+    dispatch: vi.fn(),
+    getState: () => state,
+    subscribe: (listener: () => void) => {
+      subscribers.add(listener)
+      return () => subscribers.delete(listener)
+    },
+  }
+  const notify = () => {
+    for (const listener of [...subscribers]) listener()
+  }
   return {
     storeState: state,
     getStore,
     configGet,
-    observed: [] as unknown[],
+    store,
+    subscribers,
+    notify,
   }
 })
 
@@ -33,15 +49,8 @@ vi.mock('@electron/remote', () => ({
 }))
 
 vi.mock('views/create-store', () => ({
-  store: { getState: () => storeState },
+  store,
   getStore,
-}))
-
-vi.mock('redux-observers', () => ({
-  observer: (selector: unknown, callback: unknown) => ({ selector, callback }),
-  observe: (_store: unknown, observers: unknown[]) => {
-    observed.push(...observers)
-  },
 }))
 
 vi.mock('../config', () => ({
@@ -58,6 +67,23 @@ vi.mock('../ipc', () => ({
 
 const frozen = <T extends object>(value: T): T => Object.freeze(value)
 
+const forceGcValue: unknown = (() => {
+  setFlagsFromString('--expose-gc')
+  return runInNewContext('gc')
+})()
+
+const forceGc = () => {
+  if (typeof forceGcValue !== 'function') throw new Error('gc is unavailable')
+  Reflect.apply(forceGcValue, undefined, [])
+}
+
+const collectGarbage = async () => {
+  for (let index = 0; index < 5; index += 1) {
+    forceGc()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
 async function loadGetter() {
   await import('../getter')
 }
@@ -66,7 +92,7 @@ describe('legacy roster getters', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
-    observed.length = 0
+    subscribers.clear()
     storeState.info = { ships: {}, equips: {} }
     storeState.const = { $ships: {}, $equips: {} }
     storeState.layout = { webview: { width: 1200 } }
@@ -113,6 +139,7 @@ describe('legacy roster getters', () => {
 
     storeState.info.ships = frozen({ 1: { api_id: 1, api_ship_id: 11, api_nowhp: 8 } })
     storeState.info.equips = frozen({ 2: { api_id: 2, api_slotitem_id: 42, api_level: 7 } })
+    notify()
 
     const newShips = window._ships
     const newEquips = window._slotitems
@@ -142,5 +169,90 @@ describe('legacy roster getters', () => {
     expect(window._ships[1].api_nowhp).toBeUndefined()
     expect(Reflect.get(window._slotitems[2], 'api_name')).toBe('fallback equip')
     expect(Reflect.get(window._slotitems[2], 'api_type')).toEqual([1, 2, 3])
+  })
+
+  it('keeps the legacy global enumerable, configurable and assignable', async () => {
+    storeState.info.ships = frozen({ 1: { api_id: 1, api_ship_id: 11, api_nowhp: 5 } })
+    await loadGetter()
+
+    const descriptor = Object.getOwnPropertyDescriptor(window, '_ships')
+    expect(descriptor?.enumerable).toBe(true)
+    expect(descriptor?.configurable).toBe(true)
+    expect(typeof descriptor?.get).toBe('function')
+    expect(typeof descriptor?.set).toBe('function')
+    expect(Object.keys(window)).toContain('_ships')
+
+    const view = window._ships
+    const materialized = Object.getOwnPropertyDescriptor(window, '_ships')
+    expect(materialized?.enumerable).toBe(true)
+    expect(materialized?.configurable).toBe(true)
+    expect(materialized?.writable).toBe(true)
+    expect(materialized?.value).toBe(view)
+    expect(window._ships).toBe(view)
+
+    const assigned: Window['_ships'] = {}
+    window._ships = assigned
+    const assignedDescriptor = Object.getOwnPropertyDescriptor(window, '_ships')
+    expect(assignedDescriptor?.enumerable).toBe(true)
+    expect(assignedDescriptor?.configurable).toBe(true)
+    expect(assignedDescriptor?.writable).toBe(true)
+    expect(assignedDescriptor?.value).toBe(assigned)
+    expect(window._ships).toBe(assigned)
+
+    expect(Reflect.deleteProperty(window, '_ships')).toBe(true)
+    expect(Reflect.get(window, '_ships')).toBeUndefined()
+
+    storeState.info.ships = frozen({ 2: { api_id: 2, api_ship_id: 12, api_nowhp: 8 } })
+    notify()
+
+    const restored = Object.getOwnPropertyDescriptor(window, '_ships')
+    expect(restored?.enumerable).toBe(true)
+    expect(restored?.configurable).toBe(true)
+    expect(typeof restored?.get).toBe('function')
+    expect(window._ships[2].api_nowhp).toBe(8)
+  })
+
+  it('releases removed records after a one-shot reader drops its snapshots', async () => {
+    const createRemovedRecords = () => {
+      const ship = { api_id: 1, api_ship_id: 11, api_nowhp: 5 }
+      const equip = { api_id: 2, api_slotitem_id: 42, api_level: 1 }
+      const ships = frozen({ 1: ship })
+      const equips = frozen({ 2: equip })
+      storeState.info.ships = ships
+      storeState.info.equips = equips
+      return {
+        removedShipRef: new WeakRef(ship),
+        removedEquipRef: new WeakRef(equip),
+        shipsSliceRef: new WeakRef(ships),
+        equipsSliceRef: new WeakRef(equips),
+      }
+    }
+    const { removedShipRef, removedEquipRef, shipsSliceRef, equipsSliceRef } =
+      createRemovedRecords()
+
+    await loadGetter()
+
+    // A plugin reads the deprecated globals once, then drops the roster
+    // snapshots without reading again after the next Redux update.
+    const readOnce = async () => {
+      const ships = window._ships
+      const equips = window._slotitems
+      expect(ships[1].api_nowhp).toBe(5)
+      expect(equips[2].api_level).toBe(1)
+      return { shipsViewRef: new WeakRef(ships), equipsViewRef: new WeakRef(equips) }
+    }
+    const { shipsViewRef, equipsViewRef } = await readOnce()
+
+    storeState.info.ships = frozen({})
+    storeState.info.equips = frozen({})
+    notify()
+    await collectGarbage()
+
+    expect(shipsViewRef.deref()).toBeUndefined()
+    expect(equipsViewRef.deref()).toBeUndefined()
+    expect(shipsSliceRef.deref()).toBeUndefined()
+    expect(equipsSliceRef.deref()).toBeUndefined()
+    expect(removedShipRef.deref()).toBeUndefined()
+    expect(removedEquipRef.deref()).toBeUndefined()
   })
 })

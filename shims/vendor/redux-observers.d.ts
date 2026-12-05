@@ -5,7 +5,18 @@ declare module 'redux-observers' {
   type Handler<T> = (dispatch: Store['dispatch'], current: T, previous?: T) => void
   type Observer = unknown
 
-  export function observer<S, T>(selector: Selector<S, T>, handler: Handler<T>): Observer
+  interface Options {
+    skipInitialCall?: boolean
+    equals?: (a: unknown, b: unknown) => boolean
+  }
 
-  export function observe(store: Store, observers: Observer[]): void
+  export function observer<S>(handler: Handler<S>, locals?: Options): Observer
+  export function observer<S, T>(
+    selector: Selector<S, T>,
+    handler: Handler<T>,
+    locals?: Options,
+  ): Observer
+
+  export function observe(store: Store, observers: Observer[], options?: Options): void
+  export function shallowEquals(a: unknown, b: unknown): boolean
 }

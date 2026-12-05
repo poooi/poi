@@ -243,37 +243,71 @@ const createEquipsView = (equips: RootState['info']['equips']) =>
     },
   )
 
-let lastShipsSlice: RootState['info']['ships'] | undefined
-let lastShipsView: Window['_ships'] | undefined
-
-const getShipsView = (): Window['_ships'] => {
-  const ships = getStore('info.ships') ?? emptyShips
-  if (lastShipsSlice !== ships || lastShipsView === undefined) {
-    lastShipsSlice = ships
-    lastShipsView = createShipsView(ships)
-  }
-  return lastShipsView
+const materializeShipsView = (value: Window['_ships']) => {
+  Object.defineProperty(window, '_ships', {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value,
+  })
 }
 
-let lastEquipsSlice: RootState['info']['equips'] | undefined
-let lastEquipsView: Window['_slotitems'] | undefined
-
-const getEquipsView = (): Window['_slotitems'] => {
-  const equips = getStore('info.equips') ?? emptyEquips
-  if (lastEquipsSlice !== equips || lastEquipsView === undefined) {
-    lastEquipsSlice = equips
-    lastEquipsView = createEquipsView(equips)
-  }
-  return lastEquipsView
+const installShipsView = (ships: RootState['info']['ships']) => {
+  // Capture only the current slice in this accessor. Replacing the property on
+  // the next Redux update drops it, so an unread or abandoned snapshot cannot
+  // keep removed records alive. The first read or assignment restores the old
+  // writable/enumerable data property exactly.
+  Object.defineProperty(window, '_ships', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const view = createShipsView(ships)
+      materializeShipsView(view)
+      return view
+    },
+    set(value: Window['_ships']) {
+      materializeShipsView(value)
+    },
+  })
 }
 
-Object.defineProperty(window, '_ships', {
-  get: getShipsView,
-})
+const materializeEquipsView = (value: Window['_slotitems']) => {
+  Object.defineProperty(window, '_slotitems', {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value,
+  })
+}
 
-Object.defineProperty(window, '_slotitems', {
-  get: getEquipsView,
-})
+const installEquipsView = (equips: RootState['info']['equips']) => {
+  Object.defineProperty(window, '_slotitems', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const view = createEquipsView(equips)
+      materializeEquipsView(view)
+      return view
+    },
+    set(value: Window['_slotitems']) {
+      materializeEquipsView(value)
+    },
+  })
+}
+
+installShipsView(getStore('info.ships') ?? emptyShips)
+installEquipsView(getStore('info.equips') ?? emptyEquips)
+
+// Reinstall the lazy accessor whenever Redux replaces a slice. The observer
+// holds only the current slice; snapshots still referenced by plugins stay
+// valid because their proxies are ordinary objects.
+const syncShipsSlice = (_dispatch: unknown, ships: RootState['info']['ships']) => {
+  installShipsView(ships ?? emptyShips)
+}
+
+const syncEquipsSlice = (_dispatch: unknown, equips: RootState['info']['equips']) => {
+  installEquipsView(equips ?? emptyEquips)
+}
 
 const initWebviewWidth = () => {
   const w = getStore('layout.webview.width')
@@ -284,9 +318,27 @@ const initWebviewWidth = () => {
 
 initWebviewWidth()
 
+const shipsObserver = observer(
+  (state: RootState) => state.info?.ships ?? emptyShips,
+  syncShipsSlice,
+  {
+    equals: (a, b) => a === b,
+    skipInitialCall: true,
+  },
+)
+
+const equipsObserver = observer(
+  (state: RootState) => state.info?.equips ?? emptyEquips,
+  syncEquipsSlice,
+  {
+    equals: (a, b) => a === b,
+    skipInitialCall: true,
+  },
+)
+
 const webviewSizeObserver = observer(
   (state: RootState) => state.layout?.webview?.width,
   initWebviewWidth,
 )
 
-observe(store, [webviewSizeObserver])
+observe(store, [shipsObserver, equipsObserver, webviewSizeObserver])
