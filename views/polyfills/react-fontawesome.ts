@@ -1,4 +1,10 @@
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
+import type {
+  Icon,
+  IconDefinition,
+  IconLookup,
+  IconName,
+  IconParams,
+} from '@fortawesome/fontawesome-svg-core'
 
 import { library } from '@fortawesome/fontawesome-svg-core'
 import { faDiscord } from '@fortawesome/free-brands-svg-icons/faDiscord'
@@ -237,9 +243,10 @@ const collectMissing = (
   return missing
 }
 
-const installLazyPacks = (definitions: Definitions): boolean => {
+const installLazyPacks = (definitions: Definitions): (() => number) | undefined => {
   const loaded = new Set<string>()
   const loading = new Set<string>()
+  let generation = 0
 
   const loadPack = (prefix: string): void => {
     if (loaded.has(prefix) || loading.has(prefix)) return
@@ -255,6 +262,7 @@ const installLazyPacks = (definitions: Definitions): boolean => {
         library.add(missing)
       }
       loaded.add(prefix)
+      generation += 1
     } catch (error) {
       console.error(`[react-fontawesome] failed to load the ${prefix} icon pack`, error)
     } finally {
@@ -300,8 +308,9 @@ const installLazyPacks = (definitions: Definitions): boolean => {
     },
   })
 
-  if (!Reflect.set(library, 'definitions', proxy)) return false
-  return Reflect.get(library, 'definitions') === proxy
+  if (!Reflect.set(library, 'definitions', proxy)) return undefined
+  if (Reflect.get(library, 'definitions') !== proxy) return undefined
+  return () => generation
 }
 
 const registerEagerPacks = (): void => {
@@ -311,6 +320,44 @@ const registerEagerPacks = (): void => {
     require('@fortawesome/free-brands-svg-icons').fab,
   )
 }
+
+type CoreIconInput = IconName | IconLookup
+type CoreFindIconDefinition = (lookup: IconLookup) => IconDefinition | undefined
+type CoreIcon = (icon: CoreIconInput, params?: IconParams) => Icon
+type CoreModule = {
+  findIconDefinition: CoreFindIconDefinition
+  icon: CoreIcon
+}
+
+// A cold alias reaches the definitions proxy after core has already tried its
+// private alias table, so the first lookup would return the alias name and a
+// non-canonical SVG. Prime the same public call once, then repeat it with the
+// original arguments so explicit IconDefinition values and masks are untouched.
+const installAliasCanonicalization = (core: CoreModule, generation: () => number): boolean => {
+  const originalFindIconDefinition = core.findIconDefinition
+  const originalIcon = core.icon
+
+  const findIconDefinition: CoreFindIconDefinition = (lookup) => {
+    const before = generation()
+    const first = originalFindIconDefinition(lookup)
+    if (generation() === before) return first
+    return originalFindIconDefinition(lookup) ?? first
+  }
+
+  const icon: CoreIcon = (value, params) => {
+    const before = generation()
+    const first = originalIcon(value, params)
+    if (generation() === before) return first
+    return originalIcon(value, params) ?? first
+  }
+
+  return (
+    Reflect.set(core, 'findIconDefinition', findIconDefinition) && Reflect.set(core, 'icon', icon)
+  )
+}
+
+const nodeCore: CoreModule | undefined =
+  typeof require === 'function' ? require('@fortawesome/fontawesome-svg-core') : undefined
 
 const definitions: unknown = Reflect.get(library, 'definitions')
 const registeredSamples: Array<[string, IconDefinition]> = [
@@ -329,8 +376,15 @@ if (!hasCoreShape) {
   // A future FontAwesome release might change the internal table. Fall back to
   // the old eager registration rather than breaking icon rendering.
   registerEagerPacks()
-} else if (!installLazyPacks(definitions)) {
-  // Proxy installation is part of the contract; if the runtime refuses it,
-  // use the same eager fallback instead of pretending lazy mode is active.
-  registerEagerPacks()
+} else {
+  const generation = installLazyPacks(definitions)
+  if (!generation) {
+    // Proxy installation is part of the contract; if the runtime refuses it,
+    // use the same eager fallback instead of pretending lazy mode is active.
+    registerEagerPacks()
+  } else if (nodeCore && !installAliasCanonicalization(nodeCore, generation)) {
+    // Without the alias-aware entry points a cold alias would render under its
+    // alias name on first use. Prefer the proven eager behavior in that case.
+    registerEagerPacks()
+  }
 }
