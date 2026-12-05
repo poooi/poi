@@ -40,7 +40,6 @@ const makeState = (ship: Ship) => {
 }
 
 const equipDataOf = (shipId: number, ship: Ship) =>
-  // @ts-expect-error partial RootState: only info.ships, info.equips and const are read
   shipEquipDataSelectorFactory(shipId)(makeState(ship))
 
 describe('shipEquipDataSelectorFactory', () => {

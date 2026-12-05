@@ -37,20 +37,118 @@ function deepCompareArray(currentVal: unknown, previousVal: unknown): boolean {
 // its items one by one
 export const createDeepCompareArraySelector = createSelectorCreator(lruMemoize, deepCompareArray)
 
+interface ReselectRecomputations {
+  recomputations?: () => number
+  resetRecomputations?: () => void
+}
+
 // This wrapper prevents different array (in terms of ===) being returned
 // despite having the same elements.
 //
-// The identity step is intentional, but it lives outside `createSelector` on
-// purpose: Reselect's identity-function check flags any result function that
-// returns its only input unchanged, even though here the deep-compare
-// memoization is what preserves the previous array reference. Memoizing the
-// selector's result directly keeps the same caching contract without emitting
-// that false-positive warning. The outer weak-map memoization is kept as well,
-// so revisiting an earlier state (A -> B -> A) still returns its original
-// output reference.
-export function arrayResultWrapper<S, T>(selector: (state: S) => T): (state: S) => T {
-  const memoized = lruMemoize((result: T): T => result, { equalityCheck: deepCompareArray })
-  return weakMapMemoize((state: S) => memoized(selector(state)))
+// `resultEqualityCheck` reuses the previous result only while it is still
+// reachable: `weakMapMemoize` keeps object results behind a `WeakRef` and keys
+// its cache nodes by object arguments. That keeps the identity contract (the
+// previous array is returned when it is deep-equal and still referenced)
+// without pinning a dead ship/equip tuple in a strong `lastResult` slot.
+export function arrayResultWrapper<Args extends unknown[], T>(
+  selector: (...args: Args) => T,
+): ((...args: Args) => T) & ReselectRecomputations {
+  const memoized = weakMapMemoize(selector, { resultEqualityCheck: deepCompareArray })
+  const recomputationsValue: unknown =
+    'recomputations' in selector ? selector.recomputations : undefined
+  const resetRecomputationsValue: unknown =
+    'resetRecomputations' in selector ? selector.resetRecomputations : undefined
+  const recomputations =
+    typeof recomputationsValue === 'function'
+      ? () => Number(Reflect.apply(recomputationsValue, undefined, []))
+      : undefined
+  const resetRecomputations =
+    typeof resetRecomputationsValue === 'function'
+      ? () => {
+          Reflect.apply(resetRecomputationsValue, undefined, [])
+        }
+      : undefined
+  // Forward reselect's diagnostics so callers/tests can see result-function
+  // executions through the wrapper.
+  return Object.assign(memoized, { recomputations, resetRecomputations })
+}
+
+/**
+ * Primitive ids (shipId / equipId / fleetId ...) cannot use a WeakMap, so every
+ * id factory needs an explicit bound. The limit covers a full live roster,
+ * keeps in-service selectors memoized, and evicts long-dead ids in LRU order
+ * instead of growing forever.
+ *
+ * A `Map` preserves insertion order and gives O(1) lookup. Reselect's
+ * `lruMemoize` scans an array on every hit, which would turn warm full-roster
+ * reads into hundreds of comparisons.
+ */
+export const ID_SELECTOR_CACHE_LIMIT = 2048
+
+export type IdCacheDomain = 'ships' | 'equips'
+
+interface MemoizeIdOptions {
+  maxSize?: number
+  /** Cache keys are live ids in this domain and are dropped when ids leave it. */
+  domain?: IdCacheDomain
+  /** Results may contain records from these domains, so a full snapshot clears the cache. */
+  clearOn?: readonly IdCacheDomain[]
+}
+
+const idSelectorCachePruners: Array<
+  (live: { ships?: ReadonlySet<number>; equips?: ReadonlySet<number> }) => void
+> = []
+
+export function memoizeId<Id extends number | string, T>(
+  factory: (id: Id) => T,
+  options: number | MemoizeIdOptions = {},
+): (id: Id) => T {
+  const normalized = typeof options === 'number' ? { maxSize: options } : options
+  const { maxSize = ID_SELECTOR_CACHE_LIMIT, domain, clearOn = [] } = normalized
+  const cache = new Map<Id, { value: T }>()
+  if (domain || clearOn.length > 0) {
+    idSelectorCachePruners.push((live) => {
+      const liveIds = domain ? live[domain] : undefined
+      if (liveIds) {
+        for (const id of cache.keys()) {
+          if (typeof id !== 'number' || !liveIds.has(id)) cache.delete(id)
+        }
+      }
+      if (clearOn.some((candidate) => live[candidate])) cache.clear()
+    })
+  }
+  return (id: Id): T => {
+    const entry = cache.get(id)
+    if (entry !== undefined) {
+      // Refresh recency so in-service ids stay resident under churn.
+      cache.delete(id)
+      cache.set(id, entry)
+      return entry.value
+    }
+    const value = factory(id)
+    cache.set(id, { value })
+    if (cache.size > maxSize) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
+    }
+    return value
+  }
+}
+
+/**
+ * Drop memoized selectors for ids that are no longer in the live roster. This
+ * releases their `createSelector` result (which reselect keeps in a strong
+ * `lastResult` slot) as soon as a full snapshot / destroy response arrives,
+ * instead of waiting for the LRU bound.
+ *
+ * `clearOn` handles selectors keyed by a stable id (fleet, land base) whose
+ * output still embeds records from a churned domain.
+ */
+export function pruneIdSelectorCaches(live: {
+  ships?: ReadonlySet<number>
+  equips?: ReadonlySet<number>
+}): void {
+  for (const prune of idSelectorCachePruners) prune(live)
 }
 
 export function getMapData(

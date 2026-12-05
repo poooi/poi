@@ -1,41 +1,65 @@
 import type { APIMstSlotitem } from 'kcsapi/api_start2/getData/response'
+import type { ConstState } from 'views/redux/const'
 import type { AirBase } from 'views/redux/info/airbase'
-import type { Equip } from 'views/redux/info/equips'
+import type { Equip, EquipsState } from 'views/redux/info/equips'
+import type { ShipsState } from 'views/redux/info/ships'
 
-import memoize from 'fast-memoize'
 import { zip } from 'lodash'
 import { createSelector } from 'reselect'
 
-import type { EquipDataWithOnslot, StateWithOnslot } from './base'
+import type { EquipDataWithOnslot } from './base'
 
-import { arrayResultWrapper, constSelector, equipsSelector, stateSelector } from './base'
+import { arrayResultWrapper, memoizeId } from './base'
 import { landbaseSelectorFactory } from './fleet'
 import { shipBaseDataSelectorFactory } from './ship'
 
-const shipSlotnumSelectorFactory = memoize((shipId: number) =>
-  createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
-    ship ? (ship.api_slotnum ?? 0) : 0,
-  ),
+/** Slice state that an equip data selector actually reads. */
+export type EquipDataState = { info: { equips: EquipsState }; const: ConstState }
+/** Slice state that a ship's equip data selector actually reads. */
+export type ShipEquipDataState = {
+  info: { ships: ShipsState; equips: EquipsState }
+  const: ConstState
+}
+/** Slice state that a land base's equip data selector actually reads. */
+export type LandbaseEquipDataState = {
+  info: { airbase: AirBase[]; equips: EquipsState }
+  const: ConstState
+}
+
+const shipSlotnumSelectorFactory = memoizeId(
+  (shipId: number) =>
+    createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
+      ship ? (ship.api_slotnum ?? 0) : 0,
+    ),
+  { domain: 'ships' },
 )
-const shipSlotSelectorFactory = memoize((shipId: number) =>
-  createSelector(shipBaseDataSelectorFactory(shipId), (ship) => (ship ? ship.api_slot : undefined)),
+const shipSlotSelectorFactory = memoizeId(
+  (shipId: number) =>
+    createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
+      ship ? ship.api_slot : undefined,
+    ),
+  { domain: 'ships' },
 )
-const shipExslotSelectorFactory = memoize((shipId: number) =>
-  createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
-    ship ? (ship.api_slot_ex ?? -1) : -1,
-  ),
+const shipExslotSelectorFactory = memoizeId(
+  (shipId: number) =>
+    createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
+      ship ? (ship.api_slot_ex ?? -1) : -1,
+    ),
+  { domain: 'ships' },
 )
-const shipOnSlotSelectorFactory = memoize((shipId: number) =>
-  createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
-    ship ? ship.api_onslot : undefined,
-  ),
+const shipOnSlotSelectorFactory = memoizeId(
+  (shipId: number) =>
+    createSelector(shipBaseDataSelectorFactory(shipId), (ship) =>
+      ship ? ship.api_onslot : undefined,
+    ),
+  { domain: 'ships' },
 )
-const landbaseSlotnumSelectorFactory = memoize((landbaseId: number) =>
+const landbaseSlotnumSelectorFactory = memoizeId((landbaseId: number) =>
   createSelector(landbaseSelectorFactory(landbaseId), (landbase: AirBase | undefined) =>
     landbase ? (landbase.api_plane_info?.length ?? 0) : 0,
   ),
 )
-const landbaseOnSlotSelectorFactory = memoize((landbaseId: number) =>
+const landbaseOnSlotSelectorFactory = memoizeId((landbaseId: number) =>
   createSelector(landbaseSelectorFactory(landbaseId), (landbase: AirBase | undefined) =>
     landbase ? landbase.api_plane_info?.map((l) => l.api_count) : undefined,
   ),
@@ -45,15 +69,17 @@ const landbaseOnSlotSelectorFactory = memoize((landbaseId: number) =>
 // length is always 5 + 1(ex slot)
 // Slot is padded with -1 for each empty slot
 // Returns undefined if ship is undefined
-const shipEquipsIdSelectorFactory = memoize((shipId: number) =>
-  arrayResultWrapper(
-    createSelector(
-      [shipSlotSelectorFactory(shipId), shipExslotSelectorFactory(shipId)],
-      (slot, exslot) => (slot ? slot.concat(exslot).map((i) => parseInt(String(i))) : undefined),
+const shipEquipsIdSelectorFactory = memoizeId(
+  (shipId: number) =>
+    arrayResultWrapper(
+      createSelector(
+        [shipSlotSelectorFactory(shipId), shipExslotSelectorFactory(shipId)],
+        (slot, exslot) => (slot ? slot.concat(exslot).map((i) => parseInt(String(i))) : undefined),
+      ),
     ),
-  ),
+  { domain: 'ships' },
 )
-const landbaseEquipsIdSelectorFactory = memoize((landbaseId: number) =>
+const landbaseEquipsIdSelectorFactory = memoizeId((landbaseId: number) =>
   arrayResultWrapper(
     createSelector(landbaseSelectorFactory(landbaseId), (landbase: AirBase | undefined) =>
       landbase ? (landbase.api_plane_info?.map((l) => l.api_slotid) ?? []) : [],
@@ -61,42 +87,61 @@ const landbaseEquipsIdSelectorFactory = memoize((landbaseId: number) =>
   ),
 )
 
-// There's a Number type check
-const equipBaseDataSelectorFactory = memoize((equipId: number) =>
-  createSelector([equipsSelector], (equips) =>
-    equips && typeof equipId === 'number' && equipId ? equips[equipId] : undefined,
-  ),
+function equipBaseData(equipId: number, equips: EquipsState | undefined): Equip | undefined {
+  return equips && typeof equipId === 'number' && equipId ? equips[equipId] : undefined
+}
+
+function modifiedEquipData(
+  equipId: number,
+  equips: EquipsState | undefined,
+  $equips: ConstState['$equips'],
+  onslot: number | undefined,
+): EquipDataWithOnslot | undefined {
+  const equip = equipBaseData(equipId, equips)
+  if (!equip || !$equips || equip.api_slotitem_id == null || !$equips[equip.api_slotitem_id]) return
+  return [equip, $equips[equip.api_slotitem_id], onslot]
+}
+
+// Keep the per-equip result identity without constructing a fresh
+// `{ state, onslot }` argument (which could never hit the weak-map memo).
+const modifiedEquipDataSelectorFactory = memoizeId(
+  (equipId: number) =>
+    arrayResultWrapper(
+      (
+        equips: EquipsState | undefined,
+        $equips: ConstState['$equips'],
+        onslot: number | undefined,
+      ) => modifiedEquipData(equipId, equips, $equips, onslot),
+    ),
+  { domain: 'equips' },
 )
 
 // Returns [_equip, $equip]
 // Returns undefined if uninitialized, or if equip not found in _equip
 // Attention: equipId here only accepts Number type,
 //   otherwise will always return undefined
-export const equipDataSelectorFactory = memoize((equipId: number) =>
-  arrayResultWrapper(
-    createSelector([equipBaseDataSelectorFactory(equipId), constSelector], (equip, { $equips }) => {
-      if (!equip || !$equips || equip.api_slotitem_id == null || !$equips[equip.api_slotitem_id])
-        return
-      return [equip, $equips[equip.api_slotitem_id]] as [Equip, APIMstSlotitem]
-    }),
-  ),
-)
-
-const modifiedEquipDataSelectorFactory = memoize((equipId: number) =>
-  arrayResultWrapper<StateWithOnslot, EquipDataWithOnslot | undefined>(
-    createSelector(
-      [
-        (state: StateWithOnslot) => equipBaseDataSelectorFactory(equipId)(state.state),
-        (state: StateWithOnslot) => constSelector(state.state),
-        (state: StateWithOnslot) => state.onslot,
-      ],
-      (equip, { $equips }, onslot) => {
-        if (!equip || !$equips || equip.api_slotitem_id == null || !$equips[equip.api_slotitem_id])
-          return
-        return [equip, $equips[equip.api_slotitem_id], onslot] as EquipDataWithOnslot
-      },
+export const equipDataSelectorFactory = memoizeId(
+  (equipId: number) =>
+    arrayResultWrapper(
+      createSelector(
+        [
+          (state: EquipDataState) => state.info.equips,
+          (state: EquipDataState) => state.const.$equips,
+        ],
+        (equips, $equips) => {
+          const equip = equipBaseData(equipId, equips)
+          if (
+            !equip ||
+            !$equips ||
+            equip.api_slotitem_id == null ||
+            !$equips[equip.api_slotitem_id]
+          )
+            return
+          return [equip, $equips[equip.api_slotitem_id]] as [Equip, APIMstSlotitem]
+        },
+      ),
     ),
-  ),
+  { domain: 'equips' },
 )
 
 function effectiveEquips<T>(equipArray: T[], slotnum: number): T[] {
@@ -110,50 +155,56 @@ function effectiveEquips<T>(equipArray: T[], slotnum: number): T[] {
 // onslots (length 5) is padded with a 0 since onslot for exslot is assumed to be 0
 // Slot is padded with undefined for being empty or not fount in _equips
 // Returns undefined if _equips or $equips is undefined
-export const shipEquipDataSelectorFactory = memoize((shipId: number) =>
-  arrayResultWrapper(
-    createSelector(
-      [
-        stateSelector,
-        shipSlotnumSelectorFactory(shipId),
-        shipEquipsIdSelectorFactory(shipId),
-        shipOnSlotSelectorFactory(shipId),
-      ],
-      (state, slotnum, shipEquipsId, onslots) =>
-        !Array.isArray(shipEquipsId)
-          ? undefined
-          : effectiveEquips(
-              zip(shipEquipsId, (onslots ?? []).concat(0)).map(([equipId, onslot]) =>
-                !equipId || equipId <= 0
-                  ? undefined
-                  : modifiedEquipDataSelectorFactory(equipId)({ state, onslot }),
+export const shipEquipDataSelectorFactory = memoizeId(
+  (shipId: number) =>
+    arrayResultWrapper(
+      createSelector(
+        [
+          (state: ShipEquipDataState) => state.info.equips,
+          (state: ShipEquipDataState) => state.const.$equips,
+          shipSlotnumSelectorFactory(shipId),
+          shipEquipsIdSelectorFactory(shipId),
+          shipOnSlotSelectorFactory(shipId),
+        ],
+        (equips, $equips, slotnum, shipEquipsId, onslots) =>
+          !Array.isArray(shipEquipsId)
+            ? undefined
+            : effectiveEquips(
+                zip(shipEquipsId, (onslots ?? []).concat(0)).map(([equipId, onslot]) =>
+                  !equipId || equipId <= 0
+                    ? undefined
+                    : modifiedEquipDataSelectorFactory(equipId)(equips, $equips, onslot),
+                ),
+                slotnum,
               ),
-              slotnum,
-            ),
+      ),
     ),
-  ),
+  { domain: 'ships', clearOn: ['equips'] },
 )
 
-export const landbaseEquipDataSelectorFactory = memoize((landbaseId: number) =>
-  arrayResultWrapper(
-    createSelector(
-      [
-        stateSelector,
-        landbaseSlotnumSelectorFactory(landbaseId),
-        landbaseEquipsIdSelectorFactory(landbaseId),
-        landbaseOnSlotSelectorFactory(landbaseId),
-      ],
-      (state, slotnum, landbaseEquipsId, onslots) =>
-        !Array.isArray(landbaseEquipsId)
-          ? undefined
-          : effectiveEquips(
-              zip(landbaseEquipsId, onslots).map(([equipId, onslot]) =>
-                !equipId || equipId <= 0
-                  ? undefined
-                  : modifiedEquipDataSelectorFactory(equipId)({ state, onslot }),
+export const landbaseEquipDataSelectorFactory = memoizeId(
+  (landbaseId: number) =>
+    arrayResultWrapper(
+      createSelector(
+        [
+          (state: LandbaseEquipDataState) => state.info.equips,
+          (state: LandbaseEquipDataState) => state.const.$equips,
+          landbaseSlotnumSelectorFactory(landbaseId),
+          landbaseEquipsIdSelectorFactory(landbaseId),
+          landbaseOnSlotSelectorFactory(landbaseId),
+        ],
+        (equips, $equips, slotnum, landbaseEquipsId, onslots) =>
+          !Array.isArray(landbaseEquipsId)
+            ? undefined
+            : effectiveEquips(
+                zip(landbaseEquipsId, onslots).map(([equipId, onslot]) =>
+                  !equipId || equipId <= 0
+                    ? undefined
+                    : modifiedEquipDataSelectorFactory(equipId)(equips, $equips, onslot),
+                ),
+                slotnum,
               ),
-              slotnum,
-            ),
+      ),
     ),
-  ),
+  { clearOn: ['equips'] },
 )
