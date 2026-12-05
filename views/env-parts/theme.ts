@@ -86,24 +86,54 @@ export function loadStyle(
     doc.querySelector('#custom-css')!.setAttribute('href', `file://${EXROOT}/hack/custom.css`)
   }
 
-  const delaySetClassName = (className: string) => {
+  let pendingClassName: string | undefined
+  let pendingFilter: string | null | undefined
+  let bodyReadyListenerAdded = false
+
+  const flushBodyAppearance = () => {
+    if (!doc.body) {
+      return
+    }
+    if (pendingClassName !== undefined) {
+      doc.body.className = pendingClassName
+      pendingClassName = undefined
+    }
+    if (pendingFilter !== undefined) {
+      doc.body.style.filter = pendingFilter ?? ''
+      pendingFilter = undefined
+    }
+  }
+
+  const ensureBodyReadyListener = () => {
+    if (bodyReadyListenerAdded) {
+      return
+    }
+    bodyReadyListenerAdded = true
+    doc.addEventListener('DOMContentLoaded', flushBodyAppearance, { once: true })
+  }
+
+  const setBodyClassName = (className: string) => {
     try {
       if (doc.body) {
         doc.body.className = className
+        pendingClassName = undefined
       } else {
-        setTimeout(() => delaySetClassName(className), 100)
+        pendingClassName = className
+        ensureBodyReadyListener()
       }
     } catch (_e) {
       // Window may have been closed between the retry and execution
     }
   }
 
-  const delaySetFilter = (value: string | null) => {
+  const setBodyFilter = (value: string | null) => {
     try {
       if (doc.body) {
         doc.body.style.filter = value ?? ''
+        pendingFilter = undefined
       } else {
-        setTimeout(() => delaySetFilter(value), 100)
+        pendingFilter = value
+        ensureBodyReadyListener()
       }
     } catch (_e) {
       // Window may have been closed between the retry and execution
@@ -112,9 +142,9 @@ export function loadStyle(
 
   const setFilter = (type: string | null | undefined) => {
     if (type === 'null' || type == null) {
-      delaySetFilter(null)
+      setBodyFilter(null)
     } else {
-      delaySetFilter(`url(${fileUrl(join(ROOT, 'assets', 'svg', 'ui', 'filter.svg'))}#${type})`)
+      setBodyFilter(`url(${fileUrl(join(ROOT, 'assets', 'svg', 'ui', 'filter.svg'))}#${type})`)
     }
   }
 
@@ -150,7 +180,7 @@ export function loadStyle(
     const isDark = theme === 'dark'
     window.isDarkTheme = isDark
     setFilter(config.get('poi.appearance.colorblindFilter'))
-    delaySetClassName(
+    setBodyClassName(
       classNames('bp6-focus-disabled', {
         'bp6-dark': isDark,
         darwin: process.platform === 'darwin',
@@ -186,8 +216,11 @@ export function loadStyle(
     reloadCustomCss()
   }
 
-  const setVibrancy = (value: number) => {
-    const theme = config.get('poi.appearance.theme', 'dark')
+  // Native window appearance is separate from the document theme. A real focus
+  // transition only needs to re-assert the native vibrancy; reloading theme
+  // links or synthesizing a resize makes every return to the window do CSS and
+  // layout work that nothing asked for.
+  const applyNativeVibrancy = (value: number) => {
     if ('darwin' === process.platform) {
       currentWindow.setBackgroundColor(value === 1 ? '#00000000' : '#000000')
       currentWindow.setVibrancy('under-window')
@@ -197,6 +230,11 @@ export function loadStyle(
         currentWindow.setBackgroundMaterial?.(value === 1 ? 'acrylic' : 'none')
       }
     }
+  }
+
+  const setVibrancy = (value: number) => {
+    const theme = config.get('poi.appearance.theme', 'dark')
+    applyNativeVibrancy(value)
     window.dispatchEvent(new Event('resize'))
     if (themes.includes(theme ?? '')) {
       loadTheme(theme ?? undefined, !!value)
@@ -209,7 +247,12 @@ export function loadStyle(
 
   currentWindow.on('focus', () => {
     try {
-      setVibrancy(config.get('poi.appearance.vibrant', 0))
+      // Explicit vibrancy is the only native appearance lost across focus
+      // transitions. Keeping the theme untouched also preserves whichever
+      // theme the user selected, including one changed since startup.
+      if (config.get('poi.appearance.vibrant', 0) === 1) {
+        applyNativeVibrancy(1)
+      }
     } catch (_e) {
       // Window may have been closed
     }
@@ -258,7 +301,14 @@ export function loadStyle(
     }
   }
 
-  currentWindow.webContents.on('dom-ready', () => {
+  let styleNodesAttached = false
+  const attachStyleNodes = () => {
+    if (styleNodesAttached) return
+    if (!doc.body) {
+      doc.addEventListener('DOMContentLoaded', attachStyleNodes, { once: true })
+      return
+    }
+    styleNodesAttached = true
     try {
       doc.body.appendChild(customCSS)
       doc.head.appendChild(FACSS)
@@ -269,7 +319,13 @@ export function loadStyle(
     } catch (_e) {
       // Window may have been closed
     }
-  })
+  }
+
+  // The main document loads this module while still parsing, and a standalone
+  // window can call loadStyle after it is already interactive. Attach to the
+  // body as soon as it exists instead of depending on a webContents event that
+  // may already have fired.
+  attachStyleNodes()
 
   void isMainWindow
 }

@@ -1811,12 +1811,35 @@ async function runS4Focus(cdp, options) {
           effects.mutations += 1
           if (interaction) interaction.mutationTimes.push(at)
           const target = record.target
-          if (target instanceof Element && ['custom-css', 'bootstrap-css', 'blueprint-css', 'blueprint-icon-css', 'normalize-css'].includes(target.id)) {
+          if (target instanceof Element && ['custom-css', 'bootstrap-css', 'blueprint-css', 'blueprint-icon-css', 'normalize-css', 'blueprint-vibrant-css'].includes(target.id)) {
             effects.themeLinks += 1
           }
         }
       })
       observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class', 'href', 'style'] })
+      const readThemeState = () => ({
+        theme: window.config?.get?.('poi.appearance.theme', 'dark') ?? null,
+        vibrant: Number(window.config?.get?.('poi.appearance.vibrant', 0)),
+        isDarkTheme: window.isDarkTheme === true,
+        bodyClassName: document.body?.className ?? null,
+        links: Array.from(
+          document.querySelectorAll('#custom-css, #bootstrap-css, #blueprint-css, #blueprint-icon-css, #normalize-css, #blueprint-vibrant-css'),
+        ).map((element) => ({
+          id: element.id,
+          href: element.getAttribute('href'),
+        })),
+      })
+      const readNativeState = () => {
+        let backgroundColor = null
+        try { backgroundColor = main.getBackgroundColor() } catch (error) {}
+        return {
+          backgroundColor,
+          visible: main.isVisible(),
+          focused: main.isFocused(),
+        }
+      }
+      const themeBaseline = readThemeState()
+      const nativeBaseline = readNativeState()
       const samples = []
       for (let index = 0; index < ${options.focusCycles}; index += 1) {
         const focusMain = index % 2 === 1
@@ -1836,6 +1859,8 @@ async function runS4Focus(cdp, options) {
           mainContents: main.webContents.isFocused(),
           helperContents: helper.webContents.isFocused(),
         }
+        const themeBefore = readThemeState()
+        const nativeBefore = readNativeState()
         try { remote.app.focus({ steal: true }) } catch (error) { errors.push('app.focus: ' + String(error)) }
         await sleep(150)
         if (focusMain) main.show()
@@ -1890,6 +1915,8 @@ async function runS4Focus(cdp, options) {
           ...(interaction.customCssAt != null ? [interaction.customCssAt] : []),
         ]
         const lastEffectAt = effectTimes.length ? Math.max(...effectTimes) : null
+        const themeAfter = readThemeState()
+        const nativeAfter = readNativeState()
         samples.push({
           target: focusMain ? 'main' : 'helper',
           ipcMs,
@@ -1897,6 +1924,10 @@ async function runS4Focus(cdp, options) {
           effectObserved: lastEffectAt != null,
           focusedBefore,
           focusedAfter,
+          themeBefore,
+          themeAfter,
+          nativeBefore,
+          nativeAfter,
           focusedWindowId: remote.BrowserWindow.getFocusedWindow()?.id ?? null,
           visible: { main: main.isVisible(), helper: helper.isVisible() },
           transitioned,
@@ -1934,38 +1965,87 @@ async function runS4Focus(cdp, options) {
       return {
         samples,
         errors,
+        themeBaseline,
+        nativeBaseline,
         transitions: samples.filter((sample) => sample.transitioned).length,
         mainTransitions: mainSamples.filter((sample) => sample.transitioned).length,
         mainCallbackResizes: mainSamples.reduce((sum, sample) => sum + sample.resizes, 0),
+        mainCustomCssWrites: mainSamples.filter((sample) => sample.customCssHrefObserved).length,
       }
     })()`,
     { timeoutMs: 30_000 },
   )
 
   const mainFocusSamples = (focus?.samples ?? []).filter((sample) => sample.target === 'main')
-  const incompleteEffects = mainFocusSamples.filter(
+  const themeBaseline = focus?.themeBaseline
+  const nativeBaseline = focus?.nativeBaseline
+  // The legacy focus path always rewrites #custom-css (and its URL spelling can
+  // differ from the initial fileUrl on Windows). Measure those writes via
+  // customCssHrefObserved, but compare the colour/theme links themselves.
+  const linksKey = (theme) =>
+    JSON.stringify((theme?.links ?? []).filter((link) => link.id !== 'custom-css'))
+  const themeDrift = mainFocusSamples.filter(
     (sample) =>
-      sample.resizeDispatchCount < 1 ||
-      sample.customCssHrefObserved !== true ||
-      typeof sample.effectMs !== 'number',
+      sample.themeAfter?.theme !== themeBaseline?.theme ||
+      sample.themeAfter?.vibrant !== themeBaseline?.vibrant ||
+      sample.themeAfter?.isDarkTheme !== themeBaseline?.isDarkTheme ||
+      sample.themeAfter?.bodyClassName !== themeBaseline?.bodyClassName ||
+      linksKey(sample.themeAfter) !== linksKey(themeBaseline),
   )
+  const nativeDrift = mainFocusSamples.filter(
+    (sample) =>
+      nativeBaseline != null &&
+      sample.nativeAfter?.backgroundColor !== nativeBaseline.backgroundColor,
+  )
+  const themeInvalid = mainFocusSamples.filter((sample) => {
+    const state = sample.themeAfter
+    if (!state) return true
+    const expectedDark = state.theme !== 'light'
+    const bodyDark = state.bodyClassName?.includes('bp6-dark') ?? false
+    return state.isDarkTheme !== expectedDark || bodyDark !== expectedDark
+  })
+  // The reference build re-applied the document theme on every focus, while the
+  // lazy-theme build only re-asserts native appearance. Measure whichever is in
+  // front of us and flag mixed behavior, which would make either interpretation
+  // unreliable.
+  const focusEffectMode = new Set(
+    mainFocusSamples.map((sample) =>
+      sample.resizeDispatchCount > 0 || sample.customCssHrefObserved === true
+        ? 'document-theme'
+        : 'native-only',
+    ),
+  )
+  if (focus) {
+    focus.themeDrift = themeDrift
+    focus.nativeDrift = nativeDrift
+    focus.themeInvalid = themeInvalid
+    focus.effectModes = [...focusEffectMode]
+  }
   if (
     !focus ||
     focus.transitions < options.focusCycles ||
     focus.mainTransitions < Math.floor(options.focusCycles / 2) ||
-    focus.mainCallbackResizes < 1 ||
-    incompleteEffects.length > 0
+    focusEffectMode.size > 1 ||
+    themeDrift.length > 0 ||
+    themeInvalid.length > 0 ||
+    nativeDrift.length > 0
   ) {
     throw new Error(
-      `S4 focus switching did not observe every real focus transition: ${JSON.stringify({
-        transitions: focus?.transitions,
-        mainTransitions: focus?.mainTransitions,
-        resizes: focus?.mainCallbackResizes,
-        incompleteEffects,
-        cycles: options.focusCycles,
-        samples: focus?.samples,
-        errors: focus?.errors,
-      })}`,
+      `S4 focus switching did not preserve real window transitions, theme and native appearance: ${JSON.stringify(
+        {
+          transitions: focus?.transitions,
+          mainTransitions: focus?.mainTransitions,
+          effectModes: [...focusEffectMode],
+          themeDrift,
+          themeInvalid,
+          nativeDrift,
+          themeBaseline,
+          nativeBaseline,
+          cycles: options.focusCycles,
+          samples: focus?.samples,
+          errors: focus?.errors,
+        },
+      )}`,
     )
   }
 
@@ -2039,6 +2119,15 @@ function buildRecordMetrics(record) {
     metrics['s4.focusResizes'] = samples.reduce((sum, sample) => sum + sample.resizes, 0)
     metrics['s4.focusMutations'] = samples.reduce((sum, sample) => sum + sample.mutations, 0)
     metrics['s4.focusThemeLinks'] = samples.reduce((sum, sample) => sum + sample.themeLinks, 0)
+    metrics['s4.focusCustomCssWrites'] = record.stress.focus.mainCustomCssWrites ?? 0
+    metrics['s4.focusDocumentThemeCycles'] = samples.filter(
+      (sample) =>
+        sample.target === 'main' &&
+        (sample.resizeDispatchCount > 0 || sample.customCssHrefObserved === true),
+    ).length
+    metrics['s4.focusThemeDrifts'] = (record.stress.focus.themeDrift ?? []).length
+    metrics['s4.focusThemeInvalid'] = (record.stress.focus.themeInvalid ?? []).length
+    metrics['s4.focusNativeDrifts'] = (record.stress.focus.nativeDrift ?? []).length
     metrics['s4.focusResizeDispatchMaxMs'] = Math.max(
       0,
       ...samples.map((sample) => sample.resizeDispatchMaxMs ?? 0),

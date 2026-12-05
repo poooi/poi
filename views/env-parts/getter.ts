@@ -183,11 +183,22 @@ declare global {
   }
 }
 
-const initShips = () => {
-  window._ships = new Proxy(
-    { ...getStore('info.ships') },
+// Redux Toolkit slices are frozen. A Proxy cannot wrap the frozen slice
+// directly while returning a different value for one of its properties, so the
+// outer target is a shallow copy. Keep that copy lazy and reuse it until the
+// slice reference changes: unread legacy getters cost nothing, and readers keep
+// observing the same proxy for an unchanged slice.
+const emptyShips: RootState['info']['ships'] = {}
+const emptyEquips: RootState['info']['equips'] = {}
+
+const createShipsView = (ships: RootState['info']['ships']) =>
+  new Proxy(
+    { ...ships },
     {
       get: (target, property) => {
+        if (typeof property === 'symbol') {
+          return Reflect.get(target, property)
+        }
         const ship = target[Number(property)]
         if (typeof ship === 'undefined') {
           return undefined
@@ -195,6 +206,9 @@ const initShips = () => {
         const shipRecord = ship
         return new Proxy(shipRecord, {
           get: (_innerTarget, innerProperty) => {
+            if (typeof innerProperty === 'symbol') {
+              return Reflect.get(shipRecord, innerProperty)
+            }
             if (innerProperty in shipRecord) return Reflect.get(shipRecord, innerProperty)
             return getStore(`const.$ships.${shipRecord.api_ship_id}.${String(innerProperty)}`)
           },
@@ -202,13 +216,15 @@ const initShips = () => {
       },
     },
   )
-}
 
-const initEquips = () => {
-  window._slotitems = new Proxy(
-    { ...getStore('info.equips') },
+const createEquipsView = (equips: RootState['info']['equips']) =>
+  new Proxy(
+    { ...equips },
     {
       get: (target, property) => {
+        if (typeof property === 'symbol') {
+          return Reflect.get(target, property)
+        }
         const equip = target[Number(property)]
         if (typeof equip === 'undefined') {
           return undefined
@@ -216,6 +232,9 @@ const initEquips = () => {
         const equipRecord = equip
         return new Proxy(equipRecord, {
           get: (_innerTarget, innerProperty) => {
+            if (typeof innerProperty === 'symbol') {
+              return Reflect.get(equipRecord, innerProperty)
+            }
             if (innerProperty in equipRecord) return Reflect.get(equipRecord, innerProperty)
             return getStore(`const.$equips.${equipRecord.api_slotitem_id}.${String(innerProperty)}`)
           },
@@ -223,7 +242,38 @@ const initEquips = () => {
       },
     },
   )
+
+let lastShipsSlice: RootState['info']['ships'] | undefined
+let lastShipsView: Window['_ships'] | undefined
+
+const getShipsView = (): Window['_ships'] => {
+  const ships = getStore('info.ships') ?? emptyShips
+  if (lastShipsSlice !== ships || lastShipsView === undefined) {
+    lastShipsSlice = ships
+    lastShipsView = createShipsView(ships)
+  }
+  return lastShipsView
 }
+
+let lastEquipsSlice: RootState['info']['equips'] | undefined
+let lastEquipsView: Window['_slotitems'] | undefined
+
+const getEquipsView = (): Window['_slotitems'] => {
+  const equips = getStore('info.equips') ?? emptyEquips
+  if (lastEquipsSlice !== equips || lastEquipsView === undefined) {
+    lastEquipsSlice = equips
+    lastEquipsView = createEquipsView(equips)
+  }
+  return lastEquipsView
+}
+
+Object.defineProperty(window, '_ships', {
+  get: getShipsView,
+})
+
+Object.defineProperty(window, '_slotitems', {
+  get: getEquipsView,
+})
 
 const initWebviewWidth = () => {
   const w = getStore('layout.webview.width')
@@ -232,17 +282,11 @@ const initWebviewWidth = () => {
   })
 }
 
-initShips()
-initEquips()
 initWebviewWidth()
-
-const shipsObserver = observer((state: RootState) => state.info?.ships, initShips)
-
-const slotitemsObserver = observer((state: RootState) => state.info?.equips, initEquips)
 
 const webviewSizeObserver = observer(
   (state: RootState) => state.layout?.webview?.width,
   initWebviewWidth,
 )
 
-observe(store, [shipsObserver, slotitemsObserver, webviewSizeObserver])
+observe(store, [webviewSizeObserver])
