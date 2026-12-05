@@ -12,12 +12,42 @@ import semver from 'semver'
 import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
 import { config, ROOT } from 'views/env'
 
-import type { BundlePluginMeta, Plugin, PluginDataEntry } from './types'
+import type { BundlePluginMeta, Plugin } from './types'
 
 import { updateI18n } from './plugin-i18n'
 import { isRecord, getString, getNumber, toStringRecord } from './types'
 
 const utils: typeof Utils = remote.require('./lib/utils')
+
+type BundledPluginData = Record<string, Record<string, unknown>>
+
+let bundledPluginData: Promise<BundledPluginData> | undefined
+
+const toPluginData = (data: unknown): BundledPluginData => {
+  if (!isRecord(data)) return {}
+  return Object.fromEntries(
+    Object.entries(data).filter((entry): entry is [string, Record<string, unknown>] =>
+      isRecord(entry[1]),
+    ),
+  )
+}
+
+const loadBundledPluginData = (): Promise<BundledPluginData> => {
+  if (!bundledPluginData) {
+    bundledPluginData = readJson(join(ROOT, 'assets', 'data', 'plugin.json'))
+      .then(toPluginData)
+      .catch((error) => {
+        utils.error(error)
+        return {}
+      })
+  }
+  return bundledPluginData
+}
+
+/** Test hook: re-read `assets/data/plugin.json` on the next lookup. */
+export function resetBundledPluginData(): void {
+  bundledPluginData = undefined
+}
 
 const BundlePluginDisplayName: FC<BundlePluginMeta> = (meta) => {
   const { i18n } = useTranslation('setting')
@@ -53,14 +83,9 @@ export function bundlePluginMetaToPlugin(meta: BundlePluginMeta, packageName: st
 }
 
 export async function readPlugin(pluginPath: string, isExtra = false): Promise<Plugin> {
-  let pluginData: Record<string, PluginDataEntry> = {}
+  const pluginData = await loadBundledPluginData()
   let packageData: Record<string, unknown> = {}
 
-  try {
-    pluginData = await readJson(join(ROOT, 'assets', 'data', 'plugin.json'))
-  } catch (error) {
-    utils.error(error)
-  }
   try {
     packageData = await readJson(join(pluginPath, 'package.json'))
   } catch (error) {
@@ -90,7 +115,7 @@ export async function readPlugin(pluginPath: string, isExtra = false): Promise<P
   const link =
     getString(authorObj ?? {}, 'links') ??
     getString(authorObj ?? {}, 'url') ??
-    packageNameData?.link ??
+    getString(packageNameData ?? {}, 'link') ??
     'https://github.com/poooi'
 
   const description =

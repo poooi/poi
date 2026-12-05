@@ -45,17 +45,15 @@ const spacing = textSpacingCJK ? cjkSpacing : toString
 const i18nFiles = globSync(path.join(ROOT, 'i18n', '*'), { windowsPathsNoEscape: true })
 
 const mainPoiNs = i18nFiles.map((i) => path.basename(i))
-const mainPoiRes: I18nResources = {}
-each(
-  LOCALES.map((lng) => lng.locale),
-  (locale) => {
-    mainPoiRes[locale] = {}
-    each(i18nFiles, (i18nFile) => {
-      const namespace = path.basename(i18nFile)
-      mainPoiRes[locale][namespace] = readI18nResources(path.join(i18nFile, `${locale}.json`))
-    })
-  },
-)
+
+const readMainPoiResources = (locale: string): Record<string, object> => {
+  const resources: Record<string, object> = {}
+  each(i18nFiles, (i18nFile) => {
+    const namespace = path.basename(i18nFile)
+    resources[namespace] = readI18nResources(path.join(i18nFile, `${locale}.json`))
+  })
+  return resources
+}
 
 declare global {
   interface Window {
@@ -71,7 +69,7 @@ declare global {
 }
 window.LOCALES = LOCALES
 
-const normalizeLanguage = (language: string) => {
+export const normalizeLanguage = (language: string) => {
   if (!LOCALES.map((lng) => lng.locale).includes(language)) {
     switch (language.slice(0, 2).toLowerCase()) {
       case 'zh':
@@ -92,6 +90,13 @@ const language = (window.language = normalizeLanguage(
 ))
 
 const i18next = createInstance()
+
+// Startup only reads the selected language. Other languages are added when
+// `changeLanguage()` asks for them, including plugin bundles registered below.
+const loadedLanguages = new Set([language])
+const mainPoiRes: I18nResources = {
+  [language]: readMainPoiResources(language),
+}
 
 i18next.use(initReactI18next).init({
   lng: language,
@@ -155,9 +160,17 @@ export interface ResourcesFallback {
 window.i18n = {}
 const i18nHack = window.i18n
 
+const getCurrentLanguage = (): string => i18next.resolvedLanguage ?? i18next.language ?? language
+
+const refreshGlobalI18n = (locale: string) => {
+  each(i18nHack, (entry, namespace) => {
+    entry.fixedT = i18next.getFixedT(locale, namespace)
+  })
+}
+
 // export addGlobalI18n for plugin manager usage
 export const addGlobalI18n = (namespace: string) => {
-  const fixedT = i18next.getFixedT(language, namespace)
+  const fixedT = i18next.getFixedT(getCurrentLanguage(), namespace)
   const __: (key: string, ...args: unknown[]) => string = (str, ...args) =>
     format(i18nHack[namespace].fixedT(escapeI18nKey(str)), ...args)
   const __n: (key: string, ...args: unknown[]) => string = (str, ...args) =>
@@ -170,13 +183,46 @@ export const addGlobalI18n = (namespace: string) => {
   }
 }
 
+export type LanguageResourceLoader = (language: string) => void
+
+const languageResourceLoaders = new Set<LanguageResourceLoader>()
+
+/**
+ * Registers a loader for non-host translation bundles (plugins). Loaders run
+ * before the language changes, so lookups never observe a half-loaded locale.
+ */
+export const registerLanguageResourceLoader = (loader: LanguageResourceLoader) => {
+  languageResourceLoaders.add(loader)
+}
+
+const addMainPoiResources = (locale: string) => {
+  if (loadedLanguages.has(locale)) return
+  each(readMainPoiResources(locale), (resources, namespace) => {
+    i18next.addResourceBundle(locale, namespace, resources, true, true)
+  })
+  loadedLanguages.add(locale)
+}
+
+const changeLanguage = i18next.changeLanguage.bind(i18next)
+
+i18next.changeLanguage = (lng?: string, callback?: Parameters<typeof changeLanguage>[1]) => {
+  const target = typeof lng === 'string' ? normalizeLanguage(lng) : lng
+  if (typeof target === 'string') {
+    addMainPoiResources(target)
+    each([...languageResourceLoaders], (loader) => loader(target))
+  }
+  const result = changeLanguage(target, callback)
+  void result.then(() => refreshGlobalI18n(getCurrentLanguage()))
+  return result
+}
+
 if (isMain) {
   each(mainPoiNs, (ns) => addGlobalI18n(ns))
 }
 
 export const emitResourceAddedDebounce = debounce(() => {
   // @ts-expect-error simulate added event
-  i18next.store.emit('added', 'zh-CN', 'others', {})
+  i18next.store.emit('added', i18next.language, 'others', {})
 }, 500)
 
 export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (...props) => {
@@ -188,7 +234,7 @@ export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (...p
 window.i18n.resources = {
   __: (str: string) => spacing(str),
   translate: (locale: string, str: string) => spacing(str),
-  fixedT: i18next.getFixedT(language),
+  fixedT: i18next.getFixedT(getCurrentLanguage()),
 }
 
 // inject translator for English names

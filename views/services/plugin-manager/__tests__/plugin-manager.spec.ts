@@ -401,6 +401,20 @@ describe('PluginManager isolated lifecycle', () => {
     })
   })
 
+  it('reuses discovery metadata when enabling plugins at startup', async () => {
+    await fs.ensureDir(path.join(mockPluginNodeModules, 'poi-plugin-unscoped'))
+
+    const manager = new PluginManager()
+    await manager.readPlugins()
+
+    expect(mockedRead).toHaveBeenCalledTimes(1)
+    expect(mockedEnable).toHaveBeenCalledWith(
+      expect.objectContaining({ packageName: 'poi-plugin-unscoped' }),
+      false,
+      { reuseDiscoveryMetadata: true },
+    )
+  })
+
   it('discovers scoped and unscoped plugins under both plugin roots', async () => {
     await fs.ensureDir(path.join(mockPluginNodeModules, 'poi-plugin-unscoped'))
     await fs.ensureDir(path.join(mockPluginNodeModules, '@scope', 'poi-plugin-scoped'))

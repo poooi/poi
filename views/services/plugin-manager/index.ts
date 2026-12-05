@@ -117,7 +117,11 @@ class PluginManager extends EventEmitter {
   private async enablePlugins(plugins: Plugin[]): Promise<Plugin[]> {
     return Promise.all(
       plugins.map((plugin) =>
-        plugin.enabled && !window.isSafeMode ? enablePlugin(plugin) : plugin,
+        plugin.enabled && !window.isSafeMode
+          ? // Discovery just read this metadata. Installation keeps its own
+            // `reread = false` contract, where imported fields win.
+            enablePlugin(plugin, false, { reuseDiscoveryMetadata: true })
+          : plugin,
       ),
     )
   }

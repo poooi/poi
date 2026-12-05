@@ -27,7 +27,21 @@ function ensureBabelHook(): void {
 
 const clearReducer = undefined
 
-export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
+export interface EnablePluginOptions {
+  /**
+   * Startup discovery already produced the full metadata (including translated
+   * name/description and display fields). Reuse it instead of reading the
+   * plugin directory a second time; imported runtime capabilities still win
+   * for fields the metadata does not provide.
+   */
+  reuseDiscoveryMetadata?: boolean
+}
+
+export async function enablePlugin(
+  plugin: Plugin,
+  reread = true,
+  options: EnablePluginOptions = {},
+): Promise<Plugin> {
   if (plugin.needRollback) return plugin
   let pluginMain: Partial<Plugin>
   try {
@@ -53,12 +67,14 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
       // fallback
       imported = await Promise.resolve(require(resolved))
     }
-    const rereadData: Partial<Plugin> = reread
+    const metadata: Partial<Plugin> = reread
       ? await readPlugin(plugin.pluginPath, plugin.isExtra)
-      : {}
+      : options.reuseDiscoveryMetadata
+        ? plugin
+        : {}
     pluginMain = {
       ...imported,
-      ...rereadData,
+      ...metadata,
       enabled: true,
       isRead: true,
     }
