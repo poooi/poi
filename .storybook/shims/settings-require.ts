@@ -18,7 +18,6 @@ import * as settingsGaming from '../../views/components/settings/gaming'
 import * as settingsMain from '../../views/components/settings/main'
 import * as settingsNetwork from '../../views/components/settings/network'
 import * as settingsPlugin from '../../views/components/settings/plugin'
-
 import { registerStoryRequireModules } from './globals'
 
 registerStoryRequireModules({

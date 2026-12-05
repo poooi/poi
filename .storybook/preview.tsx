@@ -2,6 +2,7 @@ import './shims/globals'
 // Initialize the story store (and the reducer graph it pulls in) before the
 // settings subpage shim loads modules that import views/services/utils.
 import 'views/create-store'
+
 import './shims/settings-require'
 
 import type { Decorator, Preview } from '@storybook/react-vite'
