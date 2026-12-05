@@ -262,3 +262,52 @@ describe('eager fallback', () => {
     })
   }, 30_000)
 })
+
+describe('cold alias compatibility', () => {
+  const fixture = path.join(
+    root,
+    'views',
+    'polyfills',
+    '__tests__',
+    'fixtures',
+    'verify-cold-alias.cjs',
+  )
+  const scenarios = [
+    'find',
+    'icon',
+    'official',
+    'legacy',
+    'mask',
+    'custom',
+    'officialCustom',
+  ] as const
+  const expected: Record<(typeof scenarios)[number], unknown> = {
+    find: { iconName: 'car' },
+    icon: { dataIcon: 'car', path: expect.any(String) },
+    official: { dataIcon: 'car', path: expect.any(String) },
+    legacy: { dataIcon: 'car', path: expect.any(String) },
+    mask: { dataIcon: 'car', path: expect.any(String), mask: true },
+    custom: { dataIcon: 'custom-probe', path: 'M0 0h512v512H0z' },
+    officialCustom: { dataIcon: 'custom-probe', path: 'M0 0h512v512H0z' },
+  }
+
+  const run = (mode: 'lazy' | 'eager', scenario: (typeof scenarios)[number]): unknown => {
+    const env: NodeJS.ProcessEnv = { ...process.env, MODE: mode, SCENARIO: scenario }
+    delete env.ELECTRON_RUN_AS_NODE
+    return JSON.parse(
+      execFileSync(process.execPath, [fixture], {
+        cwd: root,
+        env,
+        encoding: 'utf8',
+      }),
+    )
+  }
+
+  it('matches the eager library for every cold alias entry point', () => {
+    for (const scenario of scenarios) {
+      const lazy = run('lazy', scenario)
+      expect(lazy, `${scenario} lazy`).toEqual(expected[scenario])
+      expect(lazy, `${scenario} vs eager`).toEqual(run('eager', scenario))
+    }
+  }, 60_000)
+})
