@@ -216,8 +216,10 @@ export function loadStyle(
     reloadCustomCss()
   }
 
-  const setVibrancy = (value: number) => {
-    const theme = config.get('poi.appearance.theme', 'dark')
+  // Native window appearance is separate from the document theme. A real focus
+  // transition re-asserts the released native setters for every appearance
+  // mode; only mode 0 skips the document theme reload and synthesized resize.
+  const applyNativeVibrancy = (value: number) => {
     if ('darwin' === process.platform) {
       currentWindow.setBackgroundColor(value === 1 ? '#00000000' : '#000000')
       currentWindow.setVibrancy('under-window')
@@ -227,6 +229,10 @@ export function loadStyle(
         currentWindow.setBackgroundMaterial?.(value === 1 ? 'acrylic' : 'none')
       }
     }
+  }
+
+  const applyDocumentVibrancy = (value: number) => {
+    const theme = config.get('poi.appearance.theme', 'dark')
     window.dispatchEvent(new Event('resize'))
     if (themes.includes(theme ?? '')) {
       loadTheme(theme ?? undefined, !!value)
@@ -235,17 +241,22 @@ export function loadStyle(
     }
   }
 
+  const setVibrancy = (value: number) => {
+    applyNativeVibrancy(value)
+    applyDocumentVibrancy(value)
+  }
+
   setVibrancy(config.get('poi.appearance.vibrant', 0))
 
   currentWindow.on('focus', () => {
     try {
       const vibrant = config.get('poi.appearance.vibrant', 0)
-      // Default appearance has no native vibrancy or custom background to
-      // restore, so it can skip the released focus work: a synthesized resize
-      // and a theme/custom CSS reload. Every other mode keeps that released
-      // behavior so its native appearance and document theme stay consistent.
+      applyNativeVibrancy(vibrant)
+      // Default appearance keeps the native reassertion but skips the released
+      // document work: a synthesized resize and a theme/custom CSS reload.
+      // Every other mode keeps the full released focus behavior.
       if (vibrant !== 0) {
-        setVibrancy(vibrant)
+        applyDocumentVibrancy(vibrant)
       }
     } catch (_e) {
       // Window may have been closed

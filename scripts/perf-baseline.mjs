@@ -2006,7 +2006,8 @@ async function runS4Focus(cdp, options) {
     return state.isDarkTheme !== expectedDark || bodyDark !== expectedDark
   })
   // The released build re-applies the document theme on every focus, while the
-  // optimized build only re-asserts native appearance. Measure whichever build
+  // optimized build re-asserts native appearance on every focus and only does
+  // that document work for a non-default appearance. Measure whichever build
   // is in front of us and flag mixed behavior, which would make either
   // interpretation unreliable.
   const focusEffectMode = new Set(
