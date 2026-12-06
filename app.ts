@@ -15,6 +15,7 @@ import type shortcutType from './lib/shortcut'
 import type * as touchbarType from './lib/touchbar'
 import type * as trayType from './lib/tray'
 import type windowManagerType from './lib/window'
+import type * as windowPinType from './lib/window-pin'
 
 import { createCACertVerifier } from './lib/ca-cert'
 import dbg from './lib/debug'
@@ -337,6 +338,8 @@ function initializePrimaryInstance() {
 
     const { watchMain }: typeof windowManagerType = require('./lib/window')
     watchMain()
+    const { initWindowPin }: typeof windowPinType = require('./lib/window-pin')
+    initWindowPin(win)
 
     win.once('ready-to-show', () => {
       win.show()

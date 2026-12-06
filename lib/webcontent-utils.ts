@@ -7,6 +7,12 @@ import os from 'os'
 
 import config from './config'
 import { log, warn } from './utils'
+import {
+  applyPinnedWindowOptions,
+  getPinConfigFor,
+  getPluginIdFromFrameName,
+  registerPinnableWindow,
+} from './window-pin'
 
 const isModernDarwin = process.platform === 'darwin' && Number(os.release().split('.')[0]) >= 17
 
@@ -202,7 +208,7 @@ export function stopNavigateAndHandleNewWindow(id: number) {
         },
       }
     } else if (frameName.startsWith('plugin')) {
-      const pluginId = url.split('?').pop()
+      const pluginId = getPluginIdFromFrameName(frameName)
       const parentWindow = BrowserWindow.fromWebContents(webContent)
       const options: BrowserWindowConstructorOptions = {
         resizable: true,
@@ -223,19 +229,9 @@ export function stopNavigateAndHandleNewWindow(id: number) {
         backgroundMaterial: config.get('poi.appearance.vibrant', 0) ? 'acrylic' : 'none',
         show: false,
       }
-      const pinConfig = config.get(`poi.plugin.pin.${pluginId}`, undefined)
+      const pinConfig = pluginId ? getPinConfigFor(pluginId) : undefined
       if (pinConfig && parentWindow) {
-        const bounds = parentWindow.getBounds()
-        options.x = bounds.x + pinConfig.deltaX
-        options.y = bounds.y + pinConfig.deltaY
-        options.width = pinConfig.width
-        options.height = pinConfig.height
-        options.parent = parentWindow
-        options.resizable = false
-        options.movable = false
-        options.minimizable = false
-        options.maximizable = false
-        options.closable = false
+        applyPinnedWindowOptions(options, parentWindow, pinConfig)
       }
       if (frameName.startsWith('plugin[kangame]')) {
         options.useContentSize = true
@@ -254,6 +250,7 @@ export function stopNavigateAndHandleNewWindow(id: number) {
   })
 
   webContent.addListener('did-create-window', (win, { frameName }) => {
+    registerPinnableWindow(win, frameName)
     if (frameName.startsWith('plugin') && !frameName.startsWith('plugin[gpuinfo]')) {
       electronRemote.enable(win.webContents)
       win.webContents.addListener('did-attach-webview', (e, webContent) => {
