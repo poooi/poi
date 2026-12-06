@@ -2,7 +2,6 @@ import { ipcRenderer } from 'electron'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
-import { getChangeChannel } from 'views/services/updater-access'
 
 /**
  * Config-change side effects that used to be module-level listeners in the
@@ -27,7 +26,7 @@ const toggleLayoutWarning = (): void => {
   )
 }
 
-export function startSettingsConfigEvents(platform: NodeJS.Platform = process.platform): void {
+export function startSettingsConfigEvents(): void {
   if (started) return
   started = true
 
@@ -58,12 +57,6 @@ export function startSettingsConfigEvents(platform: NodeJS.Platform = process.pl
         break
       case 'poi.shortcut.bosskey':
         ipcRenderer.send('refresh-shortcut')
-        break
-      case 'poi.update.beta':
-        if (platform !== 'linux') {
-          // Lazy: registering this listener must not load electron-updater.
-          getChangeChannel()(value ? 'beta' : 'latest')
-        }
         break
       default:
     }

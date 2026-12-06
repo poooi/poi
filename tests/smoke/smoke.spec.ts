@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { withElectron } from './electron-launcher'
 
 it('boots poi and opens a plugin backed by the host Redux store', async () => {
-  await withElectron(async (page) => {
+  await withElectron(async (page, app) => {
     await page.getByText('提督 [尚未登录]', { exact: true }).waitFor({ timeout: 30_000 })
 
     // poi disables window.eval(), which Playwright's locator.evaluate() uses.
@@ -116,6 +116,40 @@ it('boots poi and opens a plugin backed by the host Redux store', async () => {
         throw new Error(cson.exceptionDetails.exception?.description ?? cson.exceptionDetails.text)
       }
       expect(cson.result.value).toBe(false)
+
+      // Ordinary startup must not load the updater dependencies in the main
+      // process either. They only come in when a Windows download starts.
+      const mainCache = await app.evaluate(() => {
+        const moduleBuiltin = process.getBuiltinModule('module')
+        const required = moduleBuiltin.createRequire(`${process.cwd()}/`)
+        return Object.keys(required.cache).map((key) =>
+          key.split(String.fromCharCode(92)).join('/'),
+        )
+      })
+      expect(
+        mainCache.filter(
+          (key) => key.includes('/electron-updater/') || key.includes('/electron-log/'),
+        ),
+      ).toEqual([])
+
+      // The main window's top frame is authorized to read the initial snapshot.
+      const snapshot = await cdp.send('Runtime.evaluate', {
+        expression: `require('electron').ipcRenderer.invoke('updater::get-snapshot')`,
+        awaitPromise: true,
+        returnByValue: true,
+      })
+      if (snapshot.exceptionDetails) {
+        throw new Error(
+          snapshot.exceptionDetails.exception?.description ?? snapshot.exceptionDetails.text,
+        )
+      }
+      expect(snapshot.result.value).toEqual({
+        bytesPerSecond: 0,
+        percent: 0,
+        total: 0,
+        transferred: 0,
+        downloaded: false,
+      })
     }
 
     // The fixture's main entry is JS. Loading its .es dependency now proves the

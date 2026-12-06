@@ -94,7 +94,13 @@ export const VersionCreditsUpdatesAndMetrics = {
     expect(progress?.textContent).toContain('2 KB/s, 4 / 10 MB')
     expect(canvas.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
 
-    emitUpdaterEvent('update-downloaded')
+    emitUpdaterEvent('update-downloaded', {
+      bytesPerSecond: 0,
+      percent: 100,
+      total: 10 * 1048576,
+      transferred: 10 * 1048576,
+      downloaded: true,
+    })
     await waitFor(() =>
       expect(canvasElement.querySelector('.update-progress')?.textContent).toContain(
         i18next.t('setting:Quit app and install updates'),
@@ -165,7 +171,13 @@ export const DownloadProgressReadyToInstall = {
       expect(canvas.getByText(i18next.t('setting:Deploying, please wait'))).toBeVisible(),
     )
 
-    emitUpdaterEvent('update-downloaded')
+    emitUpdaterEvent('update-downloaded', {
+      bytesPerSecond: 0,
+      percent: 100,
+      total: 20 * 1048576,
+      transferred: 20 * 1048576,
+      downloaded: true,
+    })
     await waitFor(() =>
       expect(canvas.getByText(i18next.t('setting:Quit app and install updates'))).toBeVisible(),
     )

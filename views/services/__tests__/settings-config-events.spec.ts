@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const {
-  configMock,
-  configListeners,
-  toggleModalMock,
-  ipcSendMock,
-  changeChannelMock,
-  remoteRequireMock,
-} = vi.hoisted(() => {
+const { configMock, configListeners, toggleModalMock, ipcSendMock } = vi.hoisted(() => {
   const configListeners = new Map<string, (...args: unknown[]) => void>()
   return {
     configListeners,
@@ -18,8 +11,6 @@ const {
     },
     toggleModalMock: vi.fn(),
     ipcSendMock: vi.fn(),
-    changeChannelMock: vi.fn(),
-    remoteRequireMock: vi.fn(() => ({ changeChannel: changeChannelMock })),
   }
 })
 
@@ -27,7 +18,6 @@ vi.mock('views/env', () => ({ config: configMock }))
 vi.mock('views/env-parts/i18next', () => ({ default: { t: (key: string) => key } }))
 vi.mock('views/env-parts/modal', () => ({ toggleModal: toggleModalMock }))
 vi.mock('electron', () => ({ ipcRenderer: { send: ipcSendMock } }))
-vi.mock('@electron/remote', () => ({ require: remoteRequireMock }))
 
 const dispatchEventMock = vi.fn()
 
@@ -56,10 +46,8 @@ describe('settings config events', () => {
     try {
       const service = await import('../settings-config-events')
       service.resetSettingsConfigEventsForTests()
-      remoteRequireMock.mockClear()
-      changeChannelMock.mockClear()
-      service.startSettingsConfigEvents('win32')
-      service.startSettingsConfigEvents('win32')
+      service.startSettingsConfigEvents()
+      service.startSettingsConfigEvents()
       const emit = configListeners.get('config.set')
       expect(emit).toBeTypeOf('function')
 
@@ -86,15 +74,6 @@ describe('settings config events', () => {
       emit?.('poi.shortcut.bosskey', 'CmdOrCtrl+K')
       expect(ipcSendMock).toHaveBeenCalledWith('refresh-shortcut')
 
-      // External beta-channel change before About opens; updater is only
-      // required when the change actually happens.
-      expect(remoteRequireMock).not.toHaveBeenCalled()
-      emit?.('poi.update.beta', true)
-      expect(remoteRequireMock).toHaveBeenCalledTimes(1)
-      expect(changeChannelMock).toHaveBeenCalledWith('beta')
-      emit?.('poi.update.beta', false)
-      expect(changeChannelMock).toHaveBeenLastCalledWith('latest')
-
       dispatchEventMock.mockClear()
       ipcSendMock.mockClear()
       emit?.('unrelated.path', true)
@@ -106,7 +85,7 @@ describe('settings config events', () => {
     }
   })
 
-  it('keeps beta updater access lazy on unsupported platforms', async () => {
+  it('leaves updater channel changes to the main process', async () => {
     vi.resetModules()
     vi.stubGlobal('window', { dispatchEvent: dispatchEventMock })
     vi.stubGlobal('Event', StoryEvent)
@@ -114,17 +93,13 @@ describe('settings config events', () => {
     try {
       const service = await import('../settings-config-events')
       service.resetSettingsConfigEventsForTests()
-      remoteRequireMock.mockClear()
-      changeChannelMock.mockClear()
       ipcSendMock.mockClear()
-      service.startSettingsConfigEvents('linux')
+      service.startSettingsConfigEvents()
       const emit = configListeners.get('config.set')
 
       emit?.('poi.update.beta', true)
-
-      expect(remoteRequireMock).not.toHaveBeenCalled()
-      expect(changeChannelMock).not.toHaveBeenCalled()
-      // Non-updater side effects still run on Linux.
+      expect(ipcSendMock).not.toHaveBeenCalled()
+      // Non-updater side effects still run.
       emit?.('poi.shortcut.bosskey', 'CmdOrCtrl+K')
       expect(ipcSendMock).toHaveBeenCalledWith('refresh-shortcut')
     } finally {

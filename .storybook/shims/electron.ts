@@ -1,26 +1,17 @@
 import * as remote from './electron-remote'
+import {
+  addRendererListener,
+  emitRendererEvent,
+  removeAllRendererListeners,
+  removeRendererListener,
+} from './renderer-events'
+
+export { emitRendererEvent }
 
 type Listener = (...args: unknown[]) => void
 
-const listeners = new Map<string, Set<Listener>>()
-
-const addListener = (channel: string, listener: Listener) => {
-  const channelListeners = listeners.get(channel) ?? new Set<Listener>()
-  channelListeners.add(listener)
-  listeners.set(channel, channelListeners)
-}
-
-const removeListener = (channel: string, listener: Listener) => {
-  listeners.get(channel)?.delete(listener)
-}
-
-/**
- * Deliver an IPC message the main process would normally send, so stories can
- * exercise components whose only entry point is an Electron channel.
- */
-export const emitRendererEvent = (channel: string, ...args: unknown[]) => {
-  listeners.get(channel)?.forEach((listener) => listener(...args))
-}
+const addListener = addRendererListener
+const removeListener = removeRendererListener
 
 const DISPLAYS = [
   { bounds: { height: 1080, width: 1920 } },
@@ -35,7 +26,7 @@ export const ipcRenderer = {
   on: (channel: string, listener: Listener) => addListener(channel, listener),
   once: (channel: string, listener: Listener) => addListener(channel, listener),
   removeListener,
-  removeAllListeners: (channel: string) => listeners.delete(channel),
+  removeAllListeners: (channel: string) => removeAllRendererListeners(channel),
   send: () => undefined,
   sendSync: (channel: string) => (channel === 'displays::get-all' ? DISPLAYS : undefined),
   invoke: async () => undefined,
