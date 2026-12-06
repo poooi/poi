@@ -122,8 +122,27 @@ export const utils = {
   isNumeric: (value: unknown) => typeof value === 'number' && Number.isFinite(value),
 }
 
-/** `views/services/plugin-manager/runtime`: stories have no plugin windows. */
+// Stories load no plugin modules: their mock plugins carry the exports and
+// display elements on the object itself, so these accessors read them there.
+
+/** `views/services/plugin-manager/runtime` */
 export const getPluginLauncher = (plugin: Pick<Plugin, 'handleClick'>) => plugin.handleClick
+
+/** `views/services/plugin-manager/runtime` */
+export const getPluginExports = (
+  plugin: Partial<Pick<Plugin, 'reactClass' | 'settingsClass'>>,
+): Pick<Plugin, 'reactClass' | 'settingsClass'> => plugin
+
+/** `views/services/plugin-manager/display` */
+export const getPluginDisplayIcon = (plugin: Partial<Pick<Plugin, 'displayIcon'>>) =>
+  plugin.displayIcon ?? null
+
+/** `views/services/plugin-manager/display` */
+export const getPluginDisplayName = (plugin: Partial<Pick<Plugin, 'displayName' | 'name'>>) =>
+  plugin.displayName ?? plugin.name
+
+/** `views/services/plugin-manager/record`: keep mock plugins as they are. */
+export const toPluginRecord = (plugin: Plugin): Plugin => plugin
 
 export { pluginManager }
 export default pluginManager

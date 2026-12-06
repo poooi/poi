@@ -6,6 +6,8 @@ import Transition from 'react-transition-group/Transition'
 import { styled, css } from 'styled-components'
 import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
 import pluginManager, { type Plugin } from 'views/services/plugin-manager'
+import { getPluginDisplayName } from 'views/services/plugin-manager/display'
+import { getPluginExports } from 'views/services/plugin-manager/runtime'
 
 import { CheckboxLabelConfig } from '../components/checkbox'
 import { Section } from '../components/section'
@@ -150,16 +152,17 @@ export const PluginItem = ({
 
   const removeBtnFAname = plugin.isInstalled ? 'trash' : 'trash-o'
 
+  const { reactClass, settingsClass } = getPluginExports(plugin)
   const settingAvailable =
-    plugin.reactClass ||
-    plugin.settingsClass ||
+    reactClass ||
+    settingsClass ||
     plugin.switchPluginPath ||
     (!plugin.multiWindow && plugin.windowURL)
 
   return (
     <Section className="plugin-item">
       <Header className="plugin-header">
-        <PluginName className="plugin-name">{plugin.displayName}</PluginName>
+        <PluginName className="plugin-name">{getPluginDisplayName(plugin)}</PluginName>
         <ButtonGroup className="plugin-control">
           {settingAvailable && (
             <Tooltip position={Position.TOP} content={t(settingOpen ? 'Description' : 'Settings')}>
@@ -230,7 +233,7 @@ export const PluginItem = ({
           <Transition in={settingOpen} nodeRef={settingsRef} timeout={300}>
             {(state: TransitionState) => (
               <Fade1 className="plugin-setting" state={state} ref={settingsRef}>
-                {!!plugin.reactClass && (
+                {!!reactClass && (
                   <div>
                     <CheckboxLabelConfig
                       label={<Trans>setting:Open plugin in new window</Trans>}
@@ -262,7 +265,7 @@ export const PluginItem = ({
                     />
                   </div>
                 )}
-                {!!plugin.settingsClass && (
+                {!!settingsClass && (
                   <div>
                     <PluginSettingWrapper plugin={plugin} key={plugin.timestamp ?? 0} />
                   </div>

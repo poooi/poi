@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { config } from 'views/env'
+import { getPluginDisplayIcon, getPluginDisplayName } from 'views/services/plugin-manager/display'
 import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
 
 interface Props {
@@ -72,7 +73,7 @@ const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPi
 
   const contextMenu = (
     <Menu>
-      <MenuDivider title={plugin.displayName} />
+      <MenuDivider title={getPluginDisplayName(plugin)} />
       <MenuItem
         icon={isFavorite ? 'star' : 'star-empty'}
         text={isFavorite ? t('Unfavorite') : t('Favorite')}
@@ -114,7 +115,7 @@ const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPi
       <PluginMenuItem
         onClick={onClick}
         id={id}
-        icon={plugin.displayIcon}
+        icon={getPluginDisplayIcon(plugin)}
         text={plugin.name}
         key={plugin.id}
         labelElement={
