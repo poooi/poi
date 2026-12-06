@@ -12,10 +12,6 @@ vi.mock('views/services/scheduler', () => ({
 
 vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
-// combineReducers.es references `window.getStore` in node tests.
-const globalRecord = globalThis as Record<string, unknown>
-globalRecord.window = {}
-
 import { createAPIGetMemberRequireInfoAction } from '../../actions'
 import { reducer } from '../index'
 

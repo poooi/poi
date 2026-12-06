@@ -81,42 +81,49 @@ export function combineReducers<S>(reducers: {
     action: AnyAction,
     upperState?: Record<string, unknown>,
   ): S {
-    // Polyfill for redux@4
-    if (window.getStore) {
-      window.getStore.lock = true
+    // Polyfill for redux@4. Only the outermost combination owns the lock and the
+    // root snapshot; nested combiners must leave them alone so a plugin that
+    // catches a nested error cannot release the outer lock or clobber the
+    // snapshot. Pure Node tests have no `window` at all.
+    const getStore = typeof window === 'undefined' ? undefined : window.getStore
+    const ownsLock = getStore !== undefined && !getStore.lock
+
+    if (getStore !== undefined && ownsLock) {
+      getStore.lock = true
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      window.getStore.cache = state as RootState
+      getStore.cache = state as RootState
     }
 
-    if (shapeAssertionError) {
-      throw shapeAssertionError
-    }
-
-    let hasChanged = false
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const nextState = {} as S
-    for (const key of finalReducerKeys) {
-      const reducer = finalReducers[key]!
-      const previousStateForKey = state[key]
-      // S extends Record<string, unknown>, so state is safe to pass as the store arg
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      const stateAsRecord = state as Record<string, unknown>
-      const nextStateForKey = reducer(previousStateForKey, action, upperState ?? stateAsRecord)
-      if (typeof nextStateForKey === 'undefined') {
-        const errorMessage = getUndefinedStateErrorMessage(key, action)
-        throw new Error(errorMessage)
+    try {
+      if (shapeAssertionError) {
+        throw shapeAssertionError
       }
-      // reducer[K] returns S[K] by construction
-      nextState[key] = nextStateForKey as S[typeof key]
-      hasChanged = hasChanged || nextStateForKey !== previousStateForKey
-    }
 
-    // Polyfill for redux@4
-    if (window.getStore) {
-      // delete optional property to remove the lock flag
-      delete window.getStore.lock
-    }
+      let hasChanged = false
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      const nextState = {} as S
+      for (const key of finalReducerKeys) {
+        const reducer = finalReducers[key]!
+        const previousStateForKey = state[key]
+        // S extends Record<string, unknown>, so state is safe to pass as the store arg
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+        const stateAsRecord = state as Record<string, unknown>
+        const nextStateForKey = reducer(previousStateForKey, action, upperState ?? stateAsRecord)
+        if (typeof nextStateForKey === 'undefined') {
+          const errorMessage = getUndefinedStateErrorMessage(key, action)
+          throw new Error(errorMessage)
+        }
+        // reducer[K] returns S[K] by construction
+        nextState[key] = nextStateForKey as S[typeof key]
+        hasChanged = hasChanged || nextStateForKey !== previousStateForKey
+      }
 
-    return hasChanged ? nextState : state
+      return hasChanged ? nextState : state
+    } finally {
+      if (getStore !== undefined && ownsLock) {
+        // delete optional property to remove the lock flag
+        delete getStore.lock
+      }
+    }
   }
 }
