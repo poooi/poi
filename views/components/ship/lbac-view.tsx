@@ -1,11 +1,10 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { Position, ProgressBar, Tag, Tooltip } from '@blueprintjs/core'
-import memoize from 'fast-memoize'
 import React, { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
+import { squadSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import {
   Gradient,
   LBACFP,
@@ -27,16 +26,8 @@ import {
   LBAC_STATUS_NAMES,
   toAirbaseActionKind,
 } from 'views/utils/game-utils'
-import { landbaseEquipDataSelectorFactory, landbaseSelectorFactory } from 'views/utils/selectors'
 
 import { LandbaseSlotitems } from './slotitems'
-
-const SquadSelectorFactory = memoize((squardId: number) =>
-  createSelector(
-    [landbaseSelectorFactory(squardId), landbaseEquipDataSelectorFactory(squardId)],
-    (landbase, equipsData) => ({ landbase, equipsData }),
-  ),
-)
 
 interface SquardRowProps {
   squardId: number
@@ -46,7 +37,7 @@ interface SquardRowProps {
 
 export const SquardRow = memo(({ squardId, enableAvatar, compact }: SquardRowProps) => {
   const { t } = useTranslation('main')
-  const selector = useMemo(() => SquadSelectorFactory(squardId), [squardId])
+  const selector = useMemo(() => squadSelectorFactory(squardId), [squardId])
   const { landbase, equipsData } = useSelector((state: RootState) => selector(state))
 
   const {

@@ -3,7 +3,6 @@ import type { CountdownNotifyOptions } from 'views/utils/notifiers'
 import type { ShipData } from 'views/utils/selectors'
 
 import { Position, Tooltip } from '@blueprintjs/core'
-import { memoize } from 'lodash'
 import path from 'path'
 import React, { memo, useCallback, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +38,7 @@ import {
   fleetShipsDataSelectorFactory,
   fleetShipsDataWithEscapeSelectorFactory,
   fleetShipsEquipDataWithEscapeSelectorFactory,
+  memoizeId,
   fleetSlotCountSelectorFactory,
   miscSelector,
 } from 'views/utils/selectors'
@@ -201,7 +201,7 @@ const CountdownLabel = memo(
 )
 CountdownLabel.displayName = 'CountdownLabel'
 
-const tykuSelectorFactory = memoize((fleetId: number) =>
+const tykuSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(fleetShipsEquipDataWithEscapeSelectorFactory(fleetId), (equipsData = []) =>
     getTyku(equipsData),
   ),
@@ -209,7 +209,7 @@ const tykuSelectorFactory = memoize((fleetId: number) =>
 
 const admiralLevelSelector = createSelector(basicSelector, (basic) => basic?.api_level ?? 1)
 
-const sakuSelectorFactory = memoize((fleetId: number) =>
+const sakuSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(
     [
       fleetShipsDataWithEscapeSelectorFactory(fleetId),
@@ -226,7 +226,7 @@ const sakuSelectorFactory = memoize((fleetId: number) =>
   ),
 )
 
-const speedSelectorFactory = memoize((fleetId: number) =>
+const speedSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(fleetShipsDataWithEscapeSelectorFactory(fleetId), (shipsData = []) =>
     getFleetSpeed(shipsData),
   ),
@@ -350,7 +350,7 @@ const combinedStatSelector = createSelector(
   }),
 )
 
-const fleetStatSelectorFactory = memoize((fleetId: number) =>
+const fleetStatSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(
     [
       fleetInBattleSelectorFactory(fleetId),

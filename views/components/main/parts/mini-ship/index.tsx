@@ -1,7 +1,7 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { Button, ResizeSensor } from '@blueprintjs/core'
-import { debounce, memoize } from 'lodash'
+import { debounce } from 'lodash'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
@@ -16,7 +16,7 @@ import { getStore } from 'views/create-store'
 import { createLayoutUpdateAction } from 'views/redux/actions/layout'
 import { createTabSwitchAction } from 'views/redux/actions/ui'
 import { getFleetIntent, DEFAULT_FLEET_NAMES } from 'views/utils/game-utils'
-import { fleetStateSelectorFactory } from 'views/utils/selectors'
+import { fleetStateSelectorFactory, memoizeId } from 'views/utils/selectors'
 
 import { LandbaseButton } from '../../../ship-parts/landbase-button'
 import { CardWrapper as CardWrapperL } from '../styled-components'
@@ -42,7 +42,7 @@ const CardWrapper = styled(CardWrapperL)`
 
 const FLEET_INDICES = [0, 1, 2, 3] as const
 
-const shipViewSwitchButtonDataSelectorFactory = memoize((fleetId: number) =>
+const shipViewSwitchButtonDataSelectorFactory = memoizeId((fleetId: number) =>
   createSelector([fleetStateSelectorFactory(fleetId)], (fleetState) => ({ fleetState })),
 )
 

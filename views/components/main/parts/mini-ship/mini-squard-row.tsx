@@ -1,11 +1,11 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { memoize, get } from 'lodash'
+import { get } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
 import { styled } from 'styled-components'
+import { miniSquadSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { SlotItemContainer } from 'views/components/ship-parts/styled-components'
 import { LandbaseSlotitems } from 'views/components/ship/slotitems'
 import {
@@ -15,7 +15,6 @@ import {
   LBAC_STATUS_NAMES,
   toAirbaseActionKind,
 } from 'views/utils/game-utils'
-import { landbaseSelectorFactory, landbaseEquipDataSelectorFactory } from 'views/utils/selectors'
 
 import {
   LandBaseState,
@@ -46,13 +45,6 @@ const MiniLandbaseSlotitems = styled(LandbaseSlotitems)`
   }
 `
 
-const miniSquardSelectorFactory = memoize((squardId: number) =>
-  createSelector(
-    [landbaseSelectorFactory(squardId), landbaseEquipDataSelectorFactory(squardId)],
-    (landbase, equipsData) => ({ landbase, equipsData, squardId }),
-  ),
-)
-
 export const MiniSquardRow = ({
   squardId,
   enableAvatar,
@@ -63,7 +55,7 @@ export const MiniSquardRow = ({
   compact?: boolean
 }) => {
   const { t } = useTranslation('main')
-  const selector = React.useMemo(() => miniSquardSelectorFactory(squardId), [squardId])
+  const selector = React.useMemo(() => miniSquadSelectorFactory(squardId), [squardId])
   const { landbase, equipsData } = useSelector((state: RootState) => selector(state))
 
   const hideShipName = enableAvatar && compact

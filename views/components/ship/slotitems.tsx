@@ -2,14 +2,16 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import { Intent, Position, Tooltip } from '@blueprintjs/core'
 import classNames from 'classnames'
-import { memoize } from 'lodash'
 import path from 'path'
 import React, { memo, useMemo } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
 import { SlotitemIcon } from 'views/components/etc/icon'
+import {
+  landbaseSlotitemsDataSelectorFactory,
+  slotitemsDataSelectorFactory,
+} from 'views/components/ship-parts/selector-factories'
 import {
   ALevel,
   OnSlotMini,
@@ -17,42 +19,10 @@ import {
   SlotItems,
 } from 'views/components/ship-parts/styled-components'
 import { equipIsAircraft, PlaneCond, PlaneState } from 'views/utils/game-utils'
-import {
-  landbaseEquipDataSelectorFactory,
-  landbaseSelectorFactory,
-  shipDataSelectorFactory,
-  shipEquipDataSelectorFactory,
-} from 'views/utils/selectors'
 
 import { getItemData } from './slotitems-data'
 
-// also consumed by the mini ship panel (mini-slotitems), which ignores exslotUnlocked
-export const slotitemsDataSelectorFactory = memoize((shipId: number) =>
-  createSelector(
-    [shipDataSelectorFactory(shipId), shipEquipDataSelectorFactory(shipId)],
-    (shipPair, equipsData) => {
-      const [ship, $ship] = shipPair ?? []
-      return {
-        // hangar expansion raises capacity per ship, so it wins over master data
-        api_maxeq: ship?.api_onslot_max ?? $ship?.api_maxeq,
-        equipsData,
-        exslotUnlocked: (ship?.api_slot_ex ?? 0) !== 0,
-      }
-    },
-  ),
-)
-
-const landbaseSlotitemsDataSelectorFactory = memoize((landbaseId: number) =>
-  createSelector(
-    [landbaseSelectorFactory(landbaseId), landbaseEquipDataSelectorFactory(landbaseId)],
-    (landbase, equipsData) => ({
-      api_maxeq: (landbase?.api_plane_info ?? []).map((l) => l.api_max_count),
-      api_cond: (landbase?.api_plane_info ?? []).map((l) => l.api_cond),
-      api_state: (landbase?.api_plane_info ?? []).map((l) => l.api_state),
-      equipsData,
-    }),
-  ),
-)
+export { slotitemsDataSelectorFactory }
 
 interface SlotitemsProps {
   shipId: number

@@ -1,27 +1,13 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { ProgressBar, Position, Tooltip } from '@blueprintjs/core'
-import { memoize } from 'lodash'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { createSelector } from 'reselect'
+import { miniShipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
-import {
-  selectShipAvatarColor,
-  getCondStyle,
-  getShipLabelStatus,
-  asIntent,
-  getHpStyle,
-  getStatusStyle,
-} from 'views/utils/game-utils'
-import {
-  shipDataSelectorFactory,
-  shipRepairDockSelectorFactory,
-  escapeStatusSelectorFactory,
-  fcdShipTagColorSelector,
-} from 'views/utils/selectors'
+import { getCondStyle, asIntent, getHpStyle, getStatusStyle } from 'views/utils/game-utils'
 
 import { MiniSlotitems } from './mini-slotitems'
 import {
@@ -39,35 +25,6 @@ import {
   ShipTile,
   ShipTooltip,
 } from './styled-components'
-
-// NOTE: mirrors shipRowDataSelectorFactory (views/components/ship/ship-item)
-// minus the constSelector input: mini rows deliberately do not subscribe to
-// state.const so a master-data refresh does not re-render every mini row.
-const miniShipRowDataSelectorFactory = memoize((shipId: number) =>
-  createSelector(
-    [
-      shipDataSelectorFactory(shipId),
-      shipRepairDockSelectorFactory(shipId),
-      escapeStatusSelectorFactory(shipId),
-      fcdShipTagColorSelector,
-      (state: RootState) => state.config?.poi?.appearance?.avatarType,
-    ],
-    (shipPair, repairDock, escaped, shipTagColor, avatarType) => {
-      const [ship, $ship] = shipPair ?? []
-      return {
-        ship: ship,
-        $ship: $ship,
-        labelStatus: getShipLabelStatus(ship, $ship, !!repairDock, escaped),
-        shipAvatarColor: selectShipAvatarColor(
-          ship,
-          $ship,
-          shipTagColor as string[],
-          avatarType ?? '',
-        ),
-      }
-    },
-  ),
-)
 
 export const MiniShipRow = memo(
   ({

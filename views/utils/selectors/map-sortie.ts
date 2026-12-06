@@ -1,4 +1,3 @@
-import memoize from 'fast-memoize'
 import { createSelector } from 'reselect'
 
 import type { MapData } from './base'
@@ -9,11 +8,12 @@ import {
   getMapData,
   getMapHp,
   mapsSelector,
+  memoizeId,
   sortieSelector,
 } from './base'
 
 // Return [map, $map] or undefined
-export const mapDataSelectorFactory = memoize((mapId: number | string) =>
+export const mapDataSelectorFactory = memoizeId((mapId: number | string) =>
   arrayResultWrapper(
     createSelector([mapsSelector, constSelector], (maps, { $maps }) => {
       const numericId = Number(mapId)

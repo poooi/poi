@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { Button, ResizeSensor } from '@blueprintjs/core'
-import { debounce, memoize, times } from 'lodash'
+import { debounce, times } from 'lodash'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
@@ -32,6 +32,7 @@ import {
   fleetShipsIdSelectorFactory,
   fleetStateSelectorFactory,
   mapareasSelector,
+  memoizeId,
 } from 'views/utils/selectors'
 
 import { LandbaseButton } from '../ship-parts/landbase-button'
@@ -40,7 +41,7 @@ import { ShipRow } from './ship-item'
 
 const shipRowWidthSelector = (state: RootState) => state.layout?.shippane?.width ?? 450
 
-const shipViewSwitchButtonDataSelectorFactory = memoize((fleetId: number) =>
+const shipViewSwitchButtonDataSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(
     [fleetNameSelectorFactory(fleetId), fleetStateSelectorFactory(fleetId)],
     (fleetName, fleetState) => ({ fleetState, fleetName }),
@@ -72,7 +73,7 @@ const ShipViewSwitchButton = ({
   )
 }
 
-const fleetShipViewDataSelectorFactory = memoize((fleetId: number) =>
+const fleetShipViewDataSelectorFactory = memoizeId((fleetId: number) =>
   createSelector(
     [
       fleetShipsIdSelectorFactory(fleetId),

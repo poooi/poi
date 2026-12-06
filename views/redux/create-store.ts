@@ -20,6 +20,7 @@ import { equipsCrossSliceMiddleware } from './middlewares/equips-cross-slice'
 import { questGoalsFcdMiddleware } from './middlewares/quest-goals-fcd'
 import { questsCrossSliceMiddleware } from './middlewares/quests-cross-slice'
 import { resourcesCrossSliceMiddleware } from './middlewares/resources-cross-slice'
+import { selectorCachesMiddleware } from './middlewares/selector-caches'
 import { shipsCrossSliceMiddleware } from './middlewares/ships-cross-slice'
 import { reducerFactory, onConfigChange, type RootState, onConfigDelete } from './reducer-factory'
 
@@ -92,6 +93,7 @@ export const store: Store<RootState> = createStore(
       shipsCrossSliceMiddleware,
       questsCrossSliceMiddleware,
       questGoalsFcdMiddleware,
+      selectorCachesMiddleware,
     ),
   ),
 )
