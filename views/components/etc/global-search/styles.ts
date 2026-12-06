@@ -1,96 +1,10 @@
 import { Button, SegmentedControl, Tag } from '@blueprintjs/core'
-import { css, keyframes, styled } from 'styled-components'
+import { css, styled } from 'styled-components'
 import { Avatar } from 'views/components/etc/avatar'
 import { SlotitemIcon } from 'views/components/etc/icon'
+import { MODAL_CLOSE_ROOM } from 'views/components/etc/panel-modal'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
 import { ALevel, Gradient, overAvatarText } from 'views/components/ship-parts/styled-components'
-
-// Matching the plugin drawer's motion, so the two overlays feel like one app.
-const backdropReveal = keyframes`
-  from { opacity: 0; }
-  to   { opacity: 1; }
-`
-
-const backdropDismiss = keyframes`
-  from { opacity: 1; }
-  to   { opacity: 0; }
-`
-
-const panelReveal = keyframes`
-  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0)    scale(1);    }
-`
-
-const panelDismiss = keyframes`
-  from { opacity: 1; transform: translateY(0)    scale(1);    }
-  to   { opacity: 0; transform: translateY(-8px) scale(0.97); }
-`
-
-export interface AnimatedProps {
-  $closing?: boolean
-  $noAnimation?: boolean
-}
-
-export const Backdrop = styled.div<AnimatedProps>`
-  position: absolute;
-  inset: 0;
-
-  /* Above the tab area (which tops out at 18) but below Blueprint's overlay
-     layer at 20, so real modals — the quit prompt, plugin dialogs — draw over
-     this panel rather than under it. It also puts the panel's own popovers and
-     tooltips, which portal at 20, above it for free. */
-  z-index: 19;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 6vh 12px 12px;
-  background: rgb(0 0 0 / 0.35);
-  will-change: opacity;
-  animation: ${({ $closing, $noAnimation }) =>
-    $noAnimation
-      ? 'none'
-      : $closing
-        ? css`
-            ${backdropDismiss} 0.15s cubic-bezier(0.4, 0, 1, 1) forwards
-          `
-        : css`
-            ${backdropReveal} 0.2s cubic-bezier(0, 0, 0.2, 1) forwards
-          `};
-`
-
-// The panel deliberately does not use Blueprint's Card: the roster list has to
-// stay readable over whatever the tab area is showing behind it, so the
-// background is the theme's opaque token rather than a translucent surface.
-export const Panel = styled.div<AnimatedProps>`
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  max-width: 720px;
-  max-height: 100%;
-  padding: 10px;
-  border: 1px solid rgb(128 128 128 / 0.35);
-  border-radius: 6px;
-  /* The result list is pulled out over the bottom padding to put its scroll
-     shadow on the panel edge, which would otherwise square off the corners. */
-  overflow: hidden;
-  background: var(--poi-background-color-opaque, rgb(47 52 60));
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.2),
-    0 8px 24px rgb(0 0 0 / 0.4);
-  will-change: transform, opacity;
-  animation: ${({ $closing, $noAnimation }) =>
-    $noAnimation
-      ? 'none'
-      : $closing
-        ? css`
-            ${panelDismiss} 0.15s cubic-bezier(0.4, 0, 1, 1) forwards
-          `
-        : css`
-            ${panelReveal} 0.2s cubic-bezier(0, 0, 0.2, 1) forwards
-          `};
-`
 
 export const Row = styled.div`
   display: flex;
@@ -116,25 +30,13 @@ export const FilterRow = styled(Row)`
 export const SearchRow = styled(Row)`
   flex-wrap: wrap;
   /* Room for the close button, which is pinned to the panel corner rather than
-     riding along in the flow — see CloseSlot. */
-  padding-right: 34px;
+     riding along in the flow — see PanelModal. */
+  padding-right: ${MODAL_CLOSE_ROOM};
 
   > * {
     flex: 0 0 auto;
     white-space: nowrap;
   }
-`
-
-/**
- * The close button belongs to the panel, not to the first row: once the row is
- * narrow enough to wrap, a button at the end of the flow lands wherever the
- * last line happens to end. Pinned to the corner it stays where a close button
- * is looked for.
- */
-export const CloseSlot = styled.div`
-  position: absolute;
-  top: 10px;
-  right: 10px;
 `
 
 /**
