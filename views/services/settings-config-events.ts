@@ -13,6 +13,7 @@ import { toggleModal } from 'views/env-parts/modal'
 const LAYOUT_WARNING_DELAY_MS = 1500
 
 let started = false
+let configSetListener: ((path: string, value: unknown) => void) | undefined
 
 const toggleLayoutWarning = (): void => {
   setTimeout(
@@ -30,7 +31,7 @@ export function startSettingsConfigEvents(): void {
   if (started) return
   started = true
 
-  config.on('config.set', (path: string, value: unknown) => {
+  configSetListener = (path: string, value: unknown) => {
     switch (path) {
       case 'poi.layout.mode':
         window.dispatchEvent(
@@ -60,9 +61,21 @@ export function startSettingsConfigEvents(): void {
         break
       default:
     }
-  })
+  }
+
+  config.on('config.set', configSetListener)
+}
+
+const stopSettingsConfigEvents = (): void => {
+  if (configSetListener) {
+    config.removeListener('config.set', configSetListener)
+    configSetListener = undefined
+  }
+  started = false
 }
 
 export function resetSettingsConfigEventsForTests(): void {
-  started = false
+  stopSettingsConfigEvents()
 }
+
+window.addEventListener('unload', stopSettingsConfigEvents)

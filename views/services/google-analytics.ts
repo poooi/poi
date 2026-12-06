@@ -7,10 +7,36 @@ import * as remote from '@electron/remote'
 import { observer, observe } from 'redux-observers'
 import { store, getStore } from 'views/create-store'
 
-const analytics: typeof analyticsType = remote.require('./lib/analytics')
+// Loading `lib/analytics` pulls in the main-process collector and its transport.
+// Keep that out of renderer module evaluation; only the first member-id report
+// needs it.
+let analytics: typeof analyticsType | undefined
+let latestMemberId: string | undefined
+let pendingInitialReport: ReturnType<typeof setTimeout> | undefined
+let unloaded = false
 
-const handleMemberIdChange = (memberId: string | undefined) => {
-  analytics.setUserId(memberId)
+const getAnalytics = (): typeof analyticsType => {
+  if (!analytics) {
+    const loaded: typeof analyticsType = remote.require('./lib/analytics')
+    analytics = loaded
+    return loaded
+  }
+  return analytics
+}
+
+const reportMemberId = (memberId: string | undefined): void => {
+  getAnalytics().setUserId(memberId)
+}
+
+const handleMemberIdChange = (memberId: string | undefined): void => {
+  latestMemberId = memberId
+  if (pendingInitialReport !== undefined) {
+    clearTimeout(pendingInitialReport)
+    pendingInitialReport = undefined
+  }
+  if (!unloaded) {
+    reportMemberId(latestMemberId)
+  }
 }
 
 const memberIdObserver = observer(
@@ -18,11 +44,28 @@ const memberIdObserver = observer(
   (dispatch, current: string | undefined) => handleMemberIdChange(current),
 )
 
+const unsubscribeMemberIdObserver = observe(store, [memberIdObserver])
+
 // The store may already be populated when this service loads (plugin reload, devtools
-// reload), in which case the observer would not fire for the existing value.
+// reload), in which case the observer would not fire for the existing value. Report it
+// after the current turn so module evaluation stays non-blocking; if the id changes
+// before then, the observer has already reported the latest value.
 const initialMemberId = getStore('info.basic.api_member_id')
 if (initialMemberId) {
-  handleMemberIdChange(String(initialMemberId))
+  latestMemberId = String(initialMemberId)
+  pendingInitialReport = setTimeout(() => {
+    pendingInitialReport = undefined
+    if (!unloaded) {
+      reportMemberId(latestMemberId)
+    }
+  }, 0)
 }
 
-observe(store, [memberIdObserver])
+window.addEventListener('unload', () => {
+  unloaded = true
+  unsubscribeMemberIdObserver()
+  if (pendingInitialReport !== undefined) {
+    clearTimeout(pendingInitialReport)
+    pendingInitialReport = undefined
+  }
+})

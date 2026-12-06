@@ -8,6 +8,11 @@ const { configMock, configListeners, toggleModalMock, ipcSendMock } = vi.hoisted
       on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
         configListeners.set(event, listener)
       }),
+      removeListener: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
+        if (configListeners.get(event) === listener) {
+          configListeners.delete(event)
+        }
+      }),
     },
     toggleModalMock: vi.fn(),
     ipcSendMock: vi.fn(),
@@ -40,7 +45,11 @@ describe('settings config events', () => {
   it('keeps layout, double-tab, transition and shortcut side effects before Settings opens', async () => {
     vi.resetModules()
     vi.useFakeTimers()
-    vi.stubGlobal('window', { dispatchEvent: dispatchEventMock })
+    vi.stubGlobal('window', {
+      dispatchEvent: dispatchEventMock,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
     vi.stubGlobal('Event', StoryEvent)
     vi.stubGlobal('CustomEvent', StoryCustomEvent)
     try {
@@ -87,7 +96,11 @@ describe('settings config events', () => {
 
   it('leaves updater channel changes to the main process', async () => {
     vi.resetModules()
-    vi.stubGlobal('window', { dispatchEvent: dispatchEventMock })
+    vi.stubGlobal('window', {
+      dispatchEvent: dispatchEventMock,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
     vi.stubGlobal('Event', StoryEvent)
     vi.stubGlobal('CustomEvent', StoryCustomEvent)
     try {
@@ -102,6 +115,35 @@ describe('settings config events', () => {
       // Non-updater side effects still run.
       emit?.('poi.shortcut.bosskey', 'CmdOrCtrl+K')
       expect(ipcSendMock).toHaveBeenCalledWith('refresh-shortcut')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('releases the remote config listener on unload', async () => {
+    vi.resetModules()
+    let unloadListener: (() => void) | undefined
+    const addEventListener = vi.fn((type: string, listener: () => void) => {
+      if (type === 'unload') unloadListener = listener
+    })
+    vi.stubGlobal('window', {
+      dispatchEvent: dispatchEventMock,
+      addEventListener,
+      removeEventListener: vi.fn(),
+    })
+    vi.stubGlobal('Event', StoryEvent)
+    vi.stubGlobal('CustomEvent', StoryCustomEvent)
+    try {
+      const service = await import('../settings-config-events')
+      service.resetSettingsConfigEventsForTests()
+      service.startSettingsConfigEvents()
+      const listener = configListeners.get('config.set')
+      expect(listener).toBeTypeOf('function')
+
+      unloadListener?.()
+
+      expect(configMock.removeListener).toHaveBeenCalledWith('config.set', listener)
+      expect(configListeners.has('config.set')).toBe(false)
     } finally {
       vi.unstubAllGlobals()
     }

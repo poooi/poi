@@ -1,9 +1,8 @@
 import type { default as WindowManager } from 'lib/window'
-import type { Dispatch } from 'redux'
+import type { GameInvalidResultDetails, GameResponseDetails } from 'views/env-parts/data-resolver'
 
 import * as remote from '@electron/remote'
-import { observer, observe } from 'redux-observers'
-import { store, getStore, dispatch } from 'views/create-store'
+import { getStore, dispatch } from 'views/create-store'
 import { config } from 'views/env'
 import { dbg } from 'views/env-parts/dbg'
 import i18next from 'views/env-parts/i18next'
@@ -28,6 +27,10 @@ import './services/sortie-unused-slot-check'
 import './services/event-sortie-check'
 import './services/battle-notify'
 import './services/window-pin'
+// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
+// the manager has to be initialized here instead of as a side effect of loading
+// that page. Its `dom-ready` hook must be registered before that event fires.
+import './services/plugin-manager'
 import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 
 import { isEqual } from 'lodash'
@@ -38,30 +41,27 @@ import { startPluginAutoUpdateService } from './services/plugin-auto-update'
 import { startSettingsConfigEvents } from './services/settings-config-events'
 import { gameRefreshPage, gameRefreshPageIgnoringCache, gameReload } from './services/utils'
 
-// Update server info
-const setUpdateServer = (dispatch: Dispatch) => {
-  gameAPIBroadcaster.addListener('kancolle.server.change', ({ ip, num: id, name }) => {
-    if (!isEqual(getStore('info.server'), { ip, id, name })) {
-      if (ip) {
-        dispatch(createServerReadyAction({ ip: ip ?? null, id: id ?? null, name: name ?? null }))
-      }
+// Update server info. Register the main-process broadcaster callback once; a
+// server reset must not stack another listener.
+const handleServerChange = ({
+  ip,
+  num: id,
+  name,
+}: {
+  ip?: string
+  num?: number
+  name?: string
+}) => {
+  if (!isEqual(getStore('info.server'), { ip, id, name })) {
+    if (ip) {
+      dispatch(createServerReadyAction({ ip: ip ?? null, id: id ?? null, name: name ?? null }))
     }
-  })
+  }
 }
-const serverObserver = observer(
-  (state: { info: { server: { ip: string } } }) => state.info.server.ip,
-  (dispatch: Dispatch, current: string) => {
-    if (!current) {
-      setUpdateServer(dispatch)
-    }
-  },
-)
-setUpdateServer(dispatch)
-
-observe(store, [serverObserver])
+gameAPIBroadcaster.addListener('kancolle.server.change', handleServerChange)
 
 // F5 & Ctrl+F5 & Alt+F5
-window.addEventListener('keydown', async (e) => {
+const handleKeydown = async (e: KeyboardEvent) => {
   const isingame = await isInGame()
   if (
     (document.activeElement?.tagName === 'WEBVIEW' && !isingame) ||
@@ -90,7 +90,9 @@ window.addEventListener('keydown', async (e) => {
       gameRefreshPage()
     }
   }
-})
+}
+
+window.addEventListener('keydown', handleKeydown)
 
 // Confirm before quit
 let confirmExit = false
@@ -138,30 +140,37 @@ class GameResponse {
   }
 }
 
-window.addEventListener('game.request', () => {
+const handleGameRequest = () => {
   // noop
-})
-window.addEventListener('game.response', (e) => {
+}
+const handleGameResponse = (e: CustomEvent<GameResponseDetails>) => {
   const { method, body, postBody, time } = e.detail
   const resPath = e.detail.path
   dbg?.extra('gameResponse')?.log(new GameResponse(resPath, body, postBody, time))
   if (config.get('poi.misc.networklog', true)) {
     log(`${i18next.t('Hit')}: ${method} ${resPath}`, { dontReserve: true })
   }
-})
-window.addEventListener('network.error', () => {
+}
+const handleNetworkError = () => {
   error(i18next.t('Connection failed'), { dontReserve: true })
-})
-window.addEventListener('network.invalid.result', (e) => {
+}
+const handleNetworkInvalidResult = (e: CustomEvent<GameInvalidResultDetails>) => {
   const { code } = e.detail
   error(i18next.t('CatError', { code }), { dontReserve: true })
-})
+}
 
-remote
-  .getCurrentWebContents()
-  .on('devtools-opened', () => window.dispatchEvent(new Event('resize')))
+window.addEventListener('game.request', handleGameRequest)
+window.addEventListener('game.response', handleGameResponse)
+window.addEventListener('network.error', handleNetworkError)
+window.addEventListener('network.invalid.result', handleNetworkInvalidResult)
 
-remote.getCurrentWebContents().on('dom-ready', () => {
+const handleDevtoolsOpened = () => {
+  window.dispatchEvent(new Event('resize'))
+}
+
+remote.getCurrentWebContents().on('devtools-opened', handleDevtoolsOpened)
+
+const handleDomReady = () => {
   if (process.platform === 'darwin') {
     remote.getCurrentWebContents().executeJavaScript(`
       var div = document.createElement("div");
@@ -174,24 +183,42 @@ remote.getCurrentWebContents().on('dom-ready', () => {
       document.body.appendChild(div);
     `)
   }
-})
+}
 
-remote.getCurrentWindow().on('show', () => {
+remote.getCurrentWebContents().on('dom-ready', handleDomReady)
+
+const handleWindowShow = () => {
   getStore('layout.webview.ref')?.executeJavaScript('align()')
-})
+}
 
-// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
-// the manager has to be initialized here instead of as a side effect of loading
-// that page. The module registers its own `dom-ready` hook (and stamps
-// `window.reloadPlugin`/`gracefulResetPlugin`); requiring it synchronously here
-// keeps that hook ahead of the event.
-require('./services/plugin-manager')
+remote.getCurrentWindow().on('show', handleWindowShow)
 
 // Settings now mounts on first visit; these used to run as side effects of
 // loading that page, so start them with the rest of the renderer services.
 startSettingsConfigEvents()
 startDownloadProgressService()
 startPluginAutoUpdateService()
+
+let cleanedUp = false
+const cleanupServices = () => {
+  if (cleanedUp) return
+  cleanedUp = true
+
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('game.request', handleGameRequest)
+  window.removeEventListener('game.response', handleGameResponse)
+  window.removeEventListener('network.error', handleNetworkError)
+  window.removeEventListener('network.invalid.result', handleNetworkInvalidResult)
+
+  const webContents = remote.getCurrentWebContents()
+  webContents.removeListener('devtools-opened', handleDevtoolsOpened)
+  webContents.removeListener('dom-ready', handleDomReady)
+  remote.getCurrentWindow().removeListener('show', handleWindowShow)
+
+  gameAPIBroadcaster.removeListener('kancolle.server.change', handleServerChange)
+}
+
+window.addEventListener('unload', cleanupServices)
 
 // FCD / WctfDB refresh is started from the shell mount effect in views/app.tsx,
 // which anchors its delay to the actual first paint.
