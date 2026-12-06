@@ -226,10 +226,12 @@ const QuestDetailContent = ({
           </SectionLabel>
           {view.subgoals.map((subgoal) => {
             const done = subgoal.count >= subgoal.required
+            const description = t(`data:${escapeI18nKey(subgoal.description)}`)
             return (
               <SubgoalRow key={subgoal.key} className="quest-subgoal">
-                <span>{t(`data:${escapeI18nKey(subgoal.description)}`)}</span>
+                <span>{description}</span>
                 <ProgressBar
+                  aria-label={description}
                   animate={false}
                   stripes={false}
                   intent={done ? Intent.SUCCESS : Intent.PRIMARY}
