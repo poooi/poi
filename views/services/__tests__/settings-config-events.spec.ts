@@ -1,25 +1,31 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const { configMock, configListeners, toggleModalMock, ipcSendMock } = vi.hoisted(() => {
+const {
+  configListeners,
+  subscribeConfigSetMock,
+  unsubscribeConfigSetMock,
+  toggleModalMock,
+  ipcSendMock,
+} = vi.hoisted(() => {
   const configListeners = new Map<string, (...args: unknown[]) => void>()
+  const unsubscribeConfigSetMock = vi.fn(() => {
+    configListeners.delete('config.set')
+  })
   return {
     configListeners,
-    configMock: {
-      on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
-        configListeners.set(event, listener)
-      }),
-      removeListener: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
-        if (configListeners.get(event) === listener) {
-          configListeners.delete(event)
-        }
-      }),
-    },
+    unsubscribeConfigSetMock,
+    subscribeConfigSetMock: vi.fn((listener: (...args: unknown[]) => void) => {
+      configListeners.set('config.set', listener)
+      return unsubscribeConfigSetMock
+    }),
     toggleModalMock: vi.fn(),
     ipcSendMock: vi.fn(),
   }
 })
 
-vi.mock('views/env', () => ({ config: configMock }))
+vi.mock('views/env-parts/config-events', () => ({
+  subscribeConfigSet: subscribeConfigSetMock,
+}))
 vi.mock('views/env-parts/i18next', () => ({ default: { t: (key: string) => key } }))
 vi.mock('views/env-parts/modal', () => ({ toggleModal: toggleModalMock }))
 vi.mock('electron', () => ({ ipcRenderer: { send: ipcSendMock } }))
@@ -59,6 +65,7 @@ describe('settings config events', () => {
       service.startSettingsConfigEvents()
       const emit = configListeners.get('config.set')
       expect(emit).toBeTypeOf('function')
+      expect(subscribeConfigSetMock).toHaveBeenCalledTimes(1)
 
       emit?.('poi.layout.mode', 'vertical')
       expect(dispatchEventMock).toHaveBeenLastCalledWith(
@@ -142,7 +149,7 @@ describe('settings config events', () => {
 
       unloadListener?.()
 
-      expect(configMock.removeListener).toHaveBeenCalledWith('config.set', listener)
+      expect(unsubscribeConfigSetMock).toHaveBeenCalledTimes(1)
       expect(configListeners.has('config.set')).toBe(false)
     } finally {
       vi.unstubAllGlobals()

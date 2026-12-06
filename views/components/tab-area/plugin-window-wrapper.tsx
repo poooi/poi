@@ -21,6 +21,7 @@ import { appMenu } from 'views/components/etc/menu'
 // Must be the shared main-process instance: a bundled `lib/config` copy would be
 // a second PoiConfig rewriting the whole config file from a stale snapshot
 import { ROOT, config, ipc } from 'views/env'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import { loadStyle } from 'views/env-parts/theme'
 import { fileUrl } from 'views/utils/tools'
 
@@ -199,6 +200,9 @@ export const PluginWindowWrap = forwardRef<PluginWindowWrapHandle, Props>(
         }
       }
 
+      let unsubscribeZoom: (() => void) | undefined
+      let unsubscribeTheme: (() => void) | undefined
+
       try {
         const URL = `${fileUrl(join(ROOT, 'index-plugin.html'))}?${plugin.id}`
         const externalWindow = open(
@@ -262,16 +266,16 @@ ${stylesheetTagsWithID}${stylesheetTagsWithHref}`
           setWindowId(currentWindow?.id)
         })
 
-        config.addListener('config.set', handleZoom)
-        config.addListener('config.set', handleTheme)
+        unsubscribeZoom = subscribeConfigSet(handleZoom)
+        unsubscribeTheme = subscribeConfigSet(handleTheme)
       } catch (e) {
         console.error(e)
         closeWindowPortal()
       }
 
       return () => {
-        config.removeListener('config.set', handleZoom)
-        config.removeListener('config.set', handleTheme)
+        unsubscribeZoom?.()
+        unsubscribeTheme?.()
         unwatchBoundsRef.current?.()
         unwatchBoundsRef.current = undefined
         try {

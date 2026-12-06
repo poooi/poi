@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron'
-import { config } from 'views/env'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
 
@@ -13,7 +13,7 @@ import { toggleModal } from 'views/env-parts/modal'
 const LAYOUT_WARNING_DELAY_MS = 1500
 
 let started = false
-let configSetListener: ((path: string, value: unknown) => void) | undefined
+let unsubscribeConfigSet: (() => void) | undefined
 
 const toggleLayoutWarning = (): void => {
   setTimeout(
@@ -31,7 +31,7 @@ export function startSettingsConfigEvents(): void {
   if (started) return
   started = true
 
-  configSetListener = (path: string, value: unknown) => {
+  unsubscribeConfigSet = subscribeConfigSet((path, value) => {
     switch (path) {
       case 'poi.layout.mode':
         window.dispatchEvent(
@@ -61,16 +61,12 @@ export function startSettingsConfigEvents(): void {
         break
       default:
     }
-  }
-
-  config.on('config.set', configSetListener)
+  })
 }
 
 const stopSettingsConfigEvents = (): void => {
-  if (configSetListener) {
-    config.removeListener('config.set', configSetListener)
-    configSetListener = undefined
-  }
+  unsubscribeConfigSet?.()
+  unsubscribeConfigSet = undefined
   started = false
 }
 

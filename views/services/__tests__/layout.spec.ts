@@ -49,11 +49,12 @@ const loadLayoutService = async () => {
       }
     }),
     set: vi.fn(),
-    on: vi.fn((_event: string, listener: (path: string, value: unknown) => void) => {
-      configListener = listener
-    }),
-    removeListener: vi.fn(),
   }
+  const unsubscribeConfigSet = vi.fn()
+  const subscribeConfigSet = vi.fn((listener: (path: string, value: unknown) => void) => {
+    configListener = listener
+    return unsubscribeConfigSet
+  })
 
   const dispatch = vi.fn()
   const getStore = vi.fn((path: string) => {
@@ -79,6 +80,7 @@ const loadLayoutService = async () => {
   }))
   vi.doMock('views/create-store', () => ({ dispatch, getStore }))
   vi.doMock('views/env', () => ({ config }))
+  vi.doMock('views/env-parts/config-events', () => ({ subscribeConfigSet }))
   vi.doMock('views/redux/actions/layout', () => ({
     createLayoutWebviewUseFixedResolutionAction: vi.fn((value: boolean) => ({
       type: 'layout-webview-use-fixed-resolution',
@@ -96,14 +98,15 @@ const loadLayoutService = async () => {
 
   return {
     addEventListener,
-    config,
     configListener: () => configListener,
     currentWindow,
     dispatch,
     document,
     removeEventListener,
     styleElement,
+    subscribeConfigSet,
     triggerUnload: () => unloadListener?.(),
+    unsubscribeConfigSet,
     webContents,
   }
 }
@@ -115,6 +118,7 @@ describe('layout service lifecycle', () => {
     vi.doUnmock('@electron/remote')
     vi.doUnmock('views/create-store')
     vi.doUnmock('views/env')
+    vi.doUnmock('views/env-parts/config-events')
     vi.doUnmock('views/redux/actions/layout')
     vi.doUnmock('../utils')
   })
@@ -122,14 +126,15 @@ describe('layout service lifecycle', () => {
   it('keeps startup sizing synchronous and releases window, config and dom-ready hooks on unload', async () => {
     const {
       addEventListener,
-      config,
       configListener,
       currentWindow,
       document,
       dispatch,
       removeEventListener,
       styleElement,
+      subscribeConfigSet,
       triggerUnload,
+      unsubscribeConfigSet,
       webContents,
     } = await loadLayoutService()
 
@@ -146,7 +151,7 @@ describe('layout service lifecycle', () => {
     expect(gameStartListener).toBeTypeOf('function')
     expect(resizeListener).toBeTypeOf('function')
     expect(domReadyListener).toBeTypeOf('function')
-    expect(config.on).toHaveBeenCalledWith('config.set', expect.any(Function))
+    expect(subscribeConfigSet).toHaveBeenCalledWith(expect.any(Function))
 
     domReadyListener?.()
     expect(document.head.appendChild).toHaveBeenCalledWith(styleElement)
@@ -160,7 +165,7 @@ describe('layout service lifecycle', () => {
 
     expect(removeEventListener).toHaveBeenCalledWith('game.start', gameStartListener)
     expect(removeEventListener).toHaveBeenCalledWith('resize', resizeListener)
-    expect(config.removeListener).toHaveBeenCalledWith('config.set', handleConfigSet)
+    expect(unsubscribeConfigSet).toHaveBeenCalledTimes(1)
     expect(webContents.removeListener).toHaveBeenCalledWith('dom-ready', domReadyListener)
     expect(vi.getTimerCount()).toBe(0)
   })
