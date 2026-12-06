@@ -2,6 +2,7 @@ import * as remote from '@electron/remote'
 import { debounce } from 'lodash'
 import { dispatch, getStore } from 'views/create-store'
 import { config } from 'views/env'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import { createLayoutWebviewUseFixedResolutionAction } from 'views/redux/actions/layout'
 
 import { getPoiInfoHeight, getYOffset, getRealSize, MIN_WEBVIEW_WIDTH } from './utils'
@@ -220,7 +221,7 @@ const handleConfigSet = (path: string, value: unknown) => {
 
 window.addEventListener('game.start', adjustSize)
 window.addEventListener('resize', adjustSize)
-config.on('config.set', handleConfigSet)
+const unsubscribeConfigSet = subscribeConfigSet(handleConfigSet)
 
 let cleanedUp = false
 const cleanupLayoutService = () => {
@@ -228,7 +229,7 @@ const cleanupLayoutService = () => {
   cleanedUp = true
   window.removeEventListener('game.start', adjustSize)
   window.removeEventListener('resize', adjustSize)
-  config.removeListener('config.set', handleConfigSet)
+  unsubscribeConfigSet()
   handleOverlayPanelResizeDebounced.cancel()
   layoutWebContents.removeListener('dom-ready', handleLayoutDomReady)
   if (zoomSyncTimer !== undefined) {

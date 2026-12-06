@@ -25,6 +25,9 @@ vi.mock('views/create-store', () => ({
   store: { subscribe: vi.fn() },
   getStore: () => 'test-server',
 }))
+vi.mock('views/env-parts/config-events', () => ({
+  subscribeConfigChange: () => vi.fn(),
+}))
 vi.mock('views/utils/slotitem-icon', () => ({
   getSlotitemIcon: (id: number) => (id === 999 ? undefined : { src: `game-icon-${id}.png` }),
   getSlotitemIconRevision: () => 0,

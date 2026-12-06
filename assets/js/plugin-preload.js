@@ -14,6 +14,13 @@ const { setAllowedPath } = require(`${ROOT}/lib/module-path`)
 
 setAllowedPath(MODULE_PATH, ROOT)
 
+// Standalone windowURL renderers load this preload before the plugin page,
+// which may later load views/env in the same renderer. Host config callbacks
+// must share the renderer's config bridge so that this window still registers
+// only one config.set listener. Compiled builds resolve the bridge's .js
+// directly, so this does not load Babel for JS-only startup.
+const { subscribeConfigSet } = require(`${ROOT}/views/env-parts/config-events`)
+
 const onZoomChange = (value) => {
   remote.getCurrentWebContents().zoomFactor = value
 }
@@ -24,10 +31,10 @@ const handleZoom = (path, value) => {
   }
 }
 
-config.addListener('config.set', handleZoom)
+const unsubscribeZoom = subscribeConfigSet(handleZoom)
 
 window.addEventListener('unload', (e) => {
-  config.removeListener('config.set', handleZoom)
+  unsubscribeZoom()
 })
 
 document.addEventListener('DOMContentLoaded', () =>

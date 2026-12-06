@@ -1,4 +1,4 @@
-import type { ConfigInstance, ConfigStringPath, ConfigValue } from 'lib/config'
+import type { ConfigStringPath, ConfigValue } from 'lib/config'
 import type { IPC } from 'lib/ipc'
 import type { DeepKeyOf, DeepValueOf } from 'shims/utils'
 
@@ -8,6 +8,7 @@ import { createStore, applyMiddleware, compose, type Store } from 'redux'
 import { observer, observe } from 'redux-observers'
 import { thunk } from 'redux-thunk'
 import { isMain } from 'views/env'
+import { subscribeConfigDelete, subscribeConfigSet } from 'views/env-parts/config-events'
 
 import type { FcdState, FcdValue } from './fcd'
 
@@ -162,9 +163,8 @@ const solveConfSet = <P extends ConfigStringPath>(path: P, value: ConfigValue<P>
 const solveConfDelete = <P extends ConfigStringPath>(path: P): void => {
   store.dispatch(onConfigDelete({ path }))
 }
-const remoteConfig: ConfigInstance = remote.require('./lib/config')
-remoteConfig.addListener('config.set', solveConfSet)
-remoteConfig.addListener('config.delete', solveConfDelete)
+const unsubscribeConfigSet = subscribeConfigSet(solveConfSet)
+const unsubscribeConfigDelete = subscribeConfigDelete(solveConfDelete)
 // `lib/ipc` is a singleton living in the main process: plugins register through
 // `window.ipc` (see views/env-parts/ipc.ts), which is the remote instance. A plain
 // `import ipc from 'lib/ipc'` would give this renderer its own empty copy, so the
@@ -181,8 +181,8 @@ window.addEventListener('unload', () => {
   if (isMain) {
     storeCachePersistence.flushSync(true)
   }
-  remoteConfig.removeListener('config.set', solveConfSet)
-  remoteConfig.removeListener('config.delete', solveConfDelete)
+  unsubscribeConfigSet()
+  unsubscribeConfigDelete()
   ipc.removeListener('update', solveIPCUpdate)
 })
 if (isMain) {

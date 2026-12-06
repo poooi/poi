@@ -7,6 +7,7 @@ import React, { memo, useEffect, useSyncExternalStore } from 'react'
 import { pathToFileURL } from 'url'
 import { getStore, store } from 'views/create-store'
 import { ROOT } from 'views/env'
+import { subscribeConfigChange } from 'views/env-parts/config-events'
 import {
   getSlotitemIcon,
   getSlotitemIconRevision,
@@ -33,18 +34,11 @@ const getClassName = (props: string | undefined, isSVG: boolean) => {
 
 type IconSetting = 'poi.appearance.equipmentIcons' | 'poi.appearance.resourceIcons'
 
-const subscribeIcons = (onChange: () => void) => {
-  const listener = (path: string) => {
+const subscribeIcons = (onChange: () => void) =>
+  subscribeConfigChange((path) => {
     if (path === 'poi.appearance.equipmentIcons' || path === 'poi.appearance.resourceIcons')
       onChange()
-  }
-  config.addListener('config.set', listener)
-  config.addListener('config.delete', listener)
-  return () => {
-    config.removeListener('config.set', listener)
-    config.removeListener('config.delete', listener)
-  }
-}
+  })
 
 const useIconSet = (setting: IconSetting) =>
   useSyncExternalStore(

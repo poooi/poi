@@ -9,6 +9,7 @@ import { join } from 'path'
 
 import { fileUrl } from '../utils/tools'
 import { config } from './config'
+import { subscribeConfigSet } from './config-events'
 
 declare global {
   interface Window {
@@ -233,9 +234,9 @@ export function loadStyle(
     }
   }
 
-  config.addListener('config.set', themeChangeHandler)
+  const unsubscribeThemeChange = subscribeConfigSet(themeChangeHandler)
   currentWindow.on('closed', () => {
-    config.removeListener('config.set', themeChangeHandler)
+    unsubscribeThemeChange()
   })
 
   const setBackground = (p: string | null) => {

@@ -3,6 +3,7 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import { cloneDeep, get, mergeWith } from 'lodash'
 import { createStore, type Store } from 'redux'
+import { subscribeConfigDelete, subscribeConfigSet } from 'views/env-parts/config-events'
 import { onConfigChange, onConfigDelete, reducerFactory } from 'views/redux/reducer-factory'
 
 import { config } from './config-instance'
@@ -66,10 +67,10 @@ export function installStoryStore(preloadedState?: Partial<RootState>): StorySto
   return nextStore
 }
 
-config.addListener('config.set', (path, value) => {
+subscribeConfigSet((path, value) => {
   activeStore.dispatch(onConfigChange({ path, value }))
 })
-config.addListener('config.delete', (path) => {
+subscribeConfigDelete((path) => {
   activeStore.dispatch(onConfigDelete({ path }))
 })
 

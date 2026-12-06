@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { ResizableArea } from 'react-resizable-area'
 import { config, ipc } from 'views/env'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import { createTabSwitchAction } from 'views/redux/actions/ui'
 
 import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
@@ -379,7 +380,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
       require('electron').ipcRenderer.on('touchbartab', onTouchbarTab)
     }
 
-    config.addListener('config.set', onConfigSet)
+    const unsubscribeConfigSet = subscribeConfigSet(onConfigSet)
 
     setTimeout(() => {
       const tabsInstance = tabsRef.current
@@ -393,7 +394,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
       window.removeEventListener('game.start', registerKeyboard)
       window.removeEventListener('game.response', handleResponse)
       ipc.unregisterAll('MainWindow')
-      config.removeListener('config.set', onConfigSet)
+      unsubscribeConfigSet()
       if (process.platform === 'darwin') {
         require('electron').ipcRenderer.removeListener('touchbartab', onTouchbarTab)
       }

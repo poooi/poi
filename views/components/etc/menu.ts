@@ -8,6 +8,7 @@ import { TitleBar } from 'electron-react-titlebar/renderer'
 import { get, capitalize } from 'lodash'
 import path from 'path'
 import React, { PureComponent } from 'react'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import i18next from 'views/env-parts/i18next'
 import { getStore } from 'views/redux/create-store'
 import { reduxSet } from 'views/utils/tools'
@@ -404,7 +405,7 @@ if (process.platform === 'darwin') {
 
 const themeMenuList = appMenu?.items[themepos].submenu?.items
 
-config.on('config.set', (configPath, value) => {
+subscribeConfigSet((configPath, value) => {
   if (configPath === 'poi.appearance.theme' && typeof value === 'string') {
     const idx = themes.indexOf(value)
     if (themeMenuList?.[idx]) {
@@ -423,6 +424,8 @@ export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleB
     menu: template,
     isDarkTheme: config.get('poi.appearance.theme', 'dark') !== 'light',
   }
+
+  unsubscribeThemeChange?: () => void
 
   handleThemeChange = (configPath: string, value: unknown) => {
     if (configPath === 'poi.appearance.theme') {
@@ -446,11 +449,12 @@ export class TitleBarWrapper extends PureComponent<Record<string, never>, TitleB
   }
 
   componentDidMount = () => {
-    config.addListener('config.set', this.handleThemeChange)
+    this.unsubscribeThemeChange = subscribeConfigSet(this.handleThemeChange)
   }
 
   componentWillUnmount = () => {
-    config.removeListener('config.set', this.handleThemeChange)
+    this.unsubscribeThemeChange?.()
+    this.unsubscribeThemeChange = undefined
   }
 
   render() {

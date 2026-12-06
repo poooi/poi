@@ -14,6 +14,7 @@ import { css, styled } from 'styled-components'
 import { CustomTag } from 'views/components/etc/custom-tag'
 import { getStore } from 'views/create-store'
 import { config } from 'views/env'
+import { subscribeConfigSet } from 'views/env-parts/config-events'
 import { toggleModal } from 'views/env-parts/modal'
 import { error, success } from 'views/services/alert'
 import { writeClipboardImage } from 'views/services/clipboard'
@@ -578,13 +579,13 @@ export const PoiControl = () => {
 
   useEffect(() => {
     if (propsRef.current.editable) disableEditableMsg()
-    config.addListener('config.set', handleConfigChange)
+    const unsubscribeConfigSet = subscribeConfigSet(handleConfigChange)
     if (process.platform === 'darwin') {
       ipcRenderer.addListener('touchbar', touchbarListener)
     }
     return () => {
       clearTimeout(labelTimeoutRef.current)
-      config.removeListener('config.set', handleConfigChange)
+      unsubscribeConfigSet()
       if (process.platform === 'darwin') {
         ipcRenderer.removeListener('touchbar', touchbarListener)
       }
