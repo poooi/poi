@@ -24,15 +24,19 @@ export const emitRendererEvent = (channel: string, ...args: unknown[]): void => 
   listeners.get(channel)?.forEach((listener) => listener(...args))
 }
 
-/** Deliver an updater event through the bridge the renderer now consumes. */
-export const emitUpdaterEvent = (event: string, payload?: unknown): void => {
+const createUpdaterMessage = (event: string, payload?: unknown): Record<string, unknown> => {
   if (event === 'download-progress' || event === 'update-downloaded') {
-    emitRendererEvent('updater::event', { event, snapshot: payload })
-    return
+    return { event, snapshot: payload }
   }
   if (event === 'error') {
-    emitRendererEvent('updater::event', { event, message: payload })
-    return
+    return { event, message: payload }
   }
-  emitRendererEvent('updater::event', { event })
+  return { event }
+}
+
+/** Deliver an updater event through the bridge the renderer now consumes. */
+export const emitUpdaterEvent = (event: string, payload?: unknown): void => {
+  // ipcRenderer listeners receive (event, message); the event object itself is
+  // not part of the updater contract.
+  emitRendererEvent('updater::event', {}, createUpdaterMessage(event, payload))
 }
