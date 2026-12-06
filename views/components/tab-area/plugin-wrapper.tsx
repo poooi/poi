@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/electron/renderer'
 import React, { Component } from 'react'
 import { useTranslation } from 'react-i18next'
 import { copyText } from 'views/services/clipboard'
+import { getPluginExports } from 'views/services/plugin-manager/runtime'
 
 interface Props {
   plugin: Plugin
@@ -87,8 +88,8 @@ class ErrorBoundary extends Component<BoundaryProps, State> {
       )
     }
 
-    if (!plugin.reactClass) return null
-    const PluginClass = plugin.reactClass
+    const PluginClass = getPluginExports(plugin).reactClass
+    if (!PluginClass) return null
     const innerContent = <PluginClass />
     return Container ? (
       // @ts-expect-error styled-component forwardRef accepts ref but ElementType type doesn't reflect it

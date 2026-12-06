@@ -5,6 +5,7 @@ import React, { useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import { getPluginDisplayIcon } from 'views/services/plugin-manager/display'
 
 import type { TabContentsUnionHandle } from './tab-contents-union'
 
@@ -87,7 +88,7 @@ export const RightPanel = ({
         onClick={toggleDrawer}
         text={
           <PluginNameContainer>
-            {activePlugin.displayIcon || defaultPluginIcon}
+            {getPluginDisplayIcon(activePlugin) || defaultPluginIcon}
             {activePlugin.name || defaultPluginTitle}
           </PluginNameContainer>
         }

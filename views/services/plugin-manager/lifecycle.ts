@@ -13,7 +13,14 @@ import { normalizeURL } from 'views/utils/tools'
 import type { Plugin } from './types'
 
 import { readPlugin } from './read-plugin'
-import { setPluginRuntime, takePluginRuntime } from './runtime'
+import {
+  getPluginExports,
+  setPluginRuntime,
+  splitPluginModule,
+  takePluginRuntime,
+  type PluginExports,
+  type PluginRuntime,
+} from './runtime'
 import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
@@ -32,12 +39,13 @@ const clearReducer = undefined
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
   if (plugin.needRollback) return plugin
   let pluginMain: Partial<Plugin>
+  let moduleExports: PluginExports | undefined
   try {
     // Resolve and load external plugin entries only after the source hook is
     // registered: a legacy plugin may use .es as its main or import one.
     ensureBabelHook()
     const resolved = require.resolve(plugin.pluginPath)
-    let imported: Partial<Plugin>
+    let imported: unknown
     try {
       if (
         resolved.endsWith('.ts') ||
@@ -58,8 +66,12 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
     const rereadData: Partial<Plugin> = reread
       ? await readPlugin(plugin.pluginPath, plugin.isExtra)
       : {}
+    // Data exports (windowMode, switchPluginPath, ...) go on the Redux record;
+    // components, the reducer and hooks stay in the runtime registry.
+    const { data, exports } = splitPluginModule(imported)
+    moduleExports = exports
     pluginMain = {
-      ...imported,
+      ...data,
       ...rereadData,
       enabled: true,
       isRead: true,
@@ -75,12 +87,19 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
       loadError: error instanceof Error ? error.message : String(error),
     }
   }
-  let result: Plugin = { ...plugin, ...pluginMain }
+  // A re-enable without an unload in between must not leave the previous
+  // instance's windows open or its exports in use.
+  disposePluginRuntime(plugin.packageName)
+  const result: Plugin = { ...plugin, ...pluginMain }
   if (result.windowURL) {
     const background = config.get(`poi.plugin.background.${result.id}`, !result.realClose)
     result.realClose = !background
   }
-  result = postEnableProcess(result)
+  if (moduleExports && !result.isBroken) {
+    const runtime: PluginRuntime = { exports: moduleExports, windows: new Set() }
+    setPluginRuntime(result.packageName, runtime)
+    postEnableProcess(result, runtime)
+  }
   return result
 }
 
@@ -94,12 +113,11 @@ export async function disablePlugin(plugin: Plugin): Promise<Plugin> {
   return result
 }
 
-const postEnableProcess = (plugin: Plugin): Plugin => {
-  if (plugin.isBroken) return plugin
-
-  if (plugin.reducer) {
+const postEnableProcess = (plugin: Plugin, runtime: PluginRuntime): void => {
+  const { exports, windows } = runtime
+  if (exports.reducer) {
     try {
-      extendReducer(plugin.packageName, plugin.reducer)
+      extendReducer(plugin.packageName, exports.reducer)
     } catch (e) {
       console.error(e instanceof Error ? e.stack : e)
     }
@@ -137,7 +155,6 @@ const postEnableProcess = (plugin: Plugin): Plugin => {
     const windowURL = normalizeURL(plugin.windowURL)
     // The windows live in the runtime registry, never on the Plugin object:
     // Redux keeps copies of it, and unload must find every window it opened.
-    const windows = new Set<BrowserWindow>()
     const createPluginWindow = (): BrowserWindow => {
       const win = windowManager.createWindow(windowOptions)
       win.setMenu(require('views/components/etc/menu').appMenu)
@@ -156,30 +173,24 @@ const postEnableProcess = (plugin: Plugin): Plugin => {
       win.show()
     }
 
-    // A re-enable without an unload in between must not orphan the old windows.
-    disposePluginRuntime(plugin.packageName)
     if (plugin.multiWindow) {
-      setPluginRuntime(plugin.packageName, {
-        windows,
-        open: () => createPluginWindow().show(),
-      })
+      runtime.open = () => createPluginWindow().show()
     } else {
       if (!plugin.realClose) {
         // A background window is created up front and only hidden on close.
         createPluginWindow()
       }
-      setPluginRuntime(plugin.packageName, { windows, open: showExistingOrCreate })
+      runtime.open = showExistingOrCreate
     }
   }
 
   try {
-    if (typeof plugin.pluginDidLoad === 'function') {
-      plugin.pluginDidLoad()
+    if (typeof exports.pluginDidLoad === 'function') {
+      exports.pluginDidLoad()
     }
   } catch (error) {
     console.error(error instanceof Error ? error.stack : error)
   }
-  return plugin
 }
 
 function disposePluginRuntime(packageName: string): void {
@@ -217,9 +228,10 @@ function clearPluginCache(packagePath: string): void {
 }
 
 export function unloadPlugin(plugin: Plugin): Plugin {
+  const { pluginWillUnload } = getPluginExports(plugin)
   try {
-    if (typeof plugin.pluginWillUnload === 'function') {
-      plugin.pluginWillUnload()
+    if (typeof pluginWillUnload === 'function') {
+      pluginWillUnload()
     }
   } catch (error) {
     console.error(error instanceof Error ? error.stack : error)

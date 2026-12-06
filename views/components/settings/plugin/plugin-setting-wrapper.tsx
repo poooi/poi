@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/electron/renderer'
 import React, { Component } from 'react'
 import { useTranslation } from 'react-i18next'
 import { copyText } from 'views/services/clipboard'
+import { getPluginExports } from 'views/services/plugin-manager/runtime'
 
 interface Props {
   plugin: Plugin
@@ -65,8 +66,8 @@ class PluginSettingWrapperInner extends Component<InnerProps, State> {
         </div>
       )
     }
-    if (!plugin.settingsClass) return null
-    const SettingsClass = plugin.settingsClass
+    const SettingsClass = getPluginExports(plugin).settingsClass
+    if (!SettingsClass) return null
     return <SettingsClass />
   }
 }
