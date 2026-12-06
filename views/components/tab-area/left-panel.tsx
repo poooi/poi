@@ -5,6 +5,7 @@ import { Tab } from '@blueprintjs/core'
 import React, { useMemo, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
+import { getPluginDisplayIcon } from 'views/services/plugin-manager/display'
 
 import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
 import type { TabContentsUnionHandle } from './tab-contents-union'
@@ -162,7 +163,11 @@ export const LeftPanel = ({
         </Tab>
       )}
       {!doubleTabbed && (
-        <Tab key="plugin" id="plugin" icon={activePlugin.displayIcon || defaultPluginIcon}>
+        <Tab
+          key="plugin"
+          id="plugin"
+          icon={getPluginDisplayIcon(activePlugin) || defaultPluginIcon}
+        >
           {activePlugin.name || defaultPluginTitle}
         </Tab>
       )}

@@ -343,8 +343,6 @@ class PluginManager extends EventEmitter {
       isUpdating: false,
       needRollback: false,
       isOutdated: false,
-      displayIcon: null,
-      displayName: packageName,
       timestamp: Date.now(),
       isRead: false,
     }

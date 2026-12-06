@@ -28,6 +28,15 @@ export interface NpmConfig {
   http_proxy?: string
 }
 
+/**
+ * A plugin as the `plugins` slice stores it.
+ *
+ * Records hold plain data. The fields marked "compatibility" below are not
+ * stored: on a record they are inherited getters (see `record.ts`) that read
+ * the runtime registry or build the element on demand. poi code reads them
+ * through `getPluginExports`, `getPluginLauncher`, `getPluginDisplayIcon` and
+ * `getPluginDisplayName` instead.
+ */
 export interface Plugin {
   packageData: Record<string, unknown>
   packageName: string
@@ -51,8 +60,10 @@ export interface Plugin {
   needRollback: boolean
   apiVer?: Record<string, string>
   isOutdated: boolean
-  displayIcon: React.JSX.Element | null
-  displayName: React.ReactNode
+  /** Compatibility: use `getPluginDisplayIcon`. */
+  displayIcon?: React.JSX.Element | null
+  /** Compatibility: use `getPluginDisplayName`. */
+  displayName?: React.ReactNode
   timestamp: number
   isBroken?: boolean
   loadError?: string
@@ -61,17 +72,19 @@ export interface Plugin {
   windowURL?: string
   multiWindow?: boolean
   realClose?: boolean
+  /** Compatibility: use `getPluginExports(plugin).reducer`. */
   reducer?: unknown
+  /** Compatibility: use `getPluginExports(plugin).reactClass`. */
   reactClass?: React.ComponentType
+  /** Compatibility: use `getPluginExports(plugin).settingsClass`. */
   settingsClass?: React.ComponentType
   switchPluginPath?: string[]
   windowOptions?: BrowserWindowConstructorOptions
-  /**
-   * Exported by a plugin that opens itself. poi does not set it: windows of
-   * `windowURL` plugins live in the runtime registry, see `getPluginLauncher`.
-   */
+  /** Compatibility: use `getPluginLauncher`. */
   handleClick?: () => void
+  /** Compatibility: use `getPluginExports(plugin).pluginDidLoad`. */
   pluginDidLoad?: () => void
+  /** Compatibility: use `getPluginExports(plugin).pluginWillUnload`. */
   pluginWillUnload?: () => void
   i18nDir?: string
   title?: string

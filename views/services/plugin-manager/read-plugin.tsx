@@ -134,7 +134,7 @@ export async function readPlugin(pluginPath: string, isExtra = false): Promise<P
         ? iconRaw.filter((i): i is string => typeof i === 'string')
         : 'fa/th-large'
 
-  let plugin: Plugin = {
+  const plugin: Plugin = {
     ...poiPlugin,
     packageData: cleanPackageData,
     packageName,
@@ -158,28 +158,11 @@ export async function readPlugin(pluginPath: string, isExtra = false): Promise<P
     needRollback,
     apiVer,
     isOutdated: needRollback,
-    displayIcon: null,
-    displayName: null,
     timestamp: Date.now(),
     i18nDir: getString(poiPlugin, 'i18nDir'),
     title: getString(poiPlugin, 'title'),
   }
 
-  plugin = updateI18n(plugin)
-
-  const iconStr = Array.isArray(plugin.icon)
-    ? plugin.icon
-    : plugin.icon.split('/')[1] || plugin.icon || 'th-large'
-  plugin.displayIcon = Array.isArray(iconStr) ? (
-    <FontAwesome icon={iconStr} />
-  ) : (
-    <FontAwesome name={iconStr} />
-  )
-  plugin.displayName = (
-    <>
-      {plugin.displayIcon} {plugin.name}
-    </>
-  )
-
-  return plugin
+  // displayIcon / displayName are built on demand from icon and name; see display.tsx.
+  return updateI18n(plugin)
 }

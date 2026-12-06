@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { Module } from 'module'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -61,6 +61,25 @@ const testRoot = mkdtempSync(join(tmpdir(), 'poi-plugin-window-runtime-'))
 // A windowURL plugin needs no exports: poi opens its window itself.
 writeFileSync(join(testRoot, 'index.js'), 'module.exports = {}\n')
 
+// A tab plugin: components and hooks next to plain data exports.
+const exportsPluginPath = join(testRoot, 'exports-plugin')
+mkdirSync(exportsPluginPath)
+writeFileSync(
+  join(exportsPluginPath, 'index.js'),
+  [
+    'exports.reactClass = function PluginView() { return null }',
+    'exports.settingsClass = function PluginSettings() { return null }',
+    'exports.reducer = function reducer(state = {}) { return state }',
+    'exports.pluginDidLoad = function () { globalThis.__pluginEvents.push("didLoad") }',
+    'exports.pluginWillUnload = function () { globalThis.__pluginEvents.push("willUnload") }',
+    'exports.windowMode = true',
+    'exports.switchPluginPath = ["/kcsapi/api_port/port"]',
+    '',
+  ].join('\n'),
+)
+const pluginEvents: string[] = []
+Object.assign(globalThis, { __pluginEvents: pluginEvents })
+
 vi.mock('views/env', () => ({
   APPDATA_PATH: testRoot,
   ROOT: process.cwd(),
@@ -81,7 +100,9 @@ Reflect.set(Module, '_load', function (this: unknown, request: string, ...rest: 
 vi.mock('../read-plugin', () => ({ readPlugin: vi.fn() }))
 
 const { enablePlugin, unloadPlugin } = await import('../lifecycle')
-const { getPluginLauncher, getPluginRuntime } = await import('../runtime')
+const { extendReducer } = await import('views/create-store')
+const { getPluginExports, getPluginLauncher, getPluginRuntime, setPluginRuntime } =
+  await import('../runtime')
 
 // Loaded through the real enable path, so postEnableProcess builds the runtime.
 const loadWindowPlugin = async (overrides: Partial<Plugin>): Promise<Plugin> => {
@@ -117,12 +138,13 @@ const loadWindowPlugin = async (overrides: Partial<Plugin>): Promise<Plugin> => 
 
 const openWindows = () => createdWindows.filter((win) => !win.closed)
 
-describe('plugin window runtime', () => {
-  afterAll(() => {
-    Reflect.set(Module, '_load', originalLoad)
-    rmSync(testRoot, { recursive: true, force: true })
-  })
+// Both suites load plugins from testRoot: clean up once, after the file.
+afterAll(() => {
+  Reflect.set(Module, '_load', originalLoad)
+  rmSync(testRoot, { recursive: true, force: true })
+})
 
+describe('plugin window runtime', () => {
   beforeEach(() => {
     for (const win of openWindows()) win.close()
     createdWindows.length = 0
@@ -202,6 +224,62 @@ describe('plugin window runtime', () => {
 
   it('falls back to a handleClick the plugin module exports', () => {
     const handleClick = vi.fn()
-    expect(getPluginLauncher({ packageName: 'poi-plugin-unloaded', handleClick })).toBe(handleClick)
+    setPluginRuntime('poi-plugin-self-opening', { exports: { handleClick }, windows: new Set() })
+    expect(getPluginLauncher({ packageName: 'poi-plugin-self-opening' })).toBe(handleClick)
+    expect(getPluginLauncher({ packageName: 'poi-plugin-unloaded' })).toBeUndefined()
+  })
+})
+
+describe('plugin module exports', () => {
+  const loadExportsPlugin = () =>
+    loadWindowPlugin({
+      packageName: 'poi-plugin-exports-test',
+      id: 'exports-test',
+      pluginPath: exportsPluginPath,
+      windowURL: undefined,
+    })
+
+  beforeEach(() => {
+    pluginEvents.length = 0
+    vi.mocked(extendReducer).mockClear()
+  })
+
+  it('keeps components and hooks in the runtime and data on the plugin', async () => {
+    const plugin = await loadExportsPlugin()
+
+    expect(plugin.isBroken).toBeUndefined()
+    expect(plugin.windowMode).toBe(true)
+    expect(plugin.switchPluginPath).toEqual(['/kcsapi/api_port/port'])
+    for (const key of ['reactClass', 'settingsClass', 'reducer', 'pluginDidLoad']) {
+      expect(plugin).not.toHaveProperty(key)
+    }
+
+    const exports = getPluginExports(plugin)
+    expect(exports.reactClass).toBeTypeOf('function')
+    expect(exports.settingsClass).toBeTypeOf('function')
+    expect(extendReducer).toHaveBeenCalledWith('poi-plugin-exports-test', exports.reducer)
+    expect(pluginEvents).toEqual(['didLoad'])
+  })
+
+  it('runs pluginWillUnload from the runtime and drops the exports on unload', async () => {
+    const plugin = await loadExportsPlugin()
+
+    // Unload is handed a stored copy, which carries no hooks of its own.
+    unloadPlugin({ ...plugin })
+
+    expect(pluginEvents).toEqual(['didLoad', 'willUnload'])
+    expect(getPluginExports(plugin)).toEqual({})
+    expect(extendReducer).toHaveBeenLastCalledWith('poi-plugin-exports-test', undefined)
+  })
+
+  it('keeps no exports for a plugin that failed to load', async () => {
+    const plugin = await loadWindowPlugin({
+      packageName: 'poi-plugin-missing-test',
+      pluginPath: join(testRoot, 'does-not-exist'),
+      windowURL: undefined,
+    })
+
+    expect(plugin.isBroken).toBe(true)
+    expect(getPluginRuntime('poi-plugin-missing-test')).toBeUndefined()
   })
 })
