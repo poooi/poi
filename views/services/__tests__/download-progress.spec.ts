@@ -184,4 +184,27 @@ describe('download progress service', () => {
     expect(mocks.on).not.toHaveBeenCalled()
     expect(mocks.invoke).not.toHaveBeenCalled()
   })
+
+  it('clears progress from a failure snapshot and ignores an older reload snapshot', async () => {
+    let resolveSnapshot: (value: unknown) => void = () => undefined
+    mocks.invoke.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSnapshot = resolve
+      }),
+    )
+
+    const service = await import('../download-progress')
+    service.resetDownloadProgressForTests()
+    service.startDownloadProgressService('win32')
+
+    const active = { ...INITIAL, percent: 42, transferred: 42, total: 100 }
+    eventListener()({}, { event: 'download-progress', snapshot: active })
+    eventListener()({}, { event: 'error', message: 'network failed', snapshot: INITIAL })
+
+    expect(service.getDownloadProgress()).toEqual(INITIAL)
+
+    resolveSnapshot(active)
+    await flush()
+    expect(service.getDownloadProgress()).toEqual(INITIAL)
+  })
 })

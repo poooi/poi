@@ -64,9 +64,15 @@ const bindUpdaterEvents = (updater: AppUpdater): void => {
   })
 
   updater.on('error', (error: Error) => {
+    if (!snapshot.downloaded) {
+      setProgressBarThrottled.cancel()
+      snapshot = { ...INITIAL_DOWNLOAD_PROGRESS }
+      setWindowProgressBar(-1)
+    }
     sendToMainWindow({
       event: 'error',
       message: error instanceof Error ? error.message : String(error),
+      snapshot,
     })
   })
 }

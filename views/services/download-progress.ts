@@ -32,11 +32,11 @@ const notify = (): void => {
 }
 
 const onUpdaterEvent = (_event: IpcRendererEvent, message: UpdaterEvent): void => {
-  if (message.event === 'download-progress' || message.event === 'update-downloaded') {
+  if ('snapshot' in message && message.snapshot) {
     eventVersion += 1
-    // Completion carries the full snapshot too, so a reload that sees
-    // `update-downloaded` before the snapshot resolves still renders the real
-    // downloaded progress instead of zeros.
+    // Progress, completion, and resets after a failed transfer all carry the
+    // authoritative snapshot. A completion or failure event that wins the race
+    // against get-snapshot must not be overwritten by the older response.
     state = message.snapshot
     notify()
   }

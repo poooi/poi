@@ -34,4 +34,4 @@ export type UpdaterEvent =
   | { event: 'update-downloaded'; snapshot: DownloadProgressState }
   | { event: 'update-available' }
   | { event: 'update-not-available' }
-  | { event: 'error'; message: string }
+  | { event: 'error'; message: string; snapshot?: DownloadProgressState }

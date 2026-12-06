@@ -350,4 +350,61 @@ describe('updater IPC bridge', () => {
     })
     expect(first.webContents.send).toHaveBeenCalledTimes(previousSends)
   })
+
+  it('clears interrupted progress and the taskbar when a transfer fails', async () => {
+    setPlatform('win32')
+    const { registerUpdaterIPC } = await import('../updater-ipc')
+    registerUpdaterIPC()
+
+    const win = createWindow()
+    setMainWindow(win)
+    await mocks.handlers.get('updater::start-download')?.(eventFrom(win))
+
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 2048,
+      percent: 42,
+      total: 100,
+      transferred: 42,
+    })
+    emitUpdaterEvent('error', new Error('network failed'))
+
+    expect(mocks.handlers.get('updater::get-snapshot')?.(eventFrom(win))).toEqual(INITIAL)
+    expect(win.setProgressBar).toHaveBeenLastCalledWith(-1)
+    expect(win.webContents.send).toHaveBeenLastCalledWith('updater::event', {
+      event: 'error',
+      message: 'network failed',
+      snapshot: INITIAL,
+    })
+  })
+
+  it('preserves a downloaded update when a later updater error occurs', async () => {
+    setPlatform('win32')
+    const { registerUpdaterIPC } = await import('../updater-ipc')
+    registerUpdaterIPC()
+
+    const win = createWindow()
+    setMainWindow(win)
+    await mocks.handlers.get('updater::start-download')?.(eventFrom(win))
+
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 4096,
+      percent: 100,
+      total: 100,
+      transferred: 100,
+    })
+    emitUpdaterEvent('update-downloaded')
+    const completed = mocks.handlers.get('updater::get-snapshot')?.(eventFrom(win))
+    win.setProgressBar.mockClear()
+
+    emitUpdaterEvent('error', new Error('later unrelated error'))
+
+    expect(mocks.handlers.get('updater::get-snapshot')?.(eventFrom(win))).toEqual(completed)
+    expect(completed).toMatchObject({ downloaded: true, percent: 100 })
+    expect(win.setProgressBar).not.toHaveBeenCalled()
+    expect(win.webContents.send).toHaveBeenLastCalledWith('updater::event', {
+      event: 'error',
+      message: 'later unrelated error',
+      snapshot: completed,
+    })
+  })
 })
