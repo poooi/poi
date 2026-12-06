@@ -32,12 +32,14 @@ declare global {
 }
 
 const { BrowserWindow, screen } = remote
-const { workArea } = screen.getPrimaryDisplay()
 
 const getPluginWindowRect = (): WindowRect => {
   const defaultRect: WindowRect = { width: 1200, height: 780 }
   const bounds = config.get('poi.kangameWindow.bounds', defaultRect) ?? defaultRect
-  return normalizeWindowRect(bounds, defaultRect, screen.getAllDisplays(), workArea)
+  return normalizeWindowRect(bounds, defaultRect, () => ({
+    displays: screen.getAllDisplays(),
+    primaryWorkArea: screen.getPrimaryDisplay().workArea,
+  }))
 }
 
 const PoiAppTabpane = styled.div`

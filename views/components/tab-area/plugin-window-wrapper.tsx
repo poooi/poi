@@ -29,7 +29,6 @@ import { WindowEnv } from '../etc/window-env'
 import { PluginWrap } from './plugin-wrapper'
 
 const { BrowserWindow, screen } = remote
-const { workArea } = screen.getPrimaryDisplay()
 
 declare global {
   interface Window {
@@ -43,7 +42,10 @@ const getPluginWindowRect = (plugin: Plugin): WindowRect => {
     ? { width: 800, height: 700 }
     : { width: 600, height: 500 }
   const bounds = config.get(`plugin.${plugin.id}.bounds`) ?? defaultRect
-  return normalizeWindowRect(bounds, defaultRect, screen.getAllDisplays(), workArea)
+  return normalizeWindowRect(bounds, defaultRect, () => ({
+    displays: screen.getAllDisplays(),
+    primaryWorkArea: screen.getPrimaryDisplay().workArea,
+  }))
 }
 
 const PoiAppTabpane = styled.div`

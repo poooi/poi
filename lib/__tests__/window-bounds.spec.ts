@@ -1,6 +1,6 @@
 import type { Rectangle } from 'electron'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   isPointWithinDisplay,
@@ -111,26 +111,47 @@ describe('normalizeWindowPosition', () => {
 
 describe('normalizeWindowRect', () => {
   const defaultRect = { width: 1200, height: 780 }
+  const environment =
+    (available: ReturnType<typeof display>[] = displays, primaryWorkArea = primary) =>
+    () => ({ displays: available, primaryWorkArea })
 
   it('returns the default geometry untouched when coordinates are missing', () => {
-    expect(normalizeWindowRect(undefined, defaultRect, displays, primary)).toEqual(defaultRect)
-    expect(normalizeWindowRect({}, defaultRect, displays, primary)).toEqual(defaultRect)
-    expect(normalizeWindowRect({ x: 100 }, defaultRect, displays, primary)).toEqual(defaultRect)
+    expect(normalizeWindowRect(undefined, defaultRect, environment())).toEqual(defaultRect)
+    expect(normalizeWindowRect({}, defaultRect, environment())).toEqual(defaultRect)
+    expect(normalizeWindowRect({ x: 100 }, defaultRect, environment())).toEqual(defaultRect)
     // A saved size without a position still means "never placed": the caller's
     // default size wins, unlike a position that exists but is off-screen.
+    expect(normalizeWindowRect({ width: 400, height: 300 }, defaultRect, environment())).toEqual(
+      defaultRect,
+    )
+  })
+
+  it('does not look up displays when coordinates are missing', () => {
+    const getEnvironment = vi.fn(environment())
+    expect(normalizeWindowRect({ width: 400, height: 300 }, defaultRect, getEnvironment)).toEqual(
+      defaultRect,
+    )
+    expect(getEnvironment).not.toHaveBeenCalled()
+  })
+
+  it('resolves an off-screen fallback against the live primary work area', () => {
+    // The primary monitor changed since the wrappers were loaded: the fallback
+    // must use the work area reported at restore time.
+    const livePrimary = rect(-2560, 0, 2560, 1440)
+    const getEnvironment = vi.fn(environment([display(livePrimary)], livePrimary))
     expect(
-      normalizeWindowRect({ width: 400, height: 300 }, defaultRect, displays, primary),
-    ).toEqual(defaultRect)
+      normalizeWindowRect(
+        { x: 5000, y: 5000, width: 800, height: 600 },
+        defaultRect,
+        getEnvironment,
+      ),
+    ).toEqual({ x: livePrimary.x, y: livePrimary.y, width: 800, height: 600 })
+    expect(getEnvironment).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a visible saved rectangle', () => {
     expect(
-      normalizeWindowRect(
-        { x: 100, y: 200, width: 800, height: 600 },
-        defaultRect,
-        displays,
-        primary,
-      ),
+      normalizeWindowRect({ x: 100, y: 200, width: 800, height: 600 }, defaultRect, environment()),
     ).toEqual({ x: 100, y: 200, width: 800, height: 600 })
   })
 
@@ -139,8 +160,7 @@ describe('normalizeWindowRect', () => {
       normalizeWindowRect(
         { x: -2000, y: -100, width: 800, height: 600 },
         defaultRect,
-        displays,
-        primary,
+        environment(),
       ),
     ).toEqual({ x: -2000, y: -100, width: 800, height: 600 })
   })
@@ -150,36 +170,33 @@ describe('normalizeWindowRect', () => {
       normalizeWindowRect(
         { x: 5000, y: 5000, width: 800, height: 600 },
         defaultRect,
-        displays,
-        primary,
+        environment(),
       ),
     ).toEqual({ x: primary.x, y: primary.y, width: 800, height: 600 })
   })
 
   it('keeps the saved size but recenters when the monitor was disconnected', () => {
-    const remaining = [display(primary)]
     expect(
       normalizeWindowRect(
         { x: -2000, y: -100, width: 800, height: 600 },
         defaultRect,
-        remaining,
-        primary,
+        environment([display(primary)]),
       ),
     ).toEqual({ x: primary.x, y: primary.y, width: 800, height: 600 })
   })
 
   it('falls back to the default size when width or height is missing', () => {
-    expect(normalizeWindowRect({ x: 100, y: 200 }, defaultRect, displays, primary)).toEqual({
+    expect(normalizeWindowRect({ x: 100, y: 200 }, defaultRect, environment())).toEqual({
       x: 100,
       y: 200,
       width: defaultRect.width,
       height: defaultRect.height,
     })
+    expect(normalizeWindowRect({ x: 100, y: 200, width: 400 }, defaultRect, environment())).toEqual(
+      { x: 100, y: 200, width: 400, height: defaultRect.height },
+    )
     expect(
-      normalizeWindowRect({ x: 100, y: 200, width: 400 }, defaultRect, displays, primary),
-    ).toEqual({ x: 100, y: 200, width: 400, height: defaultRect.height })
-    expect(
-      normalizeWindowRect({ x: 100, y: 200, height: 300 }, defaultRect, displays, primary),
+      normalizeWindowRect({ x: 100, y: 200, height: 300 }, defaultRect, environment()),
     ).toEqual({ x: 100, y: 200, width: defaultRect.width, height: 300 })
   })
 })

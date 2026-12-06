@@ -62,23 +62,34 @@ export const normalizeWindowPosition = (
   return { x: primaryWorkArea.x, y: primaryWorkArea.y }
 }
 
+/** The display state a saved rectangle is validated against. */
+export interface WindowDisplayEnvironment {
+  displays: readonly DisplayArea[]
+  primaryWorkArea: Rectangle
+}
+
 /**
  * Restore a saved rectangle against the current displays.
  *
  * Missing coordinates mean the window was never placed, so the caller's default
- * geometry is used untouched (including its size). Coordinates that exist but
- * are no longer visible — a disconnected monitor, for example — keep the saved
- * size and only fall back to the primary work area's origin.
+ * geometry is used untouched (including its size) and the display environment is
+ * never queried. Coordinates that exist but are no longer visible — a
+ * disconnected monitor, for example — keep the saved size and only fall back to
+ * the primary work area's origin.
+ *
+ * `getEnvironment` is called at restore time rather than captured earlier, so a
+ * monitor that was replaced or disconnected since the window was last opened is
+ * reflected in the fallback.
  */
 export const normalizeWindowRect = (
   savedBounds: Partial<Rectangle> | undefined,
   defaultRect: WindowRect,
-  displays: readonly DisplayArea[],
-  primaryWorkArea: Rectangle,
+  getEnvironment: () => WindowDisplayEnvironment,
 ): WindowRect => {
   if (savedBounds == null || savedBounds.x == null || savedBounds.y == null) {
     return { ...defaultRect }
   }
+  const { displays, primaryWorkArea } = getEnvironment()
   return {
     ...normalizeWindowPosition(savedBounds, displays, primaryWorkArea),
     width: savedBounds.width ?? defaultRect.width,
