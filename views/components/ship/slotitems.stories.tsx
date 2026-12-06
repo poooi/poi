@@ -134,12 +134,6 @@ const expectImprovement = (tooltip: HTMLElement, level: number) => {
 
 export const GunsAndRadars = {
   parameters: {
-    a11y: {
-      // Production slot icons are labels-less <img> elements inside a tooltip
-      // trigger, so the images have no alt text (image-alt). The slot container
-      // itself is not focusable either. Tracked in poi#2756.
-      test: 'todo',
-    },
     portState: gunsAndRadarsState,
   },
   play: async ({ canvasElement }) => {
@@ -170,11 +164,6 @@ export const GunsAndRadars = {
 
 export const CarrierPlanes = {
   parameters: {
-    a11y: {
-      // Same production slot icon / tooltip issue as GunsAndRadars (image-alt),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: carrierPlanesState,
   },
   play: async ({ canvasElement }) => {
@@ -219,11 +208,6 @@ export const CarrierPlanes = {
 
 export const WithExSlot = {
   parameters: {
-    a11y: {
-      // Same production slot icon / tooltip issue as GunsAndRadars (image-alt),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: withExSlotState,
   },
   play: async ({ canvasElement }) => {
@@ -248,13 +232,6 @@ export const WithExSlot = {
 } satisfies Story
 
 export const EmptySlots = {
-  parameters: {
-    a11y: {
-      // Same production slot icon / tooltip issue as GunsAndRadars (image-alt),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     await expectIconsLoaded(canvasElement, 3)
 
@@ -282,13 +259,6 @@ export const EmptySlots = {
 } satisfies Story
 
 export const LandbaseSquadronSlots = {
-  parameters: {
-    a11y: {
-      // Same production slot icon / tooltip issue as GunsAndRadars (image-alt),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     await expectIconsLoaded(canvasElement, 8)
 

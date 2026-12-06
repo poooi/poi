@@ -89,13 +89,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const ActivePluginTab = {
-  parameters: {
-    a11y: {
-      // The open drawer shows the production context-menu hint with an
-      // icon-only dismiss Button (axe button-name).
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 

@@ -39,12 +39,6 @@ const getButtonGroup = (canvasElement: HTMLElement, index: number): HTMLElement 
 const meta = {
   component: DisplayConfig,
   parameters: {
-    a11y: {
-      // Production theme and vibrancy selects use FormGroup labels that are
-      // visually adjacent but not associated with the controls (axe label).
-      // Legacy settings markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState({
       config: {
@@ -80,14 +74,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const GeneralSettings = {
-  parameters: {
-    a11y: {
-      // Production theme and vibrancy selects use FormGroup labels that are
-      // visually adjacent but not associated with the controls (axe label).
-      // Legacy settings markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
@@ -125,10 +111,6 @@ export const GeneralSettings = {
 
 export const CustomBackground = {
   parameters: {
-    a11y: {
-      // Same unassociated theme/vibrancy selects as GeneralSettings.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       config: {
         poi: {

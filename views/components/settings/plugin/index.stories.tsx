@@ -75,12 +75,6 @@ const getControlButton = (card: HTMLElement, index: number): HTMLElement => {
 const meta = {
   component: PluginConfig,
   parameters: {
-    a11y: {
-      // The manager uses icon-only plugin controls (axe button-name) and an
-      // unassociated package-name FormGroup label (axe label). Production
-      // markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState(),
   },

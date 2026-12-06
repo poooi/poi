@@ -32,13 +32,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const DefaultHint = {
-  parameters: {
-    a11y: {
-      // The production hint's dismiss button is icon-only with its label in a
-      // Tooltip, so axe reports button-name. Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const hintText = i18next.t('main:Right-click a ship for more options')
@@ -55,12 +48,6 @@ export const DefaultHint = {
 } satisfies Story
 
 export const DismissibleHint = {
-  parameters: {
-    a11y: {
-      // Same production icon-only dismiss button as DefaultHint.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const hintText = i18next.t('main:Right-click a ship for more options')
@@ -75,9 +62,7 @@ export const DismissibleHint = {
     // Dismissing goes through the real config-backed ship hint, so the flag is
     // persisted and the store subscription hides the hint immediately.
     await userEvent.click(dismiss)
-    await waitFor(() =>
-      expect(config.get('poi.misc.shipContextMenuHintDismissed')).toBe(true),
-    )
+    await waitFor(() => expect(config.get('poi.misc.shipContextMenuHintDismissed')).toBe(true))
     await waitFor(() => {
       expect(canvasElement.querySelector('.ship-context-menu-hint')).toBeNull()
     })

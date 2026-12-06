@@ -4,7 +4,6 @@ import React from 'react'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
-import { config } from 'views/env'
 
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
 import { CheckboxLabelConfig as CheckboxConfigControl } from './checkbox'
@@ -122,11 +121,6 @@ export const FormControls = {
 
     await userEvent.click(canvas.getByRole('button', { name: 'Change' }))
     await waitFor(() => expect(getStore('config.poi.misc.cache.path')).toBe('appdata/plugins'))
-
-    // Put the picker back into its empty state so axe sees the placeholder
-    // instead of the production breadcrumb markup (li without a list parent).
-    config.set('poi.misc.cache.path', '')
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Select' })).toBeVisible())
   },
   render: () => <ControlsGallery />,
 } satisfies Story
@@ -394,10 +388,6 @@ export const FolderPickerConfig = {
     expect(canvas.getByRole('button', { name: 'Change' })).toBeVisible()
     expect(canvas.getByText('appdata')).toBeVisible()
     expect(canvas.getByText('plugins')).toBeVisible()
-
-    // Leave the production breadcrumb markup off the final accessibility pass.
-    config.set('poi.misc.cache.path', '')
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Select' })).toBeVisible())
   },
   render: () => (
     <Stack>

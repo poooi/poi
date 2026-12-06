@@ -91,12 +91,6 @@ const DrawerHarness = () => {
 
 const meta = {
   parameters: {
-    a11y: {
-      // The context-menu hint uses the production icon-only dismiss Button
-      // (axe button-name); the empty state nests a NonIdealState inside the
-      // Menu's role="menu" list (axe aria-required-children). Legacy markup.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState({
       config: {
@@ -200,14 +194,6 @@ export const DrawerOpenWithVibrant = {
 } satisfies Story
 
 export const EmptyDrawer = {
-  parameters: {
-    a11y: {
-      // Production renders a NonIdealState (h4 heading) directly inside the
-      // Menu's role="menu" list, which axe reports as aria-required-children.
-      // Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() =>

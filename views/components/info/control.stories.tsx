@@ -63,11 +63,6 @@ const PlatformHarness = ({
 const meta = {
   component: PoiControl,
   parameters: {
-    a11y: {
-      // The production toolbar's expand/collapse chevron is an icon-only Button
-      // without a name (axe button-name). Legacy markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState(),
   },

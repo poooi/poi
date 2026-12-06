@@ -9,7 +9,7 @@ import { getPoiViteConfig } from './vite-poi-config.mts'
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const config: StorybookConfig = {
-  addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
+  addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],
   framework: {
     name: '@storybook/react-vite',
     options: {},

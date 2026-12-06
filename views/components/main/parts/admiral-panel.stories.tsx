@@ -79,11 +79,6 @@ type Story = StoryObj<typeof meta>
 
 export const LoggedInNormal = {
   parameters: {
-    a11y: {
-      // Production SearchControl renders an icon-only button without an accessible name.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: createPresetPortState(),
   },
   play: async ({ canvasElement }) => {
@@ -112,11 +107,6 @@ export const LoggedInNormal = {
 
 export const MidLevelWithNextExp = {
   parameters: {
-    a11y: {
-      // Production SearchControl renders an icon-only button without an accessible name.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       info: { basic: { api_experience: 650000, api_level: 95 } },
     }),
@@ -143,11 +133,6 @@ export const MidLevelWithNextExp = {
 
 export const CapacityWarning = {
   parameters: {
-    a11y: {
-      // Production SearchControl renders an icon-only button without an accessible name.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       config: {
         poi: {
@@ -190,11 +175,6 @@ export const CapacityWarning = {
 
 export const NotLoggedIn = {
   parameters: {
-    a11y: {
-      // Production SearchControl renders an icon-only button without an accessible name.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: notLoggedInPortState,
   },
   play: async ({ canvasElement }) => {
@@ -216,11 +196,6 @@ export const EditableMode = {
     editable: true,
   },
   parameters: {
-    a11y: {
-      // Production SearchControl renders an icon-only button without an accessible name.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: createPresetPortState(),
   },
   play: async ({ canvasElement }) => {

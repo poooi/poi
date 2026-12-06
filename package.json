@@ -153,7 +153,6 @@
     "@eslint/compat": "^2.0.5",
     "@eslint/eslintrc": "^3.3.5",
     "@eslint/js": "^10.0.1",
-    "@storybook/addon-a11y": "^11.0.2",
     "@storybook/addon-docs": "^11.0.2",
     "@storybook/addon-vitest": "^11.0.2",
     "@storybook/react-vite": "^11.0.2",

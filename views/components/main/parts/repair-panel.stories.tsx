@@ -104,13 +104,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const MixedDocks = {
-  parameters: {
-    a11y: {
-      // Production Avatar renders ship portraits as an <img> without alt text
-      // (axe image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(canvasElement.querySelectorAll('.ndock-item')).toHaveLength(4)
@@ -164,11 +157,6 @@ export const AllEmpty = {
 
 export const AllBusy = {
   parameters: {
-    a11y: {
-      // Production Avatar renders ship portraits as an <img> without alt text
-      // (axe image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: busyPortState,
   },
   play: async ({ canvasElement }) => {
@@ -203,13 +191,6 @@ export const AllBusy = {
 export const EditableMode = {
   args: {
     editable: true,
-  },
-  parameters: {
-    a11y: {
-      // Production Avatar renders ship portraits as an <img> without alt text
-      // (axe image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
   },
   play: async ({ canvasElement }) => {
     const card = canvasElement.querySelector('.bp6-card')

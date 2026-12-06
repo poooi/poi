@@ -130,13 +130,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const ShipCommonToHolo = {
-  parameters: {
-    a11y: {
-      // Production Avatar renders the portrait as a decorative <img> without
-      // alt text (axe image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const backgrounds = new Set<string>()
 
@@ -175,12 +168,6 @@ export const ShipCommonToHolo = {
 } satisfies Story
 
 export const ForeignShipRarity = {
-  parameters: {
-    a11y: {
-      // Same production image-alt issue as ShipCommonToHolo (poi#2753).
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const domestic = getAvatar(canvasElement, MOCK_SHIP_IDS.yamatoKaiNi)
     const foreign = getAvatar(canvasElement, FOREIGN_SHIP_ID)
@@ -226,12 +213,6 @@ export const ForeignShipRarity = {
 } satisfies Story
 
 export const DamagedState = {
-  parameters: {
-    a11y: {
-      // Same production image-alt issue as ShipCommonToHolo (poi#2753).
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const healthy = getAvatar(canvasElement, MOCK_SHIP_IDS.yamatoKaiNi)
     const damaged = canvasElement.querySelector(
@@ -286,12 +267,6 @@ export const DamagedState = {
 } satisfies Story
 
 export const EquipAvatar = {
-  parameters: {
-    a11y: {
-      // Same production image-alt issue as ShipCommonToHolo (poi#2753).
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const images = canvasElement.querySelectorAll('img.equip-avatar')
     const backgrounds = canvasElement.querySelectorAll('.equip-avatar-bg')

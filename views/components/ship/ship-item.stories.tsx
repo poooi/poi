@@ -211,11 +211,6 @@ const hoverHitTestedTooltip = async (
 
 export const HealthySparkled = {
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: healthyState,
   },
   play: async ({ canvasElement }) => {
@@ -278,11 +273,6 @@ export const HeavyDamage = {
     shipId: 2,
   },
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: heavyDamageState,
   },
   play: async ({ canvasElement }) => {
@@ -344,11 +334,6 @@ export const RepairingAndResupplyNeeded = {
     shipId: 3,
   },
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: repairingState,
   },
   play: async ({ canvasElement }) => {
@@ -411,11 +396,6 @@ export const WithShipTag = {
     shipId: 5,
   },
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: shipTagState,
   },
   play: async ({ canvasElement }) => {
@@ -446,11 +426,6 @@ export const FiveSlotsPlusExSlot = {
     shipId: 4,
   },
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: fiveSlotsState,
   },
   play: async ({ canvasElement }) => {
@@ -480,11 +455,6 @@ export const FiveSlotsPlusExSlot = {
 
 export const WithAvatarToggle = {
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: healthyState,
   },
   play: async ({ canvasElement }) => {
@@ -532,11 +502,6 @@ export const WithAvatarToggle = {
 
 export const FleetOverview = {
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without names/alt,
-      // and muted status text below AA contrast. Tracked in poi#2750.
-      test: 'todo',
-    },
     portState: fleetOverviewState,
   },
   play: async ({ canvasElement }) => {

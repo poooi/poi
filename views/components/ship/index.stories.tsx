@@ -131,13 +131,6 @@ const clickLandbase = async (canvasElement: HTMLElement) => {
 
 export const FourFleetsAndLBAC = {
   parameters: {
-    a11y: {
-      // Production ship rows render icon-only progress bars and images without
-      // names/alt and mute status text below AA contrast (poi#2750), while the
-      // composed land-base deck and switch add unnamed progress bars, slot
-      // images without alt text, and an unnamed button (poi#2756).
-      test: 'todo',
-    },
     portState: fourFleetsState,
   },
   play: async ({ canvasElement }) => {
@@ -191,11 +184,6 @@ export const FourFleetsAndLBAC = {
 
 export const CombinedFleet = {
   parameters: {
-    a11y: {
-      // Same production ship-row / fleet-stat accessibility issues as
-      // FourFleetsAndLBAC, tracked in poi#2750 and poi#2756.
-      test: 'todo',
-    },
     portState: combinedFleetState,
   },
   play: async ({ canvasElement }) => {
@@ -224,11 +212,6 @@ export const CombinedFleet = {
 
 export const EmptyNotLoggedIn = {
   parameters: {
-    a11y: {
-      // The empty state still renders the production context-menu hint and
-      // icon-only switch buttons, which axe reports as unnamed controls.
-      test: 'todo',
-    },
     // An empty preloaded state is the app's not-logged-in shape: no port data,
     // no fleets, no air bases.
     portState: {},
@@ -257,11 +240,6 @@ export const EmptyNotLoggedIn = {
 
 export const WithContextMenuHint = {
   parameters: {
-    a11y: {
-      // Same production ship-row / hint accessibility issues as
-      // FourFleetsAndLBAC, tracked in poi#2750 and poi#2756.
-      test: 'todo',
-    },
     portState: createPresetPortState({ layout: SHIPPANE_LAYOUT }),
   },
   play: async ({ canvasElement }) => {

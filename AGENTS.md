@@ -49,6 +49,7 @@ poi is an Electron-based game assistant for Kantai Collection (KanColle). It use
 - **npm** as the package manager
 
 KanColle itself offers very limited accessibility support, so accessibility (a11y) is a low priority for poi.
+Automated accessibility checks are outside the scope of poi's Storybook tests.
 
 ## Project Structure
 

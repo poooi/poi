@@ -195,13 +195,6 @@ export const MultiActionFooter = {
 } satisfies Story
 
 export const LongScrollableContent = {
-  parameters: {
-    a11y: {
-      // The production DialogBody is a scrollable region with no focusable
-      // content of its own (axe scrollable-region-focusable). Legacy markup.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Open long dialog' }))
