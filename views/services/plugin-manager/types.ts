@@ -29,13 +29,29 @@ export interface NpmConfig {
 }
 
 /**
+ * Whether a plugin's code is loaded. Exactly one holds at a time.
+ *
+ * - `not-installed`: a bundled plugin offered for installation (settings only).
+ * - `unloaded`: installed, not running (disabled, safe mode, or unloaded).
+ * - `loaded`: its module was imported and set up.
+ * - `broken`: loading failed, or a failed replace left it unusable; see `loadError`.
+ * - `incompatible`: this version needs a newer poi, so it is never loaded
+ *   (`latestVersion` names the version to roll back to).
+ */
+export type PluginState = 'not-installed' | 'unloaded' | 'loaded' | 'broken' | 'incompatible'
+
+/** A package operation in progress on an installed plugin. */
+export type PluginOperation = 'updating' | 'uninstalling'
+
+/**
  * A plugin as the `plugins` slice stores it.
  *
  * Records hold plain data. The fields marked "compatibility" below are not
  * stored: on a record they are inherited getters (see `record.ts`) that read
  * the runtime registry or build the element on demand. poi code reads them
  * through `getPluginExports`, `getPluginLauncher`, `getPluginDisplayIcon` and
- * `getPluginDisplayName` instead.
+ * `getPluginDisplayName` instead. The legacy status booleans are derived from
+ * `state` and `operation` the same way.
  */
 export interface Plugin {
   packageData: Record<string, unknown>
@@ -53,11 +69,13 @@ export interface Plugin {
   earliestCompatibleMain: string
   lastApiVer: string
   priority: number
+  /** The user's choice, kept in config; independent of `state`. */
   enabled: boolean
+  state: PluginState
+  operation?: PluginOperation
+  /** Why the plugin is `broken`, when known. */
+  loadError?: string
   isExtra: boolean
-  isInstalled: boolean
-  isUpdating: boolean
-  needRollback: boolean
   apiVer?: Record<string, string>
   isOutdated: boolean
   /** Compatibility: use `getPluginDisplayIcon`. */
@@ -65,10 +83,18 @@ export interface Plugin {
   /** Compatibility: use `getPluginDisplayName`. */
   displayName?: React.ReactNode
   timestamp: number
-  isBroken?: boolean
-  loadError?: string
-  isRead?: boolean
-  isUninstalling?: boolean
+  /** Compatibility: `state !== 'not-installed'`. */
+  readonly isInstalled?: boolean
+  /** Compatibility: `state === 'loaded'`. */
+  readonly isRead?: boolean
+  /** Compatibility: `state === 'broken'`. */
+  readonly isBroken?: boolean
+  /** Compatibility: `state === 'incompatible'`. */
+  readonly needRollback?: boolean
+  /** Compatibility: `operation === 'updating'`. */
+  readonly isUpdating?: boolean
+  /** Compatibility: `operation === 'uninstalling'`. */
+  readonly isUninstalling?: boolean
   windowURL?: string
   multiWindow?: boolean
   realClose?: boolean

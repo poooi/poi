@@ -3,13 +3,13 @@ import type { Plugin } from 'views/services/plugin-manager/utils'
 import { createSlice, current } from '@reduxjs/toolkit'
 import { sortBy } from 'lodash'
 import { toPluginRecord } from 'views/services/plugin-manager/record'
-import { reduxSet } from 'views/utils/tools'
 
 import {
   createPluginAddAction,
-  createPluginChangeStatusAction,
   createPluginInitializeAction,
+  createPluginOperationAction,
   createPluginRemoveAction,
+  createPluginUpdateAvailableAction,
 } from '../actions/plugins'
 
 export const sortPlugins = (ps: Plugin[]): Plugin[] => sortBy(ps, ['priority', 'packageName'])
@@ -17,6 +17,18 @@ export const sortPlugins = (ps: Plugin[]): Plugin[] => sortBy(ps, ['priority', '
 // Records hold plain data only: module exports and windows live in the
 // plugin-manager runtime registry, display elements are built on demand.
 const toRecords = (ps: Plugin[]): Plugin[] => sortPlugins(ps.map(toPluginRecord))
+
+/** Replace one stored plugin with an updated copy; unknown package names are ignored. */
+const updatePlugin = (
+  arr: Plugin[],
+  packageName: string,
+  update: (plugin: Plugin) => Plugin,
+): Plugin[] | undefined => {
+  const i = arr.findIndex((p) => p.packageName === packageName)
+  const plugin = arr[i]
+  if (!plugin) return undefined
+  return toRecords([...arr.slice(0, i), update({ ...plugin }), ...arr.slice(i + 1)])
+}
 
 const pluginsSlice = createSlice({
   name: 'plugins',
@@ -35,21 +47,20 @@ const pluginsSlice = createSlice({
         newArr[i] = plugin
         return toRecords(newArr)
       })
-      .addCase(createPluginChangeStatusAction, (state, { payload: { packageName, option } }) => {
-        const arr = current(state)
-        const i = arr.findIndex((p) => p.packageName === packageName)
-        if (!arr[i]) {
-          return
-        }
-        let pluginToUpdate = { ...arr[i] }
-        for (const opt of option) {
-          const { path, status } = opt
-          // @ts-expect-error Plugin still types description / displayName as ReactNode, whose
-          // recursive shape makes DeepKeyOfArray<Plugin> in reduxSet's strict overload circular.
-          pluginToUpdate = reduxSet(pluginToUpdate, path.split('.'), status)
-        }
-        return toRecords([...arr.slice(0, i), pluginToUpdate, ...arr.slice(i + 1)])
-      })
+      .addCase(createPluginOperationAction, (state, { payload: { packageName, operation } }) =>
+        updatePlugin(current(state), packageName, ({ operation: _previous, ...plugin }) =>
+          operation ? { ...plugin, operation } : plugin,
+        ),
+      )
+      .addCase(
+        createPluginUpdateAvailableAction,
+        (state, { payload: { packageName, latestVersion } }) =>
+          updatePlugin(current(state), packageName, (plugin) => ({
+            ...plugin,
+            isOutdated: true,
+            latestVersion,
+          })),
+      )
       .addCase(createPluginRemoveAction, (state, { payload: plugin }) => {
         const arr = current(state)
         const i = arr.findIndex((p) => p.packageName === plugin.packageName)

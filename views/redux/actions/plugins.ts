@@ -1,4 +1,4 @@
-import type { Plugin } from 'views/services/plugin-manager/utils'
+import type { Plugin, PluginOperation } from 'views/services/plugin-manager/utils'
 
 import { createAction } from '@reduxjs/toolkit'
 
@@ -6,9 +6,16 @@ export const createPluginInitializeAction = createAction<Plugin[]>('@@Plugin/ini
 
 export const createPluginAddAction = createAction<Plugin>('@@Plugin/add')
 
-export const createPluginChangeStatusAction = createAction<{
+/** Start (`operation`) or finish (`null`) a package operation on an installed plugin. */
+export const createPluginOperationAction = createAction<{
   packageName: string
-  option: Array<{ path: keyof Plugin; status: boolean | string }>
-}>('@@Plugin/changeStatus')
+  operation: PluginOperation | null
+}>('@@Plugin/operation')
+
+/** A newer compatible version was found on the registry. */
+export const createPluginUpdateAvailableAction = createAction<{
+  packageName: string
+  latestVersion: string
+}>('@@Plugin/updateAvailable')
 
 export const createPluginRemoveAction = createAction<Plugin>('@@Plugin/remove')

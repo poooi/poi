@@ -129,7 +129,8 @@ export {
 export {
   createPluginInitializeAction,
   createPluginAddAction,
-  createPluginChangeStatusAction,
+  createPluginOperationAction,
+  createPluginUpdateAvailableAction,
   createPluginRemoveAction,
 } from './plugins'
 

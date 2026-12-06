@@ -49,6 +49,7 @@ export function bundlePluginMetaToPlugin(meta: BundlePluginMeta, packageName: st
     author: meta.author,
     version: meta.version,
     id: packageName,
+    state: 'not-installed',
   }
 }
 
@@ -153,9 +154,8 @@ export async function readPlugin(pluginPath: string, isExtra = false): Promise<P
     priority: getNumber(poiPlugin, 'priority') ?? 10000,
     enabled: Boolean(enabled),
     isExtra,
-    isInstalled: true,
-    isUpdating: false,
-    needRollback,
+    // Read, not loaded: lifecycle.enablePlugin moves it to `loaded` or `broken`.
+    state: needRollback ? 'incompatible' : 'unloaded',
     apiVer,
     isOutdated: needRollback,
     timestamp: Date.now(),

@@ -12,15 +12,18 @@ import { normalizeURL } from 'views/utils/tools'
 
 import type { Plugin } from './types'
 
+import { createPluginContext, runPluginHook } from './context'
 import { readPlugin } from './read-plugin'
 import {
   getPluginExports,
+  getPluginRuntime,
   setPluginRuntime,
   splitPluginModule,
   takePluginRuntime,
   type PluginExports,
   type PluginRuntime,
 } from './runtime'
+import { stateAfterUnload } from './status'
 import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
@@ -37,7 +40,7 @@ function ensureBabelHook(): void {
 const clearReducer = undefined
 
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
-  if (plugin.needRollback) return plugin
+  if (plugin.state === 'incompatible') return plugin
   let pluginMain: Partial<Plugin>
   let moduleExports: PluginExports | undefined
   try {
@@ -74,7 +77,7 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
       ...data,
       ...rereadData,
       enabled: true,
-      isRead: true,
+      state: 'loaded',
     }
     if (!plugin.id && pluginMain.name) {
       pluginMain.id = pluginMain.name
@@ -83,37 +86,44 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
     console.error(error instanceof Error ? error.stack : error)
     pluginMain = {
       enabled: false,
-      isBroken: true,
+      state: 'broken',
       loadError: error instanceof Error ? error.message : String(error),
     }
   }
   // A re-enable without an unload in between must not leave the previous
   // instance's windows open or its exports in use.
-  disposePluginRuntime(plugin.packageName)
+  await disposePluginRuntime(plugin.packageName)
   const result: Plugin = { ...plugin, ...pluginMain }
+  // An error from an earlier failed load no longer applies.
+  if (result.state !== 'broken') delete result.loadError
   if (result.windowURL) {
     const background = config.get(`poi.plugin.background.${result.id}`, !result.realClose)
     result.realClose = !background
   }
-  if (moduleExports && !result.isBroken) {
-    const runtime: PluginRuntime = { exports: moduleExports, windows: new Set() }
+  if (moduleExports && result.state === 'loaded') {
+    const runtime: PluginRuntime = {
+      exports: moduleExports,
+      windows: new Set(),
+      lifecycle: createPluginContext(result.packageName),
+    }
     setPluginRuntime(result.packageName, runtime)
-    postEnableProcess(result, runtime)
+    await postEnableProcess(result, runtime)
   }
   return result
 }
 
 export async function disablePlugin(plugin: Plugin): Promise<Plugin> {
-  let result: Plugin = { ...plugin, enabled: false }
+  // A broken or incompatible plugin keeps that state: disabling doesn't fix it.
+  let result: Plugin = { ...plugin, enabled: false, state: stateAfterUnload(plugin.state) }
   try {
-    result = unloadPlugin(result)
+    result = await unloadPlugin(result)
   } catch (error) {
     console.error(error instanceof Error ? error.stack : error)
   }
   return result
 }
 
-const postEnableProcess = (plugin: Plugin, runtime: PluginRuntime): void => {
+const postEnableProcess = async (plugin: Plugin, runtime: PluginRuntime): Promise<void> => {
   const { exports, windows } = runtime
   if (exports.reducer) {
     try {
@@ -184,18 +194,18 @@ const postEnableProcess = (plugin: Plugin, runtime: PluginRuntime): void => {
     }
   }
 
-  try {
-    if (typeof exports.pluginDidLoad === 'function') {
-      exports.pluginDidLoad()
-    }
-  } catch (error) {
-    console.error(error instanceof Error ? error.stack : error)
+  const { pluginDidLoad } = exports
+  const context = runtime.lifecycle?.context
+  if (typeof pluginDidLoad === 'function' && context) {
+    await runPluginHook(plugin.packageName, 'pluginDidLoad', () => pluginDidLoad(context))
   }
 }
 
-function disposePluginRuntime(packageName: string): void {
+async function disposePluginRuntime(packageName: string): Promise<void> {
   const runtime = takePluginRuntime(packageName)
   if (!runtime) return
+  // Undo what the plugin registered through its context before its windows go.
+  await runtime.lifecycle?.dispose()
   for (const win of runtime.windows) {
     try {
       if (!win.isDestroyed()) windowManager.closeWindow(win)
@@ -227,23 +237,27 @@ function clearPluginCache(packagePath: string): void {
   }
 }
 
-export function unloadPlugin(plugin: Plugin): Plugin {
+/**
+ * Unload a plugin: run `pluginWillUnload`, dispose of what it registered
+ * through its context, close its windows, and drop its module and reducer.
+ * Async hooks are awaited (up to `PLUGIN_HOOK_TIMEOUT_MS` each), so callers
+ * that touch the plugin's directory next must await this.
+ */
+export async function unloadPlugin(plugin: Plugin): Promise<Plugin> {
+  const runtime = getPluginRuntime(plugin.packageName)
   const { pluginWillUnload } = getPluginExports(plugin)
-  try {
-    if (typeof pluginWillUnload === 'function') {
-      pluginWillUnload()
-    }
-  } catch (error) {
-    console.error(error instanceof Error ? error.stack : error)
+  const context = runtime?.lifecycle?.context
+  if (typeof pluginWillUnload === 'function' && context) {
+    await runPluginHook(plugin.packageName, 'pluginWillUnload', () => pluginWillUnload(context))
   }
-  disposePluginRuntime(plugin.packageName)
+  await disposePluginRuntime(plugin.packageName)
   clearPluginCache(plugin.pluginPath)
   extendReducer(plugin.packageName, clearReducer)
   return plugin
 }
 
 export function notifyFailed(state: Plugin[]): void {
-  const plugins = state.filter((plugin) => plugin.isBroken)
+  const plugins = state.filter((plugin) => plugin.state === 'broken')
   const unreadList = plugins.map((plugin) => plugin.name)
   if (unreadList.length > 0) {
     const content = `${unreadList.join(' / ')} ${i18next.t('setting:PluginLoadFailed')}`

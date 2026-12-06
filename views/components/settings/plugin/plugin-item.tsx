@@ -144,13 +144,15 @@ export const PluginItem = ({
       enableBtnFAname = ''
   }
 
-  const removeBtnText = plugin.isUninstalling ? (
-    <Trans>setting:Removing</Trans>
-  ) : (
-    <Trans>setting:Remove</Trans>
-  )
+  const removeBtnText =
+    plugin.operation === 'uninstalling' ? (
+      <Trans>setting:Removing</Trans>
+    ) : (
+      <Trans>setting:Remove</Trans>
+    )
 
-  const removeBtnFAname = plugin.isInstalled ? 'trash' : 'trash-o'
+  const isInstalled = plugin.state !== 'not-installed'
+  const removeBtnFAname = isInstalled ? 'trash' : 'trash-o'
 
   const { reactClass, settingsClass } = getPluginExports(plugin)
   const settingAvailable =
@@ -194,7 +196,7 @@ export const PluginItem = ({
                   minimal
                   intent={Intent.DANGER}
                   onClick={onRemove}
-                  disabled={npmWorking || !plugin.isInstalled}
+                  disabled={npmWorking || !isInstalled}
                 >
                   <FontAwesome name={removeBtnFAname} />
                 </Button>
@@ -223,7 +225,7 @@ export const PluginItem = ({
               <FontAwesome name="cloud-download" /> {t('Available')} {plugin.latestVersion}
             </AnchorButton>
           )}
-          {plugin.isUpdating && (
+          {plugin.operation === 'updating' && (
             <AnchorButton minimal intent={Intent.PRIMARY}>
               <FontAwesome name="spinner" pulse /> {t('Updating')}
             </AnchorButton>

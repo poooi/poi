@@ -70,15 +70,26 @@ writeFileSync(
     'exports.reactClass = function PluginView() { return null }',
     'exports.settingsClass = function PluginSettings() { return null }',
     'exports.reducer = function reducer(state = {}) { return state }',
-    'exports.pluginDidLoad = function () { globalThis.__pluginEvents.push("didLoad") }',
-    'exports.pluginWillUnload = function () { globalThis.__pluginEvents.push("willUnload") }',
+    // Uses the context the way a plugin would: a signal-bound listener and a disposer.
+    'exports.pluginDidLoad = function (ctx) {',
+    '  const events = globalThis.__pluginEvents',
+    '  events.push("didLoad:" + ctx.packageName)',
+    '  globalThis.__pluginBus.addEventListener("ping", () => events.push("ping"), { signal: ctx.signal })',
+    '  ctx.onDispose(() => events.push("disposed"))',
+    '}',
+    // Async cleanup: unload must wait for it before going on.
+    'exports.pluginWillUnload = async function () {',
+    '  await new Promise((resolve) => setTimeout(resolve, 10))',
+    '  globalThis.__pluginEvents.push("willUnload")',
+    '}',
     'exports.windowMode = true',
     'exports.switchPluginPath = ["/kcsapi/api_port/port"]',
     '',
   ].join('\n'),
 )
 const pluginEvents: string[] = []
-Object.assign(globalThis, { __pluginEvents: pluginEvents })
+const pluginBus = new EventTarget()
+Object.assign(globalThis, { __pluginEvents: pluginEvents, __pluginBus: pluginBus })
 
 vi.mock('views/env', () => ({
   APPDATA_PATH: testRoot,
@@ -122,10 +133,8 @@ const loadWindowPlugin = async (overrides: Partial<Plugin>): Promise<Plugin> => 
     lastApiVer: '1.0.0',
     priority: 0,
     enabled: true,
+    state: 'unloaded',
     isExtra: false,
-    isInstalled: true,
-    isUpdating: false,
-    needRollback: false,
     isOutdated: false,
     displayIcon: null,
     displayName: 'window test',
@@ -175,7 +184,7 @@ describe('plugin window runtime', () => {
     getPluginLauncher(plugin)?.()
     expect(openWindows()).toHaveLength(1)
 
-    unloadPlugin(reduxCopy)
+    await unloadPlugin(reduxCopy)
 
     expect(openWindows()).toHaveLength(0)
     expect(getPluginRuntime(plugin.packageName)).toBeUndefined()
@@ -188,7 +197,7 @@ describe('plugin window runtime', () => {
     getPluginLauncher(plugin)?.()
     expect(windowManager.createWindow).toHaveBeenCalledTimes(1)
 
-    unloadPlugin({ ...plugin })
+    await unloadPlugin({ ...plugin })
     expect(openWindows()).toHaveLength(0)
   })
 
@@ -199,7 +208,7 @@ describe('plugin window runtime', () => {
     getPluginLauncher(plugin)?.()
     expect(openWindows()).toHaveLength(2)
 
-    unloadPlugin({ ...plugin })
+    await unloadPlugin({ ...plugin })
     expect(openWindows()).toHaveLength(0)
   })
 
@@ -247,7 +256,7 @@ describe('plugin module exports', () => {
   it('keeps components and hooks in the runtime and data on the plugin', async () => {
     const plugin = await loadExportsPlugin()
 
-    expect(plugin.isBroken).toBeUndefined()
+    expect(plugin.state).toBe('loaded')
     expect(plugin.windowMode).toBe(true)
     expect(plugin.switchPluginPath).toEqual(['/kcsapi/api_port/port'])
     for (const key of ['reactClass', 'settingsClass', 'reducer', 'pluginDidLoad']) {
@@ -258,16 +267,19 @@ describe('plugin module exports', () => {
     expect(exports.reactClass).toBeTypeOf('function')
     expect(exports.settingsClass).toBeTypeOf('function')
     expect(extendReducer).toHaveBeenCalledWith('poi-plugin-exports-test', exports.reducer)
-    expect(pluginEvents).toEqual(['didLoad'])
+    expect(pluginEvents).toEqual(['didLoad:poi-plugin-exports-test'])
   })
 
   it('runs pluginWillUnload from the runtime and drops the exports on unload', async () => {
     const plugin = await loadExportsPlugin()
+    // Loading again disposed the previous test's instance; count from here.
+    pluginEvents.length = 0
 
     // Unload is handed a stored copy, which carries no hooks of its own.
-    unloadPlugin({ ...plugin })
+    await unloadPlugin({ ...plugin })
 
-    expect(pluginEvents).toEqual(['didLoad', 'willUnload'])
+    // The async hook finished before unload resolved, then the context was disposed.
+    expect(pluginEvents).toEqual(['willUnload', 'disposed'])
     expect(getPluginExports(plugin)).toEqual({})
     expect(extendReducer).toHaveBeenLastCalledWith('poi-plugin-exports-test', undefined)
   })
@@ -279,7 +291,48 @@ describe('plugin module exports', () => {
       windowURL: undefined,
     })
 
-    expect(plugin.isBroken).toBe(true)
+    expect(plugin.state).toBe('broken')
     expect(getPluginRuntime('poi-plugin-missing-test')).toBeUndefined()
+  })
+})
+
+describe('plugin lifecycle context', () => {
+  beforeEach(() => {
+    pluginEvents.length = 0
+  })
+
+  it('removes listeners bound to the context signal on unload', async () => {
+    const plugin = await loadWindowPlugin({
+      packageName: 'poi-plugin-context-test',
+      pluginPath: exportsPluginPath,
+      windowURL: undefined,
+    })
+
+    pluginBus.dispatchEvent(new Event('ping'))
+    expect(pluginEvents).toContain('ping')
+
+    await unloadPlugin({ ...plugin })
+    pluginEvents.length = 0
+    pluginBus.dispatchEvent(new Event('ping'))
+    expect(pluginEvents).toEqual([])
+  })
+
+  it('disposes the previous context when a plugin is enabled again without an unload', async () => {
+    await loadWindowPlugin({
+      packageName: 'poi-plugin-context-test',
+      pluginPath: exportsPluginPath,
+      windowURL: undefined,
+    })
+    await loadWindowPlugin({
+      packageName: 'poi-plugin-context-test',
+      pluginPath: exportsPluginPath,
+      windowURL: undefined,
+    })
+
+    expect(pluginEvents.filter((event) => event === 'disposed')).toHaveLength(1)
+    pluginEvents.length = 0
+    pluginBus.dispatchEvent(new Event('ping'))
+    // Only the live instance still listens.
+    expect(pluginEvents).toEqual(['ping'])
   })
 })

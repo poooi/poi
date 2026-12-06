@@ -46,7 +46,7 @@ const brokenPlugin = createMockPlugin({
   author: 'poi team',
   displayName: 'Damage Report',
   id: 'damage-report',
-  isBroken: true,
+  state: 'broken',
   packageName: 'poi-plugin-damage-report',
 })
 
@@ -69,7 +69,7 @@ const installablePlugin = createMockPlugin({
   author: 'poi team',
   displayName: 'New Plugin',
   id: 'new-plugin',
-  isInstalled: false,
+  state: 'not-installed',
   packageName: 'poi-plugin-new',
 })
 
@@ -99,7 +99,7 @@ const rollbackPlugin = createMockPlugin({
   id: 'legacy-viewer',
   isOutdated: true,
   latestVersion: '1.4.0',
-  needRollback: true,
+  state: 'incompatible',
   packageName: 'poi-plugin-legacy-viewer',
   version: '2.0.0',
 })

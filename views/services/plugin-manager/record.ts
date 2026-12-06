@@ -2,6 +2,7 @@ import type { Plugin } from './types'
 
 import { getPluginDisplayIcon, getPluginDisplayName } from './display'
 import { getPluginExports, isSerializableValue } from './runtime'
+import { LEGACY_STATUS_FLAGS, resolvePluginState } from './status'
 
 /** Plugin fields that are built on demand rather than stored. */
 const DERIVED_KEYS = new Set(['displayIcon', 'displayName'])
@@ -46,6 +47,16 @@ const pluginRecordPrototype: object = Object.create(Object.prototype, {
       return getPluginDisplayName(this)
     },
   },
+  ...Object.fromEntries(
+    Object.entries(LEGACY_STATUS_FLAGS).map(([key, derive]) => [
+      key,
+      {
+        get(this: Plugin) {
+          return derive(this)
+        },
+      },
+    ]),
+  ),
 })
 
 /**
@@ -59,8 +70,17 @@ export function toPluginRecord(plugin: Plugin): Plugin {
   if (Object.getPrototypeOf(plugin) === pluginRecordPrototype) return plugin
   const record: Plugin = Object.create(pluginRecordPrototype)
   for (const [key, value] of Object.entries(plugin)) {
-    if (DERIVED_KEYS.has(key) || !isSerializableValue(value)) continue
+    if (DERIVED_KEYS.has(key) || key in LEGACY_STATUS_FLAGS) continue
+    if (!isSerializableValue(value)) continue
     Reflect.set(record, key, value)
+  }
+  // Fold legacy status booleans an older caller set into state / operation.
+  const { state, operation } = resolvePluginState(plugin)
+  record.state = state
+  if (operation) {
+    record.operation = operation
+  } else {
+    Reflect.deleteProperty(record, 'operation')
   }
   return record
 }
