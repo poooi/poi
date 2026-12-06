@@ -4,7 +4,9 @@ import { getStore } from 'views/create-store'
 import { isMain } from './const'
 
 if (isMain) {
-  remote.getCurrentWebContents().addListener('devtools-opened', () => {
+  const webContents = remote.getCurrentWebContents()
+
+  const handleDevtoolsOpened = () => {
     const PLUGINS = getStore('plugins') || []
     const FCD = getStore('fcd.version') || {}
 
@@ -23,5 +25,10 @@ if (isMain) {
         FCD: ${fcdMessage}`,
       'font-size: 120%',
     )
+  }
+
+  webContents.addListener('devtools-opened', handleDevtoolsOpened)
+  window.addEventListener('unload', () => {
+    webContents.removeListener('devtools-opened', handleDevtoolsOpened)
   })
 }

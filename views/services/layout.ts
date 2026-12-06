@@ -15,10 +15,13 @@ if (!(config.get('poi.webview.windowWidth', 1200) >= MIN_WEBVIEW_WIDTH)) {
 }
 
 const additionalStyle = document.createElement('style')
+const layoutWebContents = remote.getCurrentWindow().webContents
 
-remote.getCurrentWindow().webContents.on('dom-ready', () => {
+const handleLayoutDomReady = () => {
   document.head.appendChild(additionalStyle)
-})
+}
+
+layoutWebContents.on('dom-ready', handleLayoutDomReady)
 
 const setIsolatedMainWindowSize = (isolateWindow: boolean) => {
   remote.getCurrentWindow().setMinimumSize(1, 1)
@@ -137,6 +140,7 @@ const adjustSize = () => {
   }
 }
 
+// Keep sizing synchronous on startup; only the cleanup below is deferred to unload.
 adjustSize()
 
 const changeBounds = () => {
@@ -152,17 +156,20 @@ const changeBounds = () => {
   remote.getCurrentWindow().setContentSize(getRealSize(newWidth), getRealSize(newHeight))
 }
 
-window.addEventListener('game.start', adjustSize)
-window.addEventListener('resize', adjustSize)
+let zoomSyncTimer: ReturnType<typeof setTimeout> | undefined
 
-config.on('config.set', (path, value) => {
+const handleConfigSet = (path: string, value: unknown) => {
   switch (path) {
     case 'poi.appearance.zoom': {
       const [width, height] = remote.getCurrentWindow().getContentSize()
       remote.getCurrentWebContents().zoomFactor = Number(value)
       remote.getCurrentWindow().setContentSize(width - 10, height - 10)
       adjustSize()
-      setTimeout(() => {
+      if (zoomSyncTimer !== undefined) {
+        clearTimeout(zoomSyncTimer)
+      }
+      zoomSyncTimer = setTimeout(() => {
+        zoomSyncTimer = undefined
         remote.getCurrentWindow().setContentSize(width, height)
         const webviewRef = getStore('layout.webview.ref')
         if (webviewRef) {
@@ -209,4 +216,25 @@ config.on('config.set', (path, value) => {
     default:
       break
   }
-})
+}
+
+window.addEventListener('game.start', adjustSize)
+window.addEventListener('resize', adjustSize)
+config.on('config.set', handleConfigSet)
+
+let cleanedUp = false
+const cleanupLayoutService = () => {
+  if (cleanedUp) return
+  cleanedUp = true
+  window.removeEventListener('game.start', adjustSize)
+  window.removeEventListener('resize', adjustSize)
+  config.removeListener('config.set', handleConfigSet)
+  handleOverlayPanelResizeDebounced.cancel()
+  layoutWebContents.removeListener('dom-ready', handleLayoutDomReady)
+  if (zoomSyncTimer !== undefined) {
+    clearTimeout(zoomSyncTimer)
+    zoomSyncTimer = undefined
+  }
+}
+
+window.addEventListener('unload', cleanupLayoutService)

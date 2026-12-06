@@ -7,5 +7,5 @@ declare module 'redux-observers' {
 
   export function observer<S, T>(selector: Selector<S, T>, handler: Handler<T>): Observer
 
-  export function observe(store: Store, observers: Observer[]): void
+  export function observe(store: Store, observers: Observer[]): () => void
 }
