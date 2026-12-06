@@ -11,15 +11,23 @@ import {
 type ToggleModal = (title: ReactNode, content: ReactNode, footer: ButtonData[]) => void
 
 interface LoadServiceOptions {
+  arch?: NodeJS.Architecture
   runningUnderARM64Translation?: unknown
   dismissedVersion?: string
 }
+
+const originalProcessArchDescriptor = Object.getOwnPropertyDescriptor(process, 'arch')
 
 const loadService = async (options: LoadServiceOptions = {}) => {
   vi.resetModules()
   vi.useFakeTimers()
 
-  const { dismissedVersion = '' } = options
+  const { arch = 'x64', dismissedVersion = '' } = options
+  Object.defineProperty(process, 'arch', {
+    ...originalProcessArchDescriptor,
+    configurable: true,
+    value: arch,
+  })
   const runningUnderARM64Translation =
     'runningUnderARM64Translation' in options ? options.runningUnderARM64Translation : true
   const config = {
@@ -67,6 +75,11 @@ const loadService = async (options: LoadServiceOptions = {}) => {
 
 describe('ARM64 translation warning', () => {
   afterEach(() => {
+    if (originalProcessArchDescriptor) {
+      Object.defineProperty(process, 'arch', originalProcessArchDescriptor)
+    } else {
+      Reflect.deleteProperty(process, 'arch')
+    }
     vi.useRealTimers()
     vi.doUnmock('@electron/remote')
     vi.doUnmock('electron')
@@ -98,6 +111,14 @@ describe('ARM64 translation warning', () => {
     showArchitectureMismatchDialog()
 
     expect(toggleModal).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not show the modal for native ARM64 builds', async () => {
+    const { showArchitectureMismatchDialog, toggleModal } = await loadService({ arch: 'arm64' })
+
+    showArchitectureMismatchDialog()
+
+    expect(toggleModal).not.toHaveBeenCalled()
   })
 
   it('does not show the modal when the Electron translation flag is falsey', async () => {
