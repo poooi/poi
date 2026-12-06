@@ -2,6 +2,7 @@ import type { Plugin } from 'views/services/plugin-manager'
 
 import React from 'react'
 import { useTranslation } from 'react-i18next'
+import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
 
 import { PluginContextMenuHint } from './plugin-context-menu-hint'
 import PluginDropdownMenuItem from './plugin-dropdown-menu-item'
@@ -73,14 +74,15 @@ export const PluginDrawer = ({
         <PluginContextMenuHint />
         <PluginDrawerOverlay>
           {plugins.map((plugin) => {
-            const isTab = !plugin.handleClick && !isWindowMode(plugin)
+            const launch = getPluginLauncher(plugin)
+            const isTab = !launch && !isWindowMode(plugin)
             const handleClick = () => {
               if (isTab) {
                 onSelect(plugin)
               } else {
                 onClose()
-                if (plugin.handleClick) {
-                  plugin.handleClick()
+                if (launch) {
+                  launch()
                 } else {
                   onOpenWindow(plugin)
                 }

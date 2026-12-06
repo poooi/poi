@@ -3,6 +3,7 @@ import type { Plugin } from 'views/services/plugin-manager'
 import { Card } from '@blueprintjs/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
+import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
 
 import PluginDropdownMenuItem from './plugin-dropdown-menu-item'
 import { PluginAppTabpane, PluginDropdownMenu, PluginNonIdealState } from './styles'
@@ -36,11 +37,9 @@ export const PluginDropdownContent = ({
         />
       ) : (
         plugins.map((plugin) => {
-          const handleClick = plugin.handleClick
-            ? plugin.handleClick
-            : isWindowMode(plugin)
-              ? () => onOpenWindow(plugin)
-              : () => onSelectTab(plugin.id)
+          const handleClick =
+            getPluginLauncher(plugin) ??
+            (isWindowMode(plugin) ? () => onOpenWindow(plugin) : () => onSelectTab(plugin.id))
           return (
             <PluginDropdownMenuItem
               onClick={handleClick}

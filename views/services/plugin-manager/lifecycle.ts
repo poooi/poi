@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron'
 import type { PoiWindowOptions, default as WindowManager } from 'lib/window'
 
 import * as remote from '@electron/remote'
@@ -12,6 +13,7 @@ import { normalizeURL } from 'views/utils/tools'
 import type { Plugin } from './types'
 
 import { readPlugin } from './read-plugin'
+import { setPluginRuntime, takePluginRuntime } from './runtime'
 import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
@@ -133,39 +135,40 @@ const postEnableProcess = (plugin: Plugin): Plugin => {
       vibrancy,
     }
     const windowURL = normalizeURL(plugin.windowURL)
+    // The windows live in the runtime registry, never on the Plugin object:
+    // Redux keeps copies of it, and unload must find every window it opened.
+    const windows = new Set<BrowserWindow>()
+    const createPluginWindow = (): BrowserWindow => {
+      const win = windowManager.createWindow(windowOptions)
+      win.setMenu(require('views/components/etc/menu').appMenu)
+      win.setAutoHideMenuBar(true)
+      win.setMenuBarVisibility(false)
+      windows.add(win)
+      win.on('closed', () => {
+        windows.delete(win)
+      })
+      win.loadURL(windowURL)
+      return win
+    }
+    const showExistingOrCreate = (): void => {
+      const [existing] = windows
+      const win = existing && !existing.isDestroyed() ? existing : createPluginWindow()
+      win.show()
+    }
+
+    // A re-enable without an unload in between must not orphan the old windows.
+    disposePluginRuntime(plugin.packageName)
     if (plugin.multiWindow) {
-      plugin.handleClick = () => {
-        const win = windowManager.createWindow(windowOptions)
-        win.setMenu(require('views/components/etc/menu').appMenu)
-        win.setAutoHideMenuBar(true)
-        win.setMenuBarVisibility(false)
-        win.loadURL(windowURL)
-        win.show()
-      }
-    } else if (plugin.realClose) {
-      plugin.pluginWindow = null
-      plugin.handleClick = () => {
-        if (plugin.pluginWindow == null) {
-          plugin.pluginWindow = windowManager.createWindow(windowOptions)
-          plugin.pluginWindow?.setMenu(require('views/components/etc/menu').appMenu)
-          plugin.pluginWindow?.setAutoHideMenuBar(true)
-          plugin.pluginWindow?.setMenuBarVisibility(false)
-          plugin.pluginWindow?.on('close', () => {
-            plugin.pluginWindow = null
-          })
-          plugin.pluginWindow?.loadURL(windowURL)
-          plugin.pluginWindow?.show()
-        } else {
-          plugin.pluginWindow.show()
-        }
-      }
+      setPluginRuntime(plugin.packageName, {
+        windows,
+        open: () => createPluginWindow().show(),
+      })
     } else {
-      plugin.pluginWindow = windowManager.createWindow(windowOptions)
-      plugin.pluginWindow?.setMenu(require('views/components/etc/menu').appMenu)
-      plugin.pluginWindow?.setAutoHideMenuBar(true)
-      plugin.pluginWindow?.setMenuBarVisibility(false)
-      plugin.pluginWindow?.loadURL(windowURL)
-      plugin.handleClick = () => plugin.pluginWindow?.show()
+      if (!plugin.realClose) {
+        // A background window is created up front and only hidden on close.
+        createPluginWindow()
+      }
+      setPluginRuntime(plugin.packageName, { windows, open: showExistingOrCreate })
     }
   }
 
@@ -177,6 +180,19 @@ const postEnableProcess = (plugin: Plugin): Plugin => {
     console.error(error instanceof Error ? error.stack : error)
   }
   return plugin
+}
+
+function disposePluginRuntime(packageName: string): void {
+  const runtime = takePluginRuntime(packageName)
+  if (!runtime) return
+  for (const win of runtime.windows) {
+    try {
+      if (!win.isDestroyed()) windowManager.closeWindow(win)
+    } catch (error) {
+      console.error(error instanceof Error ? error.stack : error)
+    }
+  }
+  runtime.windows.clear()
 }
 
 function clearPluginCache(packagePath: string): void {
@@ -208,9 +224,7 @@ export function unloadPlugin(plugin: Plugin): Plugin {
   } catch (error) {
     console.error(error instanceof Error ? error.stack : error)
   }
-  if (plugin.pluginWindow) {
-    windowManager.closeWindow(plugin.pluginWindow)
-  }
+  disposePluginRuntime(plugin.packageName)
   clearPluginCache(plugin.pluginPath)
   extendReducer(plugin.packageName, clearReducer)
   return plugin

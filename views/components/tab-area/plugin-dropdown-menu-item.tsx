@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { config } from 'views/env'
+import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
 
 interface Props {
   plugin: Plugin
@@ -63,7 +64,7 @@ const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPi
   const pluginConfig = useSelector((state: RootState) => state.config?.poi?.plugin)
   const isFavorite = pluginConfig?.favorite?.[plugin.id]
   const pinConfig = pluginConfig?.pin?.[plugin.id]
-  const mode: Mode = plugin.handleClick
+  const mode: Mode = getPluginLauncher(plugin)
     ? 'legacy-window'
     : (pluginConfig?.windowmode?.[plugin.id] ?? plugin.windowMode)
       ? 'window'
