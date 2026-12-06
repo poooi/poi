@@ -92,8 +92,12 @@ const defaultFetch: FetchLike = (url, options) =>
 const fetchJSON = async <T>(fetchImpl: FetchLike, url: string): Promise<T | undefined> => {
   const res = await fetchImpl(url, defaultFetchOption).catch(() => undefined)
   if (!res?.ok) return undefined
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  return (await res.json()) as T
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return (await res.json()) as T
+  } catch (_) {
+    return undefined
+  }
 }
 
 const fetchLocalFcd = (dispatch: FcdDispatch, version: Record<string, string>): void => {
@@ -131,7 +135,7 @@ export async function updateFcd(
       `${server}meta.json`,
     )
 
-    if (fileList) {
+    if (Array.isArray(fileList)) {
       for (const file of fileList) {
         const localVersion = get(version, file.name, FCD_DEFAULT_VERSION)
         if (file.version > localVersion) {
