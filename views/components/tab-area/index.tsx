@@ -16,6 +16,7 @@ import { ResizableArea } from 'react-resizable-area'
 import { config, ipc } from 'views/env'
 import { subscribeConfigSet } from 'views/env-parts/config-events'
 import { createTabSwitchAction } from 'views/redux/actions/ui'
+import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
 
 import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
 import type { TabContentsUnionHandle } from './tab-contents-union'
@@ -193,14 +194,15 @@ const ControlledTabAreaFC = (): React.ReactElement => {
   const tabbedPlugins = plugins.filter(
     (plugin) =>
       plugin.enabled &&
-      !plugin.handleClick &&
+      !getPluginLauncher(plugin) &&
       !plugin.windowURL &&
       !isWindowMode(plugin) &&
       plugin.reactClass,
   )
 
   const listedPlugins = plugins.filter(
-    (plugin) => plugin.enabled && (plugin.handleClick || plugin.windowURL || plugin.reactClass),
+    (plugin) =>
+      plugin.enabled && (getPluginLauncher(plugin) || plugin.windowURL || plugin.reactClass),
   )
 
   const selectTab = useCallback(

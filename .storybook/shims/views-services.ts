@@ -122,5 +122,8 @@ export const utils = {
   isNumeric: (value: unknown) => typeof value === 'number' && Number.isFinite(value),
 }
 
+/** `views/services/plugin-manager/runtime`: stories have no plugin windows. */
+export const getPluginLauncher = (plugin: Pick<Plugin, 'handleClick'>) => plugin.handleClick
+
 export { pluginManager }
 export default pluginManager

@@ -1,5 +1,4 @@
 import type { BrowserWindowConstructorOptions } from 'electron'
-import type { BrowserWindow } from 'electron/main'
 import type React from 'react'
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
@@ -67,7 +66,10 @@ export interface Plugin {
   settingsClass?: React.ComponentType
   switchPluginPath?: string[]
   windowOptions?: BrowserWindowConstructorOptions
-  pluginWindow?: BrowserWindow | null
+  /**
+   * Exported by a plugin that opens itself. poi does not set it: windows of
+   * `windowURL` plugins live in the runtime registry, see `getPluginLauncher`.
+   */
   handleClick?: () => void
   pluginDidLoad?: () => void
   pluginWillUnload?: () => void
