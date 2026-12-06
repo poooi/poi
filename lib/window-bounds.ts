@@ -1,4 +1,4 @@
-import type { BrowserWindow, Rectangle } from 'electron'
+import type { BrowserWindow, Display, Rectangle } from 'electron'
 
 import { debounce } from 'lodash'
 
@@ -9,6 +9,81 @@ const SAVE_DELAY = 1000
 export interface WindowBoundsState extends Rectangle {
   isMaximized: boolean
   isFullScreen: boolean
+}
+
+/** Geometry that may be persisted before a window is ever moved. */
+export interface WindowRect {
+  x?: number
+  y?: number
+  width: number
+  height: number
+}
+
+/** The only part of a display this module needs, so tests can use plain objects. */
+type DisplayArea = Pick<Display, 'workArea'>
+
+// Half-open range check: a coordinate exactly on the far edge is outside the
+// work area, matching how Electron's `workArea` describes a rectangle.
+const inRange = (n: number | undefined, min: number, range: number): boolean =>
+  n != null && n >= min && n < min + range
+
+/**
+ * Whether a point falls inside a display's work area.
+ *
+ * Work areas can have negative coordinates (a monitor placed to the left or
+ * above the primary one), so this compares against the work area's own origin
+ * instead of assuming it starts at 0/0.
+ */
+export const isPointWithinDisplay = (
+  x: number | undefined,
+  y: number | undefined,
+  display: DisplayArea,
+): boolean => {
+  const wa = display.workArea
+  return inRange(x, wa.x, wa.width) && inRange(y, wa.y, wa.height)
+}
+
+/**
+ * Keep a window's position when it is still visible on one of `displays`, and
+ * otherwise move it to the primary work area's origin.
+ *
+ * A display may have been unplugged since the position was saved, so callers
+ * must pass the current display list rather than trusting persisted bounds.
+ */
+export const normalizeWindowPosition = (
+  position: { x?: number; y?: number },
+  displays: readonly DisplayArea[],
+  primaryWorkArea: Rectangle,
+): { x: number; y: number } => {
+  const { x, y } = position
+  if (x != null && y != null && displays.some((display) => isPointWithinDisplay(x, y, display))) {
+    return { x, y }
+  }
+  return { x: primaryWorkArea.x, y: primaryWorkArea.y }
+}
+
+/**
+ * Restore a saved rectangle against the current displays.
+ *
+ * Missing coordinates mean the window was never placed, so the caller's default
+ * geometry is used untouched (including its size). Coordinates that exist but
+ * are no longer visible — a disconnected monitor, for example — keep the saved
+ * size and only fall back to the primary work area's origin.
+ */
+export const normalizeWindowRect = (
+  savedBounds: Partial<Rectangle> | undefined,
+  defaultRect: WindowRect,
+  displays: readonly DisplayArea[],
+  primaryWorkArea: Rectangle,
+): WindowRect => {
+  if (savedBounds == null || savedBounds.x == null || savedBounds.y == null) {
+    return { ...defaultRect }
+  }
+  return {
+    ...normalizeWindowPosition(savedBounds, displays, primaryWorkArea),
+    width: savedBounds.width ?? defaultRect.width,
+    height: savedBounds.height ?? defaultRect.height,
+  }
 }
 
 /**

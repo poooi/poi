@@ -1,10 +1,10 @@
-import type { Display, BrowserWindowConstructorOptions, Menu, WebContents } from 'electron'
+import type { BrowserWindowConstructorOptions, Menu, WebContents } from 'electron'
 
 import * as electronRemote from '@electron/remote/main'
 import { app, BrowserWindow, screen, webContents } from 'electron'
 import path from 'path'
 
-import { watchWindowBounds } from './window-bounds'
+import { normalizeWindowPosition, watchWindowBounds } from './window-bounds'
 
 const windows: typeof global.windows = (global.windows = [])
 const windowsIndex: typeof global.windowsIndex = (global.windowsIndex = {})
@@ -117,27 +117,10 @@ export interface PoiWindowOptions extends BrowserWindowConstructorOptions {
   menu?: Menu
 }
 
-const inRange = (n: number | undefined, min: number, range: number): boolean =>
-  n != null && n >= min && n < min + range
-
-const withinDisplay = (display: Display, x: number | undefined, y: number | undefined) => {
-  const wa = display.workArea
-  return inRange(x, wa.x, wa.width) && inRange(y, wa.y, wa.height)
-}
-
 const normalizePosition = (options: PoiWindowOptions) => {
   // user's workArea may change during game
   const { workArea } = screen.getPrimaryDisplay()
-  let { x, y } = options
-  if (!screen.getAllDisplays().some((display) => withinDisplay(display, x, y))) {
-    x = workArea.x
-    y = workArea.y
-  }
-
-  return Object.assign(options, {
-    x,
-    y,
-  })
+  return Object.assign(options, normalizeWindowPosition(options, screen.getAllDisplays(), workArea))
 }
 
 const saveMainWindowState = () => {

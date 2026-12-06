@@ -1,11 +1,12 @@
 import type { ConfigPath, ConfigValue } from 'lib/config'
 import type * as WebContentUtils from 'lib/webcontent-utils'
+import type { WindowRect } from 'lib/window-bounds'
 import type { Plugin } from 'views/services/plugin-manager'
 
 import { BlueprintProvider } from '@blueprintjs/core'
 import * as remote from '@electron/remote'
 import { TitleBar } from 'electron-react-titlebar/renderer'
-import { restoreWindowState, watchWindowBounds } from 'lib/window-bounds'
+import { normalizeWindowRect, restoreWindowState, watchWindowBounds } from 'lib/window-bounds'
 import { join } from 'path'
 import React, {
   forwardRef,
@@ -37,35 +38,12 @@ declare global {
   }
 }
 
-interface WindowRect {
-  x?: number
-  y?: number
-  width: number
-  height: number
-}
-
 const getPluginWindowRect = (plugin: Plugin): WindowRect => {
   const defaultRect: WindowRect = plugin.windowMode
     ? { width: 800, height: 700 }
     : { width: 600, height: 500 }
   const bounds = config.get(`plugin.${plugin.id}.bounds`) ?? defaultRect
-  let { x, y, width, height } = bounds
-  if (x == null || y == null) {
-    return defaultRect
-  }
-  const validate = (n: number | undefined, min: number, range: number): boolean =>
-    n != null && n >= min && n < min + range
-  const withinDisplay = (d: Electron.Display): boolean => {
-    const wa = d.workArea
-    return validate(x, wa.x, wa.width) && validate(y, wa.y, wa.height)
-  }
-  if (!screen.getAllDisplays().some(withinDisplay)) {
-    x = workArea.x
-    y = workArea.y
-  }
-  width ??= defaultRect.width
-  height ??= defaultRect.height
-  return { x, y, width, height }
+  return normalizeWindowRect(bounds, defaultRect, screen.getAllDisplays(), workArea)
 }
 
 const PoiAppTabpane = styled.div`

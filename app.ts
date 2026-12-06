@@ -22,6 +22,7 @@ import { runMainService, scheduleDeferredMainServices } from './lib/deferred-mai
 import { APPDATA_PATH, ROOT } from './lib/env'
 import { setAllowedPath } from './lib/module-path'
 import { warn, error } from './lib/utils'
+import { normalizeWindowPosition } from './lib/window-bounds'
 
 // NOTE on module loading order: the './lib/env' import above must finish
 // before any module that reads the environment globals at import time
@@ -286,27 +287,14 @@ function initializePrimaryInstance() {
     registerKcsResourceProtocol()
     const { screen }: typeof electronType = require('electron')
     const { workArea } = screen.getPrimaryDisplay()
-    let { x, y, width, height } = config.get('poi.window', {
+    const savedWindow = config.get('poi.window', {
       ...workArea,
       isMaximized: false,
       isFullScreen: false,
     })
-    const validate = (n: number | undefined, min: number, range: number) =>
-      n != null && n >= min && n < min + range
-    const withinDisplay = (d: Electron.Display) => {
-      const wa = d.workArea
-      return validate(x, wa.x, wa.width) && validate(y, wa.y, wa.height)
-    }
-    if (!screen.getAllDisplays().some(withinDisplay)) {
-      x = workArea.x
-      y = workArea.y
-    }
-    if (width == null) {
-      width = workArea.width
-    }
-    if (height == null) {
-      height = workArea.height
-    }
+    const { x, y } = normalizeWindowPosition(savedWindow, screen.getAllDisplays(), workArea)
+    const width = savedWindow.width ?? workArea.width
+    const height = savedWindow.height ?? workArea.height
     const hideTitlebar = config.get(
       'poi.appearance.customtitlebar',
       process.platform === 'win32' || process.platform === 'linux',
