@@ -1,7 +1,6 @@
-import type { Updater } from 'lib/updater'
-
 import * as remote from '@electron/remote'
 import { throttle } from 'lodash'
+import { getUpdater } from 'views/services/updater-access'
 
 /**
  * Window-level download progress.
@@ -70,7 +69,7 @@ export function startDownloadProgressService(platform: NodeJS.Platform = process
   // a startup dependency on `lib/updater` on the other platforms.
   if (platform !== 'win32') return
 
-  const { updater }: { updater: Updater } = remote.require('./lib/updater')
+  const updater = getUpdater()
 
   updater.on('download-progress', (progress: Omit<DownloadProgressState, 'downloaded'>) => {
     updateProgress(progress)
