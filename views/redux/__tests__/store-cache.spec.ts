@@ -227,6 +227,17 @@ describe('readStoreCacheUpdate', () => {
     expect(readStoreCacheUpdate(STORE_CACHE_LEGACY_KEY, '{broken')).toBeNull()
     expect(readStoreCacheUpdate(STORE_CACHE_LEGACY_KEY, '[]')).toBeNull()
   })
+
+  it('does not parse info, const or unrelated storage events', () => {
+    const parse = vi.spyOn(JSON, 'parse')
+    const payload = JSON.stringify({ ships: { '1': { api_id: 1 } } })
+
+    expect(readStoreCacheUpdate(storeCacheKey('info'), payload)).toBeNull()
+    expect(readStoreCacheUpdate(storeCacheKey('const'), payload)).toBeNull()
+    expect(readStoreCacheUpdate('unrelated', payload)).toBeNull()
+    expect(readStoreCacheUpdate(null, payload)).toBeNull()
+    expect(parse).not.toHaveBeenCalled()
+  })
 })
 
 describe('createStoreCachePersistence', () => {

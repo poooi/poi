@@ -212,13 +212,21 @@ export function readStoreCacheUpdate(
   if (newValue == null) {
     return null
   }
+  const isLegacy = key === STORE_CACHE_LEGACY_KEY
+  const isFcd = key === storeCacheKey('fcd')
+  const isWctf = key === storeCacheKey('wctf')
+  // Ignore irrelevant keys before parsing. In particular, roster updates are
+  // large and detached windows must not pay for parsing them.
+  if (!isLegacy && !isFcd && !isWctf) {
+    return null
+  }
   let data: unknown
   try {
     data = JSON.parse(newValue)
   } catch (_) {
     return null
   }
-  if (key === STORE_CACHE_LEGACY_KEY) {
+  if (isLegacy) {
     if (!isRecord(data)) {
       return null
     }
@@ -227,13 +235,7 @@ export function readStoreCacheUpdate(
       wctf: Object.prototype.hasOwnProperty.call(data, 'wctf') ? data.wctf : undefined,
     }
   }
-  if (key === storeCacheKey('fcd')) {
-    return { fcd: data }
-  }
-  if (key === storeCacheKey('wctf')) {
-    return { wctf: data }
-  }
-  return null
+  return isFcd ? { fcd: data } : { wctf: data }
 }
 
 export interface StoreCachePersistence {
