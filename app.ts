@@ -397,12 +397,6 @@ function initializePrimaryInstance() {
     win.webContents.on('will-navigate', (e) => {
       e.preventDefault()
     })
-    win.on('closed', () => {
-      // Close all sub window
-      const { closeWindows }: typeof windowManagerType = require('./lib/window')
-      closeWindows()
-      mainWindow = null
-    })
 
     // display config
     const handleScreenStatusChange = () => {
@@ -410,17 +404,26 @@ function initializePrimaryInstance() {
         win.webContents.send('screen-status-changed', screen.getAllDisplays())
       }
     }
-    ipcMain.on('displays::get-all', (e) => {
+    const handleDisplaysGetAll = (e: electronType.IpcMainEvent) => {
       e.returnValue = screen.getAllDisplays()
-    })
-    ipcMain.on('displays::remove-all-listeners', () => {
-      screen.removeListener('display-added', handleScreenStatusChange)
-      screen.removeListener('display-removed', handleScreenStatusChange)
-      screen.removeListener('display-metrics-changed', handleScreenStatusChange)
-    })
+    }
+    ipcMain.on('displays::get-all', handleDisplaysGetAll)
     screen.addListener('display-added', handleScreenStatusChange)
     screen.addListener('display-removed', handleScreenStatusChange)
     screen.addListener('display-metrics-changed', handleScreenStatusChange)
+
+    win.on('closed', () => {
+      // These handlers capture win; release them with the window instead of
+      // waiting for the screen or renderer to tear them down.
+      screen.removeListener('display-added', handleScreenStatusChange)
+      screen.removeListener('display-removed', handleScreenStatusChange)
+      screen.removeListener('display-metrics-changed', handleScreenStatusChange)
+      ipcMain.removeListener('displays::get-all', handleDisplaysGetAll)
+      // Close all sub window
+      const { closeWindows }: typeof windowManagerType = require('./lib/window')
+      closeWindows()
+      mainWindow = null
+    })
 
     // devtool
     if (config.get('poi.devtool.enable', false)) {

@@ -68,21 +68,22 @@ export const ResolutionConfig = () => {
   const debouncedSetRef = useRef<ReturnType<typeof debounce> | null>(null)
 
   useEffect(() => {
+    const handleScreenChange = (_: unknown, displays: Display[]) => {
+      setScreenSize(getMinArea(displays))
+    }
+    ipcRenderer.on('screen-status-changed', handleScreenChange)
+    return () => {
+      ipcRenderer.off('screen-status-changed', handleScreenChange)
+    }
+  }, [])
+
+  useEffect(() => {
     if (screenSize.screenHeight < 900 || screenSize.screenWidth < 1500) {
       config.setDefault('poi.webview.width', 800)
       defaultWidthRef.current = 800
     } else {
       config.setDefault('poi.webview.width', 1200)
       defaultWidthRef.current = 1200
-    }
-
-    const handleScreenChange = (_: unknown, displays: Display[]) => {
-      setScreenSize(getMinArea(displays))
-    }
-    ipcRenderer.on('screen-status-changed', handleScreenChange)
-    return () => {
-      ipcRenderer.send('displays::remove-all-listeners')
-      ipcRenderer.off('screen-status-changed', handleScreenChange)
     }
   }, [screenSize.screenHeight, screenSize.screenWidth])
 
