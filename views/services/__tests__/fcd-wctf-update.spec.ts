@@ -59,10 +59,21 @@ const jsonResponse = (body: unknown): FetchResponse => ({
   json: () => Promise.resolve(body),
 })
 
-const fetchFrom = (routes: Record<string, unknown>): FetchLike =>
-  vi.fn((url: string) =>
-    url in routes ? Promise.resolve(jsonResponse(routes[url])) : Promise.reject(new Error(url)),
-  )
+const invalidJsonResponse = (): FetchResponse => ({
+  ok: true,
+  json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+})
+
+const fetchFrom = (
+  routes: Record<string, unknown>,
+  invalidJsonUrls: readonly string[] = [],
+): FetchLike =>
+  vi.fn((url: string) => {
+    if (invalidJsonUrls.includes(url)) return Promise.resolve(invalidJsonResponse())
+    return url in routes
+      ? Promise.resolve(jsonResponse(routes[url]))
+      : Promise.reject(new Error(url))
+  })
 
 describe('updateFcd', () => {
   beforeEach(() => {
@@ -94,6 +105,71 @@ describe('updateFcd', () => {
     await updateFcd(dispatch, { fetchImpl, version: { questgoal: '2024/01/01/00' } })
 
     expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('falls through to the next mirror when meta.json cannot be parsed', async () => {
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom(
+      {
+        'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/meta.json': [
+          { name: 'questgoal', version: '2025/01/01/00' },
+        ],
+        'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/questgoal.json': {
+          meta: { name: 'questgoal' },
+        },
+      },
+      ['https://update.poi.moe/fcd/meta.json'],
+    )
+
+    await updateFcd(dispatch, { fetchImpl, version: { questgoal: '2024/01/01/00' } })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      payload: { meta: { name: 'questgoal' } },
+    })
+  })
+
+  it('treats a non-array meta.json as an unavailable mirror', async () => {
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom({
+      'https://update.poi.moe/fcd/meta.json': { name: 'questgoal' },
+      'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/meta.json': [
+        { name: 'questgoal', version: '2025/01/01/00' },
+      ],
+      'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/questgoal.json': {
+        meta: { name: 'questgoal' },
+      },
+    })
+
+    await updateFcd(dispatch, { fetchImpl, version: { questgoal: '2024/01/01/00' } })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      payload: { meta: { name: 'questgoal' } },
+    })
+  })
+
+  it('falls through to the next mirror when a data file cannot be parsed', async () => {
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom(
+      {
+        'https://update.poi.moe/fcd/meta.json': [{ name: 'questgoal', version: '2025/01/01/00' }],
+        'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/meta.json': [
+          { name: 'questgoal', version: '2025/01/01/00' },
+        ],
+        'https://raw.githubusercontent.com/poooi/poi/master/assets/data/fcd/questgoal.json': {
+          meta: { name: 'questgoal' },
+        },
+      },
+      ['https://update.poi.moe/fcd/questgoal.json'],
+    )
+
+    await updateFcd(dispatch, { fetchImpl, version: { questgoal: '2024/01/01/00' } })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      payload: { meta: { name: 'questgoal' } },
+    })
   })
 })
 
@@ -151,6 +227,44 @@ describe('updateWctfDb', () => {
         type: '@@wctf-db-update',
         payload: expect.objectContaining({ ships: { 2: { id: 2, name: 'fresh' } } }),
       }),
+    )
+  })
+
+  it('reloads the local database on force when /latest cannot be parsed', async () => {
+    readJSONMock.mockResolvedValue({ version: '2.0.0' })
+    readFileMock.mockResolvedValue(Buffer.from('{"id":4,"name":"local"}\n'))
+    globSyncMock.mockReturnValue([`${DB_FILE_PATH}/ships.nedb`])
+
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom({}, [LATEST_URL])
+
+    await updateWctfDb(dispatch, { fetchImpl, version: '2.0.0', force: true })
+
+    expect(installPackageMock).not.toHaveBeenCalled()
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: '@@wctf-db-update',
+        payload: expect.objectContaining({
+          version: '2.0.0',
+          ships: { 4: { id: 4, name: 'local' } },
+        }),
+      }),
+    )
+  })
+
+  it('still installs when /latest cannot be parsed and no local database exists', async () => {
+    readJSONMock.mockRejectedValue(new Error('ENOENT'))
+    globSyncMock.mockReturnValue([])
+
+    const dispatch = vi.fn()
+    const fetchImpl = fetchFrom({}, [LATEST_URL])
+
+    await updateWctfDb(dispatch, { fetchImpl, version: '2.0.0' })
+
+    expect(installPackageMock).toHaveBeenCalledWith(
+      'whocallsthefleet-database',
+      undefined,
+      expect.anything(),
     )
   })
 
