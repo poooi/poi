@@ -1,6 +1,11 @@
 import type { ButtonData } from 'views/components/etc/modal'
 
-import { shell } from 'electron'
+import { ipcRenderer, type IpcRendererEvent, shell } from 'electron'
+import {
+  START_DOWNLOAD_CHANNEL,
+  UPDATER_EVENT_CHANNEL,
+  type UpdaterEvent,
+} from 'lib/update-contract'
 import fetch from 'node-fetch'
 import React from 'react'
 import semver from 'semver'
@@ -8,7 +13,6 @@ import { Markdown } from 'views/components/etc/markdown'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
-import { getUpdater } from 'views/services/updater-access'
 
 const fetchHeaders: Record<string, string> = {
   'Cache-Control': 'max-age=0',
@@ -21,12 +25,11 @@ const defaultFetchOption = {
 }
 
 const LANG = ['zh-CN', 'zh-TW', 'ja-JP', 'en-US']
+
 const doUpdate = async () => {
   if (process.platform == 'win32') {
     try {
-      const updater = getUpdater()
-      await updater.checkForUpdates()
-      await updater.downloadUpdate()
+      await ipcRenderer.invoke(START_DOWNLOAD_CHANNEL)
     } catch (_) {
       window.toast(i18next.t('Please try again or download manually.'), {
         type: 'danger',
@@ -36,29 +39,37 @@ const doUpdate = async () => {
   }
 }
 
+const onUpdaterEvent = (_event: IpcRendererEvent, message: UpdaterEvent) => {
+  switch (message.event) {
+    case 'update-available':
+      // eslint-disable-next-line no-console
+      console.log('Update from poi.moe available')
+      break
+    case 'update-downloaded':
+      window.toast(i18next.t('Quit app and install updates'), {
+        type: 'success',
+        title: i18next.t('Update successful'),
+      })
+      break
+    case 'update-not-available':
+      console.warn('Update from poi.moe not available')
+      break
+    case 'error':
+      window.toast(i18next.t('Please try again or download manually'), {
+        type: 'danger',
+        title: i18next.t('Update failed'),
+      })
+      break
+    default:
+  }
+}
+
 if (process.platform === 'win32') {
-  const updater = getUpdater()
-  updater.on('update-available', () => {
-    // eslint-disable-next-line no-console
-    console.log('Update from poi.moe available')
-  })
-
-  updater.on('update-downloaded', () => {
-    window.toast(i18next.t('Quit app and install updates'), {
-      type: 'success',
-      title: i18next.t('Update successful'),
-    })
-  })
-
-  updater.on('update-not-available', () => {
-    console.warn('Update from poi.moe not available')
-  })
-
-  updater.on('error', (_event: unknown, _error: unknown) => {
-    window.toast(i18next.t('Please try again or download manually'), {
-      type: 'danger',
-      title: i18next.t('Update failed'),
-    })
+  ipcRenderer.on(UPDATER_EVENT_CHANNEL, onUpdaterEvent)
+  // A renderer reload re-evaluates this module, so drop the old listener when
+  // the window unloads instead of accumulating handlers.
+  window.addEventListener('unload', () => {
+    ipcRenderer.removeListener(UPDATER_EVENT_CHANNEL, onUpdaterEvent)
   })
 }
 

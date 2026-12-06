@@ -46,7 +46,7 @@ async function closeApp(app: ElectronApplication) {
 }
 
 export async function withElectron(
-  check: (page: Page) => Promise<void>,
+  check: (page: Page, app: ElectronApplication) => Promise<void>,
   options: { lastVersion?: string } = {},
 ) {
   const target = getTarget()
@@ -148,7 +148,7 @@ export async function withElectron(
 
     const page = await Promise.race([app.firstWindow({ timeout: 30_000 }), runtimeError])
     page.on('crash', () => reportError('The main renderer crashed.'))
-    await Promise.race([check(page), runtimeError])
+    await Promise.race([check(page, app), runtimeError])
 
     const fatalStderr = stderr
       .join('')

@@ -1,80 +1,187 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { updater, setProgressBarMock, remoteRequireMock } = vi.hoisted(() => {
-  const { EventEmitter } = require('node:events')
-  const updater = new EventEmitter()
-  return {
-    updater,
-    setProgressBarMock: vi.fn(),
-    remoteRequireMock: vi.fn(() => ({ updater })),
-  }
+const mocks = vi.hoisted(() => {
+  const on = vi.fn((_channel: string, _listener: (...args: unknown[]) => void) => undefined)
+  const invoke = vi.fn()
+  return { dependencyLoads: { logger: false, updater: false }, invoke, on }
 })
 
-vi.mock('@electron/remote', () => ({
-  getCurrentWindow: () => ({ setProgressBar: setProgressBarMock }),
-  require: remoteRequireMock,
+vi.mock('electron-updater', () => {
+  mocks.dependencyLoads.updater = true
+  return {}
+})
+vi.mock('electron-log', () => {
+  mocks.dependencyLoads.logger = true
+  return {}
+})
+
+vi.mock('electron', () => ({
+  ipcRenderer: {
+    invoke: mocks.invoke,
+    on: mocks.on,
+  },
 }))
 
+const INITIAL = {
+  bytesPerSecond: 0,
+  percent: 0,
+  total: 0,
+  transferred: 0,
+  downloaded: false,
+}
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+const eventListener = () => mocks.on.mock.calls[0][1]
+
 describe('download progress service', () => {
-  it('keeps the latest progress for a page opened mid-download', async () => {
+  beforeEach(() => {
     vi.resetModules()
-    updater.removeAllListeners()
-    setProgressBarMock.mockClear()
+    mocks.dependencyLoads.updater = false
+    mocks.dependencyLoads.logger = false
+    mocks.on.mockClear()
+    mocks.invoke.mockReset()
+    mocks.invoke.mockResolvedValue(INITIAL)
+  })
+
+  it('keeps the latest progress and applies the full completion snapshot', async () => {
     const service = await import('../download-progress')
     service.resetDownloadProgressForTests()
 
     service.startDownloadProgressService('win32')
-    updater.emit('download-progress', {
+    expect(mocks.on).toHaveBeenCalledWith('updater::event', expect.any(Function))
+    expect(mocks.dependencyLoads).toEqual({ updater: false, logger: false })
+    const listener = eventListener()
+
+    const active = {
       bytesPerSecond: 2048,
       percent: 42,
       total: 10 * 1048576,
       transferred: 4 * 1048576,
-    })
-
-    // A panel mounting now reads the snapshot rather than starting at 0.
-    expect(service.getDownloadProgress()).toMatchObject({
-      bytesPerSecond: 2048,
-      percent: 42,
-      transferred: 4 * 1048576,
       downloaded: false,
-    })
-    expect(setProgressBarMock).toHaveBeenCalledWith(0.42)
+    }
+    listener({}, { event: 'download-progress', snapshot: active })
+    expect(service.getDownloadProgress()).toEqual(active)
 
-    updater.emit('update-downloaded')
-    expect(service.getDownloadProgress().downloaded).toBe(true)
-    expect(setProgressBarMock).toHaveBeenLastCalledWith(-1)
+    const completed = {
+      bytesPerSecond: 0,
+      percent: 100,
+      total: 10 * 1048576,
+      transferred: 10 * 1048576,
+      downloaded: true,
+    }
+    listener({}, { event: 'update-downloaded', snapshot: completed })
+    expect(service.getDownloadProgress()).toEqual(completed)
+  })
+
+  it('shows real completion bytes when the event wins the reload snapshot race', async () => {
+    let resolveSnapshot: (value: unknown) => void = () => undefined
+    mocks.invoke.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSnapshot = resolve
+      }),
+    )
+
+    const service = await import('../download-progress')
+    service.resetDownloadProgressForTests()
+    const subscriber = vi.fn()
+    service.subscribeDownloadProgress(subscriber)
+
+    service.startDownloadProgressService('win32')
+    expect(mocks.invoke).toHaveBeenCalledTimes(1)
+
+    // The first event after a reload is completion, before get-snapshot resolves.
+    const completed = {
+      bytesPerSecond: 0,
+      percent: 100,
+      total: 20 * 1048576,
+      transferred: 20 * 1048576,
+      downloaded: true,
+    }
+    eventListener()({}, { event: 'update-downloaded', snapshot: completed })
+
+    expect(service.getDownloadProgress()).toEqual(completed)
+    expect(service.getDownloadProgress().transferred).toBe(20 * 1048576)
+    expect(subscriber).toHaveBeenCalledTimes(1)
+
+    // The older empty snapshot must not roll the UI back to zeros.
+    resolveSnapshot(INITIAL)
+    await flush()
+
+    expect(service.getDownloadProgress()).toEqual(completed)
+  })
+
+  it('ignores a stale snapshot that resolves after newer progress', async () => {
+    let resolveSnapshot: (value: unknown) => void = () => undefined
+    mocks.invoke.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSnapshot = resolve
+      }),
+    )
+
+    const service = await import('../download-progress')
+    service.resetDownloadProgressForTests()
+    service.startDownloadProgressService('win32')
+
+    const active = {
+      bytesPerSecond: 4096,
+      percent: 60,
+      total: 10 * 1048576,
+      transferred: 6 * 1048576,
+      downloaded: false,
+    }
+    eventListener()({}, { event: 'download-progress', snapshot: active })
+    expect(service.getDownloadProgress()).toEqual(active)
+
+    resolveSnapshot({ ...active, percent: 10, transferred: 1048576 })
+    await flush()
+
+    expect(service.getDownloadProgress()).toEqual(active)
   })
 
   it('notifies subscribers when progress changes', async () => {
-    vi.resetModules()
-    updater.removeAllListeners()
-    setProgressBarMock.mockClear()
     const service = await import('../download-progress')
     service.resetDownloadProgressForTests()
     const listener = vi.fn()
     service.subscribeDownloadProgress(listener)
 
     service.startDownloadProgressService('win32')
-    updater.emit('download-progress', {
-      bytesPerSecond: 1024,
-      percent: 10,
-      total: 10 * 1048576,
-      transferred: 1048576,
-    })
+    eventListener()(
+      {},
+      {
+        event: 'download-progress',
+        snapshot: {
+          bytesPerSecond: 1024,
+          percent: 10,
+          total: 10 * 1048576,
+          transferred: 1048576,
+          downloaded: false,
+        },
+      },
+    )
 
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('subscribes and reads the snapshot only once', async () => {
+    const service = await import('../download-progress')
+    service.resetDownloadProgressForTests()
+
+    service.startDownloadProgressService('win32')
+    service.startDownloadProgressService('win32')
+
+    expect(mocks.on).toHaveBeenCalledTimes(1)
+    expect(mocks.invoke).toHaveBeenCalledTimes(1)
+    expect(mocks.invoke).toHaveBeenCalledWith('updater::get-snapshot')
+  })
+
   it('does not subscribe on platforms without updater downloads', async () => {
-    vi.resetModules()
-    updater.removeAllListeners()
-    remoteRequireMock.mockClear()
     const service = await import('../download-progress')
     service.resetDownloadProgressForTests()
 
     service.startDownloadProgressService('darwin')
 
-    expect(remoteRequireMock).not.toHaveBeenCalled()
-    expect(updater.listenerCount('download-progress')).toBe(0)
+    expect(mocks.on).not.toHaveBeenCalled()
+    expect(mocks.invoke).not.toHaveBeenCalled()
   })
 })

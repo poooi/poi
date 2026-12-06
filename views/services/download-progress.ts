@@ -1,55 +1,63 @@
-import * as remote from '@electron/remote'
-import { throttle } from 'lodash'
-import { getUpdater } from 'views/services/updater-access'
+import type { IpcRendererEvent } from 'electron'
+
+import { ipcRenderer } from 'electron'
+import {
+  GET_SNAPSHOT_CHANNEL,
+  INITIAL_DOWNLOAD_PROGRESS,
+  UPDATER_EVENT_CHANNEL,
+  type DownloadProgressState,
+  type UpdaterEvent,
+} from 'lib/update-contract'
+
+export type { DownloadProgressState } from 'lib/update-contract'
 
 /**
  * Window-level download progress.
  *
- * The updater events used to be consumed by the Settings → About
- * `DownloadProgress` component, which only mounted because Settings used to be
- * eager. The service owns the updater subscription and the latest snapshot so
- * the taskbar/dock progress keeps working when Settings is never opened, and so
- * About can render the correct progress when it is opened mid-download.
+ * The main process now owns the updater lifecycle and keeps the authoritative
+ * snapshot. This service subscribes to the lightweight `updater::event` bridge
+ * and fetches the snapshot once on startup so a renderer reload mid-download
+ * (or after the download completed) immediately shows the real state.
  */
 
-export interface DownloadProgressState {
-  bytesPerSecond: number
-  percent: number
-  total: number
-  transferred: number
-  downloaded: boolean
-}
-
-const INITIAL_STATE: DownloadProgressState = {
-  bytesPerSecond: 0,
-  percent: 0,
-  total: 0,
-  transferred: 0,
-  downloaded: false,
-}
-
-let state: DownloadProgressState = INITIAL_STATE
+let state: DownloadProgressState = INITIAL_DOWNLOAD_PROGRESS
 let started = false
+// Counts download events so a snapshot that resolves after a newer event is
+// treated as stale instead of rolling the UI backwards.
+let eventVersion = 0
 const listeners = new Set<() => void>()
 
 const notify = (): void => {
   for (const listener of listeners) listener()
 }
 
-const setProgressBar = (value: number): void => {
-  remote.getCurrentWindow().setProgressBar(value)
+const onUpdaterEvent = (_event: IpcRendererEvent, message: UpdaterEvent): void => {
+  if (message.event === 'download-progress' || message.event === 'update-downloaded') {
+    eventVersion += 1
+    // Completion carries the full snapshot too, so a reload that sees
+    // `update-downloaded` before the snapshot resolves still renders the real
+    // downloaded progress instead of zeros.
+    state = message.snapshot
+    notify()
+  }
 }
 
-// Progress events update the shared snapshot immediately (About can mount at any
-// point and must render the latest value). The window progress bar is throttled
-// to the old 1.5s cadence.
-const setProgressBarThrottled = throttle((value: number) => {
-  setProgressBar(value)
-}, 1500)
+const syncSnapshot = async (): Promise<void> => {
+  const version = eventVersion
+  let snapshot: DownloadProgressState | undefined
+  try {
+    snapshot = await ipcRenderer.invoke(GET_SNAPSHOT_CHANNEL)
+  } catch {
+    return
+  }
 
-const updateProgress = (progress: Omit<DownloadProgressState, 'downloaded'>): void => {
-  state = { ...state, ...progress, downloaded: false }
-  setProgressBarThrottled(progress.percent / 100)
+  // A download event arrived while the snapshot was in flight, so the event is
+  // newer than the snapshot and must win.
+  if (version !== eventVersion || !snapshot) return
+  // Never regress a completed download back to an in-progress state.
+  if (state.downloaded && !snapshot.downloaded) return
+
+  state = snapshot
   notify()
 }
 
@@ -65,26 +73,16 @@ export function startDownloadProgressService(platform: NodeJS.Platform = process
   started = true
 
   // Auto-update downloads are a Windows path (`views/services/update.tsx` only
-  // calls downloadUpdate there). Keeping updater access here lazy avoids adding
-  // a startup dependency on `lib/updater` on the other platforms.
+  // starts one there). Reading the snapshot does not load the updater itself.
   if (platform !== 'win32') return
 
-  const updater = getUpdater()
-
-  updater.on('download-progress', (progress: Omit<DownloadProgressState, 'downloaded'>) => {
-    updateProgress(progress)
-  })
-  updater.on('update-downloaded', () => {
-    setProgressBarThrottled.cancel()
-    state = { ...state, downloaded: true }
-    setProgressBar(-1)
-    notify()
-  })
+  ipcRenderer.on(UPDATER_EVENT_CHANNEL, onUpdaterEvent)
+  void syncSnapshot()
 }
 
 export function resetDownloadProgressForTests(): void {
-  setProgressBarThrottled.cancel()
-  state = INITIAL_STATE
+  state = INITIAL_DOWNLOAD_PROGRESS
   started = false
+  eventVersion = 0
   listeners.clear()
 }

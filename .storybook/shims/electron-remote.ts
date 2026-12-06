@@ -1,4 +1,7 @@
 import { config } from './config-instance'
+import { emitUpdaterEvent } from './renderer-events'
+
+export { emitUpdaterEvent }
 
 type Listener = (...args: unknown[]) => void
 
@@ -118,31 +121,6 @@ const touchbar = {
   setTouchBar: () => undefined,
 }
 
-const updaterEvents = new BrowserEmitter()
-
-const updater = {
-  changeChannel: () => undefined,
-  checkForUpdates: async () => undefined,
-  downloadUpdate: async () => undefined,
-  quitAndInstall: () => undefined,
-  updater: {
-    on: (event: string, listener: Listener) => {
-      updaterEvents.on(event, listener)
-      return updater
-    },
-    removeListener: (event: string, listener: Listener) => {
-      updaterEvents.removeListener(event, listener)
-      return updater
-    },
-    checkForUpdates: async () => undefined,
-  },
-}
-
-/** Deliver an updater event the main process would normally send. */
-export function emitUpdaterEvent(event: string, ...args: unknown[]): void {
-  updaterEvents.emit(event, ...args)
-}
-
 const app = {
   getAppMetrics: () => [
     {
@@ -211,7 +189,6 @@ const REMOTE_MODULE_REGISTRY: Record<string, unknown> = {
   './lib/ipc': ipc,
   './lib/kcs-resource': kcsResource,
   './lib/touchbar': touchbar,
-  './lib/updater': updater,
   './lib/utils': utils,
   './lib/webcontent-utils': webcontentUtils,
   './lib/window': windowManager,
