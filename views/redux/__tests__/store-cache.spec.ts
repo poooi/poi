@@ -415,6 +415,47 @@ describe('createStoreCachePersistence', () => {
     }
   })
 
+  it('does not write storage when a detached renderer tears down', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(old))
+    for (const shard of STORE_CACHE_SHARDS) {
+      storage.setItem(storeCacheKey(shard), JSON.stringify(old[shard]))
+    }
+
+    // create-store passes no legacy writer key in a detached renderer.
+    const persistence = createStoreCachePersistence({
+      store: source(old),
+      storage,
+      debounceMs: 60_000,
+    })
+    persistence.flushSync()
+    persistence.flushSync(true)
+    persistence.dispose()
+
+    expect(storage.json(STORE_CACHE_LEGACY_KEY)).toEqual(old)
+    for (const shard of STORE_CACHE_SHARDS) {
+      expect(storage.json(storeCacheKey(shard))).toEqual(old[shard])
+    }
+  })
+
+  it('does not force a safe-mode snapshot without the main writer key', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(old))
+
+    const persistence = createStoreCachePersistence({
+      store: source({}),
+      storage,
+      debounceMs: 60_000,
+      safeMode: true,
+    })
+    persistence.flushSync(true)
+    persistence.dispose()
+
+    expect(storage.json(STORE_CACHE_LEGACY_KEY)).toEqual(old)
+  })
+
   it('continues flushing remaining slices when one cannot be serialized', () => {
     const storage = new MemoryStorage()
     const circular: Record<string, unknown> = {}

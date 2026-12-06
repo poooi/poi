@@ -350,6 +350,9 @@ export function createStoreCachePersistence({
   }
 
   const writeLegacySnapshot = (force = false): StoreCacheShard[] => {
+    if (legacyKey === undefined) {
+      return []
+    }
     const changed = STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard))
     if (changed.length === 0 && !force) {
       return []
@@ -374,7 +377,7 @@ export function createStoreCachePersistence({
       return []
     }
     try {
-      storage.setItem(legacyKey ?? STORE_CACHE_LEGACY_KEY, text)
+      storage.setItem(legacyKey, text)
     } catch (error) {
       // Keep the dirty slices and the previous snapshot. The close-time flush
       // or a later change can retry without losing the last complete data.

@@ -114,11 +114,11 @@ export const store: Store<RootState> = createStore(
 const storeCachePersistence = createStoreCachePersistence({
   store,
   storage: localStorage,
-  // Safe mode starts empty and must replace the old snapshot. A failed
-  // migration leaves the legacy key authoritative, so live changes must update
-  // it or the next start would overwrite their slice copies.
-  legacyKey: window.isSafeMode || !storeCacheMigrated ? STORE_CACHE_LEGACY_KEY : undefined,
-  safeMode: window.isSafeMode,
+  // Only the main window owns the cache. Detached windows must never replace
+  // the main window's safe-mode snapshot during their own teardown.
+  legacyKey:
+    isMain && (window.isSafeMode || !storeCacheMigrated) ? STORE_CACHE_LEGACY_KEY : undefined,
+  safeMode: isMain && window.isSafeMode,
 })
 
 if (isMain) {
@@ -176,12 +176,16 @@ if (!isMain) {
 ipc.on('update', solveIPCUpdate)
 
 window.addEventListener('unload', () => {
-  storeCachePersistence.flushSync(true)
+  if (isMain) {
+    storeCachePersistence.flushSync(true)
+  }
   remoteConfig.removeListener('config.set', solveConfSet)
   remoteConfig.removeListener('config.delete', solveConfDelete)
   ipc.removeListener('update', solveIPCUpdate)
 })
-process.on('exit', () => storeCachePersistence.flushSync(true))
+if (isMain) {
+  process.on('exit', () => storeCachePersistence.flushSync(true))
+}
 
 observe(
   store,
