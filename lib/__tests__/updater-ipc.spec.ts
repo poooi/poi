@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const updaterListeners = new Map<string, Set<(...args: unknown[]) => void>>()
   const configListeners: Array<(path: string, value: unknown) => void> = []
-  const loads = { updater: 0, logger: 0 }
+  const loads = { logger: 0, require: 0, updater: 0 }
   let beta = false
 
   const updater = {
@@ -54,14 +54,22 @@ vi.mock('electron', () => ({
     },
   },
 }))
-vi.mock('electron-updater', () => {
-  mocks.loads.updater += 1
-  return { default: { autoUpdater: mocks.updater } }
-})
-vi.mock('electron-log', () => {
-  mocks.loads.logger += 1
-  return { default: mocks.logger }
-})
+vi.mock('node:module', () => ({
+  createRequire: () => {
+    mocks.loads.require += 1
+    return (id: string) => {
+      if (id === 'electron-updater') {
+        mocks.loads.updater += 1
+        return { autoUpdater: mocks.updater }
+      }
+      if (id === 'electron-log') {
+        mocks.loads.logger += 1
+        return mocks.logger
+      }
+      throw new Error(`Unexpected updater dependency: ${id}`)
+    }
+  },
+}))
 vi.mock('../config', () => ({ default: mocks.config }))
 
 const INITIAL = {
@@ -124,8 +132,9 @@ describe('updater IPC bridge', () => {
     mocks.handlers.clear()
     mocks.updaterListeners.clear()
     mocks.configListeners.length = 0
-    mocks.loads.updater = 0
     mocks.loads.logger = 0
+    mocks.loads.require = 0
+    mocks.loads.updater = 0
     mocks.beta(false)
     mocks.updater.autoDownload = true
 
@@ -158,7 +167,7 @@ describe('updater IPC bridge', () => {
     expect(getSnapshot).toBeTypeOf('function')
 
     expect(getSnapshot?.(eventFrom(win))).toEqual(INITIAL)
-    expect(mocks.loads).toEqual({ updater: 0, logger: 0 })
+    expect(mocks.loads).toEqual({ logger: 0, require: 0, updater: 0 })
     expect(mocks.updater.setFeedURL).not.toHaveBeenCalled()
   })
 
@@ -181,7 +190,7 @@ describe('updater IPC bridge', () => {
 
     expect(mocks.updater.on).not.toHaveBeenCalled()
     expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
-    expect(mocks.loads).toEqual({ updater: 0, logger: 0 })
+    expect(mocks.loads).toEqual({ logger: 0, require: 0, updater: 0 })
   })
 
   it('reads the beta channel before initialization and tracks changes afterwards', async () => {
@@ -196,12 +205,12 @@ describe('updater IPC bridge', () => {
     // A channel change before initialization must not load electron-updater.
     changeChannel('beta')
     await flush()
-    expect(mocks.loads).toEqual({ updater: 0, logger: 0 })
+    expect(mocks.loads).toEqual({ logger: 0, require: 0, updater: 0 })
 
     mocks.beta(true)
     await mocks.handlers.get('updater::start-download')?.(eventFrom(win))
 
-    expect(mocks.loads).toEqual({ updater: 1, logger: 1 })
+    expect(mocks.loads).toEqual({ logger: 1, require: 1, updater: 1 })
     expect(mocks.updater.setFeedURL).toHaveBeenLastCalledWith({
       provider: 'generic',
       url: 'https://update.poi.moe/dist',
@@ -217,7 +226,7 @@ describe('updater IPC bridge', () => {
       url: 'https://update.poi.moe/dist',
       channel: 'latest',
     })
-    expect(mocks.loads).toEqual({ updater: 1, logger: 1 })
+    expect(mocks.loads).toEqual({ logger: 1, require: 1, updater: 1 })
   })
 
   it('binds updater events once and throttles then resets the main-window progress bar', async () => {

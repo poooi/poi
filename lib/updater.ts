@@ -1,52 +1,30 @@
 import type { MainLogger } from 'electron-log'
 import type * as ElectronUpdater from 'electron-updater'
 
+import { createRequire } from 'node:module'
+
 import config from './config'
 
 const UPDATE_URL = 'https://update.poi.moe/dist'
 
 type UpdaterModule = typeof ElectronUpdater
-type ElectronLogger = MainLogger
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const isUpdaterModule = (value: unknown): value is UpdaterModule =>
-  isRecord(value) && isRecord(value.autoUpdater)
-
-const isElectronLogger = (value: unknown): value is ElectronLogger =>
-  isRecord(value) &&
-  typeof value.info === 'function' &&
-  typeof value.warn === 'function' &&
-  typeof value.error === 'function' &&
-  isRecord(value.transports) &&
-  isRecord(value.transports.file)
+let updaterPromise: Promise<ElectronUpdater.AppUpdater> | undefined
+let configListenerRegistered = false
 
 /**
- * Node's dynamic import of electron-updater (a CommonJS package) exposes the
- * module through `default`, not as a named `autoUpdater` export. Accept both
- * shapes so the real runtime and the unit-test mock agree.
+ * The main process and the updater/logger packages are CommonJS, so load them
+ * through a typed require on first use. `createRequire` is deferred as well, so
+ * registering IPC or reading a snapshot never touches either package.
  */
-const readUpdaterModule = (loaded: unknown): UpdaterModule => {
-  if (!isRecord(loaded)) {
-    throw new TypeError('electron-updater did not load')
-  }
-  const candidate = 'autoUpdater' in loaded ? loaded : loaded.default
-  if (!isUpdaterModule(candidate)) {
-    throw new TypeError('electron-updater did not expose autoUpdater')
-  }
-  return candidate
-}
-
-const readLogger = (loaded: unknown): ElectronLogger => {
-  if (!isRecord(loaded)) {
-    throw new TypeError('electron-log did not load')
-  }
-  const candidate = 'default' in loaded ? loaded.default : loaded
-  if (!isElectronLogger(candidate)) {
-    throw new TypeError('electron-log did not expose a logger')
-  }
-  return candidate
+const loadDependencies = (): {
+  autoUpdater: ElectronUpdater.AppUpdater
+  Logger: MainLogger
+} => {
+  const requireFromMain = createRequire(__filename)
+  const { autoUpdater }: UpdaterModule = requireFromMain('electron-updater')
+  const Logger: MainLogger = requireFromMain('electron-log')
+  return { autoUpdater, Logger }
 }
 
 const channelFor = (beta: boolean): string => (beta ? 'beta' : 'latest')
@@ -60,21 +38,13 @@ const applyChannel = (updater: ElectronUpdater.AppUpdater, channel: string): voi
   updater.autoDownload = false
 }
 
-let updaterPromise: Promise<ElectronUpdater.AppUpdater> | undefined
-let configListenerRegistered = false
-
 /**
  * Lazily load electron-updater/electron-log and configure the feed from the
  * main-process config. Registering IPC or reading a snapshot must not call
  * this, so a normal startup (including on Windows) never pulls the updater in.
  */
 const createUpdater = async (): Promise<ElectronUpdater.AppUpdater> => {
-  const [loadedUpdater, loadedLogger] = await Promise.all([
-    import('electron-updater'),
-    import('electron-log'),
-  ])
-  const { autoUpdater } = readUpdaterModule(loadedUpdater)
-  const Logger = readLogger(loadedLogger)
+  const { autoUpdater, Logger } = loadDependencies()
 
   autoUpdater.logger = Logger
   Logger.transports.file.level = 'info'
