@@ -1,11 +1,12 @@
 import type * as WebContentUtils from 'lib/webcontent-utils'
+import type { WindowRect } from 'lib/window-bounds'
 import type { ReactNode } from 'react'
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { BlueprintProvider } from '@blueprintjs/core'
 import * as remote from '@electron/remote'
 import { TitleBar } from 'electron-react-titlebar/renderer'
-import { watchWindowBounds } from 'lib/window-bounds'
+import { normalizeWindowRect, watchWindowBounds } from 'lib/window-bounds'
 import { debounce } from 'lodash'
 import { join } from 'path'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -31,39 +32,14 @@ declare global {
 }
 
 const { BrowserWindow, screen } = remote
-const { workArea } = screen.getPrimaryDisplay()
-
-interface WindowRect {
-  x?: number
-  y?: number
-  width: number
-  height: number
-}
 
 const getPluginWindowRect = (): WindowRect => {
   const defaultRect: WindowRect = { width: 1200, height: 780 }
   const bounds = config.get('poi.kangameWindow.bounds', defaultRect) ?? defaultRect
-  let { x, y, width, height } = bounds
-  if (x == null || y == null) {
-    return defaultRect
-  }
-  const validate = (n: number, min: number, range: number) =>
-    n != null && n >= min && n < min + range
-  const withinDisplay = (d: Electron.Display) => {
-    const wa = d.workArea
-    return validate(x!, wa.x, wa.width) && validate(y!, wa.y, wa.height)
-  }
-  if (!screen.getAllDisplays().some(withinDisplay)) {
-    x = workArea.x
-    y = workArea.y
-  }
-  if (width == null) {
-    width = defaultRect.width
-  }
-  if (height == null) {
-    height = defaultRect.height
-  }
-  return { x, y, width, height }
+  return normalizeWindowRect(bounds, defaultRect, () => ({
+    displays: screen.getAllDisplays(),
+    primaryWorkArea: screen.getPrimaryDisplay().workArea,
+  }))
 }
 
 const PoiAppTabpane = styled.div`
