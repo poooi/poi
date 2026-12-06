@@ -114,10 +114,11 @@ export const store: Store<RootState> = createStore(
 const storeCachePersistence = createStoreCachePersistence({
   store,
   storage: localStorage,
-  // The legacy key is only still present when migration could not complete.
-  // Until that succeeds, live changes must update it or the next start would
-  // overwrite their slice copies with the stale legacy snapshot.
-  ...(storeCacheMigrated ? {} : { legacyKey: STORE_CACHE_LEGACY_KEY }),
+  // Safe mode starts empty and must replace the old snapshot. A failed
+  // migration leaves the legacy key authoritative, so live changes must update
+  // it or the next start would overwrite their slice copies.
+  legacyKey: window.isSafeMode || !storeCacheMigrated ? STORE_CACHE_LEGACY_KEY : undefined,
+  safeMode: window.isSafeMode,
 })
 
 if (isMain) {

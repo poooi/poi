@@ -307,6 +307,114 @@ describe('createStoreCachePersistence', () => {
     persistence.dispose()
   })
 
+  it('replaces a released legacy snapshot after safe-mode live progress and close', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(old))
+    expect(loadStoreCache(storage, storage.getItem(STORE_CACHE_LEGACY_KEY), true).state).toEqual({})
+
+    const live: StoreCacheState = { info: { ships: { source: 'safe-live' } } }
+    const persistence = createStoreCachePersistence({
+      store: source(live),
+      storage,
+      debounceMs: 60_000,
+      legacyKey: STORE_CACHE_LEGACY_KEY,
+      safeMode: true,
+    })
+    persistence.markDirty('info')
+    persistence.flushSync(true)
+    persistence.dispose()
+
+    expect(storage.json(STORE_CACHE_LEGACY_KEY)).toEqual(live)
+    const reopened = loadStoreCache(storage, storage.getItem(STORE_CACHE_LEGACY_KEY))
+    expect(reopened.state).toEqual(live)
+    expect(migrateStoreCache(storage, reopened)).toBe(true)
+    expect(loadStoreCache(storage, null).state).toEqual(live)
+  })
+
+  it('clears untouched slices when safe mode replaces an existing sliced cache', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    for (const shard of STORE_CACHE_SHARDS) {
+      storage.setItem(storeCacheKey(shard), JSON.stringify(old[shard]))
+    }
+    expect(loadStoreCache(storage, null, true).state).toEqual({})
+
+    const live: StoreCacheState = { info: { ships: { source: 'safe-live' } } }
+    const persistence = createStoreCachePersistence({
+      store: source(live),
+      storage,
+      debounceMs: 60_000,
+      legacyKey: STORE_CACHE_LEGACY_KEY,
+      safeMode: true,
+    })
+    persistence.markDirty('info')
+    persistence.flushSync(true)
+    persistence.dispose()
+
+    for (const shard of STORE_CACHE_SHARDS) {
+      expect(storage.values.has(storeCacheKey(shard))).toBe(false)
+    }
+    const reopened = loadStoreCache(storage, storage.getItem(STORE_CACHE_LEGACY_KEY))
+    expect(reopened.state).toEqual(live)
+    expect(migrateStoreCache(storage, reopened)).toBe(true)
+    expect(loadStoreCache(storage, null).state).toEqual(live)
+  })
+
+  it('replaces the old snapshot on a safe-mode close without live progress', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(old))
+    for (const shard of STORE_CACHE_SHARDS) {
+      storage.setItem(storeCacheKey(shard), JSON.stringify(old[shard]))
+    }
+
+    const persistence = createStoreCachePersistence({
+      store: source({}),
+      storage,
+      debounceMs: 60_000,
+      legacyKey: STORE_CACHE_LEGACY_KEY,
+      safeMode: true,
+    })
+    // Window 'close' calls the non-final synchronous flush.
+    persistence.flushSync()
+    persistence.dispose()
+
+    expect(storage.json(STORE_CACHE_LEGACY_KEY)).toEqual({})
+    for (const shard of STORE_CACHE_SHARDS) {
+      expect(storage.values.has(storeCacheKey(shard))).toBe(false)
+    }
+    expect(loadStoreCache(storage, storage.getItem(STORE_CACHE_LEGACY_KEY)).state).toEqual({})
+  })
+
+  it('keeps the old snapshot and slices when a safe-mode write fails', () => {
+    const storage = new MemoryStorage()
+    const old = legacyState('old')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(old))
+    for (const shard of STORE_CACHE_SHARDS) {
+      storage.setItem(storeCacheKey(shard), JSON.stringify(old[shard]))
+    }
+    storage.failing.add(STORE_CACHE_LEGACY_KEY)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const live: StoreCacheState = { info: { ships: { source: 'safe-live' } } }
+    const persistence = createStoreCachePersistence({
+      store: source(live),
+      storage,
+      debounceMs: 60_000,
+      legacyKey: STORE_CACHE_LEGACY_KEY,
+      safeMode: true,
+    })
+    persistence.markDirty('info')
+    persistence.flushSync(true)
+    persistence.dispose()
+
+    expect(storage.json(STORE_CACHE_LEGACY_KEY)).toEqual(old)
+    for (const shard of STORE_CACHE_SHARDS) {
+      expect(storage.json(storeCacheKey(shard))).toEqual(old[shard])
+    }
+  })
+
   it('continues flushing remaining slices when one cannot be serialized', () => {
     const storage = new MemoryStorage()
     const circular: Record<string, unknown> = {}

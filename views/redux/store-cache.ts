@@ -264,6 +264,11 @@ export interface StoreCachePersistenceOptions {
    * next start would discard.
    */
   legacyKey?: string
+  /**
+   * Safe mode starts from an empty store and must replace the previous snapshot
+   * on a successful save, including close without any live changes.
+   */
+  safeMode?: boolean
 }
 
 const DEFAULT_DEBOUNCE_MS = 5000
@@ -273,6 +278,7 @@ export function createStoreCachePersistence({
   storage,
   debounceMs = DEFAULT_DEBOUNCE_MS,
   legacyKey,
+  safeMode = false,
 }: StoreCachePersistenceOptions): StoreCachePersistence {
   const dirty = new Set<StoreCacheShard>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -343,14 +349,19 @@ export function createStoreCachePersistence({
     }
   }
 
-  const writeLegacySnapshot = (): StoreCacheShard[] => {
+  const writeLegacySnapshot = (force = false): StoreCacheShard[] => {
     const changed = STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard))
-    if (changed.length === 0) {
+    if (changed.length === 0 && !force) {
       return []
     }
     let text: string | undefined
     try {
       text = serializeSnapshot()
+      if (text === undefined && force) {
+        // A safe-mode close with no live progress still replaces the previous
+        // snapshot, matching the released single-key behaviour.
+        text = '{}'
+      }
     } catch (error) {
       console.error(
         'Failed to serialize the legacy store cache snapshot',
@@ -364,16 +375,31 @@ export function createStoreCachePersistence({
     }
     try {
       storage.setItem(legacyKey ?? STORE_CACHE_LEGACY_KEY, text)
-      dirty.clear()
-      return changed
     } catch (error) {
-      // Keep them dirty so the close-time flush or a later change can retry.
+      // Keep the dirty slices and the previous snapshot. The close-time flush
+      // or a later change can retry without losing the last complete data.
       console.error(
         'Failed to persist the legacy store cache snapshot',
         error instanceof Error ? error.stack : String(error),
       )
       return []
     }
+    if (safeMode) {
+      // Safe mode starts from an empty store. Once the replacement snapshot is
+      // durable, old slice keys must not survive and resurrect on reopen.
+      for (const shard of STORE_CACHE_SHARDS) {
+        try {
+          storage.removeItem(storeCacheKey(shard))
+        } catch (error) {
+          console.error(
+            `Failed to clear safe-mode store cache slice ${shard}`,
+            error instanceof Error ? error.stack : String(error),
+          )
+        }
+      }
+    }
+    dirty.clear()
+    return changed
   }
 
   function flush(): StoreCacheShard[] {
@@ -388,7 +414,14 @@ export function createStoreCachePersistence({
       clearTimeout(timer)
       timer = undefined
     }
-    flush()
+    if (safeMode) {
+      // Both close and unload flush synchronously. Safe mode must replace the
+      // old snapshot even when there were no live changes, just like the
+      // released close handler.
+      writeLegacySnapshot(true)
+    } else {
+      flush()
+    }
     if (final) {
       disposed = true
     }
