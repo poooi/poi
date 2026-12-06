@@ -23,6 +23,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import { PanelModal, usePanelModalState } from 'views/components/etc/panel-modal'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
 import i18next from 'views/env-parts/i18next'
 import {
@@ -66,15 +67,12 @@ import {
 } from './event'
 import { FilterSelect } from './filter-select'
 import {
-  Backdrop,
-  CloseSlot,
   Empty,
   PillControl,
   FilterRow,
   ListModeTagEl,
   Meta,
   Name,
-  Panel,
   PillIcon,
   PositionTagEl,
   Results,
@@ -326,8 +324,7 @@ const GlobalSearchPanel = ({
   setMode,
   initialEquipScope,
   onClose,
-  closing,
-  noAnimation,
+  panelRef,
 }: {
   mode: SearchMode
   setMode: (mode: SearchMode) => void
@@ -338,8 +335,8 @@ const GlobalSearchPanel = ({
    */
   initialEquipScope?: EquipScope
   onClose: () => void
-  closing?: boolean
-  noAnimation?: boolean
+  /** the modal panel the results scroll in */
+  panelRef: React.RefObject<HTMLDivElement | null>
 }) => {
   const { t } = useTranslation('main')
   const [query, setQuery] = useState('')
@@ -357,7 +354,6 @@ const GlobalSearchPanel = ({
   // should stay on the result the user can actually see (or disappear with it).
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
 
   const shipEntries = useSelector(shipEntriesSelector)
   const equipEntries = useSelector(equipEntriesSelector)
@@ -545,7 +541,7 @@ const GlobalSearchPanel = ({
     panelRef.current
       ?.querySelector<HTMLElement>('[data-global-search-active="true"]')
       ?.scrollIntoView({ block: 'nearest' })
-  }, [highlightedIndex, activeKey])
+  }, [highlightedIndex, activeKey, panelRef])
 
   const moveHighlight = useCallback(
     (delta: number) => {
@@ -596,12 +592,7 @@ const GlobalSearchPanel = ({
   }
 
   return (
-    <Panel
-      ref={panelRef}
-      $closing={closing}
-      $noAnimation={noAnimation}
-      onMouseDown={(e: React.MouseEvent) => e.stopPropagation()}
-    >
+    <>
       <SearchRow>
         <SegmentedControl
           value={mode}
@@ -697,12 +688,6 @@ const GlobalSearchPanel = ({
           />
         )}
       </SearchRow>
-
-      <CloseSlot>
-        <Tooltip content={t('main:Close')} position={Position.TOP}>
-          <Button minimal icon="cross" onClick={onClose} />
-        </Tooltip>
-      </CloseSlot>
 
       {mode === 'ship' && (
         <FilterRow>
@@ -885,24 +870,18 @@ const GlobalSearchPanel = ({
           })
         )}
       </Results>
-    </Panel>
+    </>
   )
 }
 
 /**
  * Search overlay for the ship / equipment roster. Mounted once at the poi-app
- * root so it is reachable from anywhere, and scoped to the poi-app area so it
- * never covers the game view.
+ * root so it is reachable from anywhere; `PanelModal` scopes it to the poi-app
+ * area so it never covers the game view.
  */
-/**
- * `closing` keeps the panel mounted for the exit animation, the same way the
- * plugin drawer does. Under 'Enable Smooth Transition' = off it is skipped
- * entirely and the overlay appears and disappears outright.
- */
-type SearchState = 'closed' | 'open' | 'closing'
-
 export const GlobalSearch = () => {
-  const [state, setState] = useState<SearchState>('closed')
+  const modal = usePanelModalState()
+  const { isOpen, open, close } = modal
   const [mode, setMode] = useState<SearchMode>('ship')
   // Keyed by an ever-increasing serial, bumped on every open: the panel
   // remounts, so its query, category and slot start clean and the scope is read
@@ -911,81 +890,42 @@ export const GlobalSearch = () => {
   const [scopeRequest, setScopeRequest] = useState<{ serial: number; scope?: EquipScope }>({
     serial: 0,
   })
+  const panelRef = useRef<HTMLDivElement>(null)
   const accelerator = useSelector(
     (state: RootState) => state.config?.poi?.shortcut?.search ?? 'CmdOrCtrl+F',
   )
-  const enableTransition = useSelector(
-    (state: RootState): boolean => state.config?.poi?.transition?.enable ?? true,
-  )
-  const noAnimation = !enableTransition
 
-  const handleOpen = useCallback((event: SearchOpenEvent) => {
-    // event.mode is typed as SearchMode, but the emitter is reachable from
-    // untyped plugin code, so a stale 'airbase' (or any other string) has to
-    // be rejected here rather than trusted — same guard changeMode applies to
-    // the segmented control's own onValueChange.
-    if (event.mode && isSearchMode(event.mode)) setMode(event.mode)
-    const scope = event.scope
-    setScopeRequest((prev) => ({ serial: prev.serial + 1, scope }))
-    // Re-opening mid-dismissal cancels it rather than queueing a second cycle.
-    setState('open')
-  }, [])
-
-  const handleClose = useCallback(
-    () => setState((prev) => (prev === 'open' ? (noAnimation ? 'closed' : 'closing') : prev)),
-    [noAnimation],
+  const handleOpen = useCallback(
+    (event: SearchOpenEvent) => {
+      // event.mode is typed as SearchMode, but the emitter is reachable from
+      // untyped plugin code, so a stale 'airbase' (or any other string) has to
+      // be rejected here rather than trusted — same guard changeMode applies to
+      // the segmented control's own onValueChange.
+      if (event.mode && isSearchMode(event.mode)) setMode(event.mode)
+      const scope = event.scope
+      setScopeRequest((prev) => ({ serial: prev.serial + 1, scope }))
+      open()
+    },
+    [open],
   )
 
-  useSearchHotkey(accelerator, () => (state === 'open' ? handleClose() : handleOpen({})))
+  useSearchHotkey(accelerator, () => (isOpen ? close() : handleOpen({})))
 
   useEffect(() => {
     const disposable = searchEventEmitter.on(handleOpen)
     return () => disposable.dispose()
   }, [handleOpen])
 
-  useEffect(() => {
-    if (state !== 'open') return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // An open IME candidate window consumes Escape itself; dismissing the
-      // panel here would also throw away the text being composed.
-      if (e.isComposing || e.keyCode === 229) return
-      if (e.key === 'Escape') handleClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [state, handleClose])
-
-  if (state === 'closed') return null
-
-  const closing = state === 'closing'
-
   return (
-    <Backdrop
-      className="global-search-backdrop"
-      $closing={closing}
-      $noAnimation={noAnimation}
-      onMouseDown={handleClose}
-      // The panel's animation drives the unmount; the backdrop's is the same
-      // length, so either finishing is a fine cue.
-      onAnimationEnd={
-        !noAnimation && closing
-          ? (e: React.AnimationEvent<HTMLDivElement>) => {
-              if (e.target === e.currentTarget) {
-                setState((prev) => (prev === 'closing' ? 'closed' : prev))
-              }
-            }
-          : undefined
-      }
-    >
+    <PanelModal modal={modal} className="global-search-backdrop" panelRef={panelRef}>
       <GlobalSearchPanel
         key={scopeRequest.serial}
         mode={mode}
         setMode={setMode}
         initialEquipScope={scopeRequest.scope}
-        onClose={handleClose}
-        closing={closing}
-        noAnimation={noAnimation}
+        onClose={close}
+        panelRef={panelRef}
       />
-    </Backdrop>
+    </PanelModal>
   )
 }

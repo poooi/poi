@@ -457,7 +457,7 @@ export const OpenQuestDetail = {
     // rendered into the panel area rather than over the whole window
     expect(canvasElement.querySelector('#poi-app-area')?.contains(dialog)).toBe(true)
     const body = within(dialog)
-    // Blueprint fades the dialog in
+    // the panel fades in
     await waitFor(() =>
       expect(body.getByText(i18next.t('main:QuestReq_requirements'))).toBeVisible(),
     )

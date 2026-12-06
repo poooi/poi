@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
 import { css, styled } from 'styled-components'
 import { FleetMark } from 'views/components/etc/fleet-mark'
+import { usePanelModalState } from 'views/components/etc/panel-modal'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
@@ -387,9 +388,7 @@ const TaskRow = ({ idx, quest, colwidth }: { idx: number; quest: Quest; colwidth
   const hasGoal = useSelector(
     (state: RootState) => !!state.info?.quests?.questGoals?.[quest.api_no],
   )
-  const [isDetailOpen, setDetailOpen] = useState(false)
-  const openDetail = useCallback(() => setDetailOpen(true), [])
-  const closeDetail = useCallback(() => setDetailOpen(false), [])
+  const detailModal = usePanelModalState()
 
   const wikiIdPrefix = wikiId ? `${wikiId} - ` : ''
   const questName = quest?.api_title
@@ -448,14 +447,15 @@ const TaskRow = ({ idx, quest, colwidth }: { idx: number; quest: Quest; colwidth
         rightLabel={progressLabel}
         rightIntent={progressIntent}
         // the hover tooltip would linger over the dialog it opened
-        rightOverlay={isDetailOpen ? [] : [...progressOverlay, ...fleetOverlay]}
-        onRightClick={record && hasGoal ? openDetail : undefined}
+        rightOverlay={
+          detailModal.presence === 'closed' ? [...progressOverlay, ...fleetOverlay] : []
+        }
+        onRightClick={record && hasGoal ? detailModal.open : undefined}
         colwidth={colwidth}
       />
       {record && hasGoal && (
         <QuestDetailDialog
-          isOpen={isDetailOpen}
-          onClose={closeDetail}
+          modal={detailModal}
           questNo={quest.api_no}
           title={`${wikiIdPrefix}${questName}`}
           detail={questContent}

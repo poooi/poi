@@ -1,12 +1,16 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Dialog, DialogBody, Intent, ProgressBar, Tag } from '@blueprintjs/core'
+import { Intent, ProgressBar, Tag } from '@blueprintjs/core'
 import React, { useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { css, styled } from 'styled-components'
 import { FleetMark } from 'views/components/etc/fleet-mark'
+import {
+  MODAL_CLOSE_ROOM,
+  PanelModal,
+  type PanelModalState,
+} from 'views/components/etc/panel-modal'
 import { escapeI18nKey } from 'views/utils/tools'
 
 import {
@@ -19,8 +23,20 @@ import {
 const Header = styled.div`
   align-items: center;
   display: flex;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
   gap: 8px;
+  min-height: 30px;
   min-width: 0;
+
+  /* room for the close button pinned to the panel corner */
+  padding-right: ${MODAL_CLOSE_ROOM};
+`
+
+const Body = styled.div`
+  min-height: 0;
+  overflow-y: auto;
 `
 
 const CatIndicator = styled.span`
@@ -124,8 +140,7 @@ const RequirementLines = ({
 const periodKey = (period: QuestPeriod) => `main:QuestPeriod_${period.kind}`
 
 export interface QuestDetailDialogProps {
-  isOpen: boolean
-  onClose: () => void
+  modal: PanelModalState
   questNo: number
   title: string
   detail: string
@@ -134,15 +149,16 @@ export interface QuestDetailDialogProps {
   qualifyingFleets: string | null
 }
 
-export const QuestDetailDialog = ({
-  isOpen,
-  onClose,
+type QuestDetailContentProps = Omit<QuestDetailDialogProps, 'modal'>
+
+/** Only rendered while the modal is up, so a closed one costs its row nothing. */
+const QuestDetailContent = ({
   questNo,
   title,
   detail,
   bulletColor,
   qualifyingFleets,
-}: QuestDetailDialogProps) => {
+}: QuestDetailContentProps) => {
   const { t } = useTranslation(['main', 'resources', 'data'])
   const goal = useSelector((state: RootState) => state.info?.quests?.questGoals?.[questNo])
   const record = useSelector((state: RootState) => state.info?.quests?.records?.[questNo])
@@ -167,31 +183,17 @@ export const QuestDetailDialog = ({
   const count = view.subgoals.reduce((sum, s) => sum + s.count, 0)
   const required = view.subgoals.reduce((sum, s) => sum + s.required, 0)
 
-  // Like the global search overlay, the dialog covers only the panel area and never
-  // the game view: it is rendered into poi-app-area and positioned inline (absolute)
-  // there. Outside the app (Storybook) it falls back to Blueprint's body portal.
-  const area = document.getElementById('poi-app-area')
-
-  const dialog = (
-    <Dialog
-      className="quest-detail-dialog"
-      isOpen={isOpen}
-      onClose={onClose}
-      isCloseButtonShown
-      usePortal={!area}
-      backdropProps={{ style: { background: 'rgb(0 0 0 / 0.35)' } }}
-      title={
-        <Header>
-          <CatIndicator style={{ backgroundColor: bulletColor }} />
-          <Title>{title}</Title>
-          <Tag minimal intent={Intent.PRIMARY}>
-            {t(periodKey(period), period.kind === 'yearly' ? { month: period.month } : undefined)}
-          </Tag>
-          {goal?.resetInterval ? <Tag minimal>{t('main:QuestPeriod_resetsDaily')}</Tag> : null}
-        </Header>
-      }
-    >
-      <DialogBody>
+  return (
+    <>
+      <Header>
+        <CatIndicator style={{ backgroundColor: bulletColor }} />
+        <Title>{title}</Title>
+        <Tag minimal intent={Intent.PRIMARY}>
+          {t(periodKey(period), period.kind === 'yearly' ? { month: period.month } : undefined)}
+        </Tag>
+        {goal?.resetInterval ? <Tag minimal>{t('main:QuestPeriod_resetsDaily')}</Tag> : null}
+      </Header>
+      <Body>
         {detail && (
           <Section>
             <Detail>{detail}</Detail>
@@ -243,9 +245,19 @@ export const QuestDetailDialog = ({
             )
           })}
         </Section>
-      </DialogBody>
-    </Dialog>
+      </Body>
+    </>
   )
-
-  return area ? createPortal(dialog, area) : dialog
 }
+
+export const QuestDetailDialog = ({ modal, ...props }: QuestDetailDialogProps) => (
+  <PanelModal
+    modal={modal}
+    className="quest-detail-backdrop"
+    panelClassName="quest-detail-dialog"
+    maxWidth={560}
+    aria-label={props.title}
+  >
+    <QuestDetailContent {...props} />
+  </PanelModal>
+)
