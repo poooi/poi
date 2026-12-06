@@ -18,7 +18,7 @@ import type * as trayType from './lib/tray'
 import type windowManagerType from './lib/window'
 
 import dbg from './lib/debug'
-import { scheduleDeferredMainServices } from './lib/deferred-main-services'
+import { runMainService, scheduleDeferredMainServices } from './lib/deferred-main-services'
 import { APPDATA_PATH, ROOT } from './lib/env'
 import { setAllowedPath } from './lib/module-path'
 import { warn, error } from './lib/utils'
@@ -274,6 +274,14 @@ function initializePrimaryInstance() {
   })
 
   app.on('ready', () => {
+    // The renderer and plugins capture the appTray global once, so the tray must
+    // exist before the first window is created. Its failure stays isolated from
+    // the rest of startup.
+    runMainService('tray', () => {
+      const { initTray }: typeof trayType = require('./lib/tray')
+      initTray()
+    })
+
     require('electron-react-titlebar/main').initialize()
     registerKcsResourceProtocol()
     const { screen }: typeof electronType = require('electron')
@@ -355,17 +363,12 @@ function initializePrimaryInstance() {
     if (process.platform !== 'darwin') {
       win.setMenu(null)
     }
+
     win.loadURL(`file://${__dirname}/index.html${dbg.isEnabled() ? '?react_perf' : ''}`)
 
     // Optional services start after navigation has been handed to Electron, so
-    // they stay off the path to the first window. The tray and shortcuts are
-    // created here rather than at module evaluation so requiring their modules
-    // can no longer miss the `ready` event.
+    // they stay off the path to the first window.
     scheduleDeferredMainServices({
-      initializeTray: () => {
-        const { initTray }: typeof trayType = require('./lib/tray')
-        initTray()
-      },
       registerShortcuts: registerShortcutsIfNeeded,
       createPlatformShortcuts: writeWindowsShortcuts,
       initializeTouchbar:

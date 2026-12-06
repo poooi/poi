@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { scheduleDeferredMainServices } from '../deferred-main-services'
+import { runMainService, scheduleDeferredMainServices } from '../deferred-main-services'
 
 describe('deferred main services', () => {
   it('runs optional startup work only after the scheduled turn, in order', () => {
@@ -9,7 +9,6 @@ describe('deferred main services', () => {
 
     scheduleDeferredMainServices(
       {
-        initializeTray: () => order.push('tray'),
         registerShortcuts: () => order.push('shortcuts'),
         createPlatformShortcuts: () => order.push('platform shortcuts'),
         initializeTouchbar: () => order.push('touchbar'),
@@ -25,7 +24,7 @@ describe('deferred main services', () => {
 
     scheduled?.()
 
-    expect(order).toEqual(['tray', 'shortcuts', 'platform shortcuts', 'touchbar', 'analytics'])
+    expect(order).toEqual(['shortcuts', 'platform shortcuts', 'touchbar', 'analytics'])
   })
 
   it('keeps later services running when an optional service fails', () => {
@@ -36,10 +35,10 @@ describe('deferred main services', () => {
     try {
       scheduleDeferredMainServices(
         {
-          initializeTray: () => {
-            throw new Error('tray failed')
+          registerShortcuts: () => {
+            throw new Error('shortcuts failed')
           },
-          registerShortcuts: () => order.push('shortcuts'),
+          createPlatformShortcuts: () => order.push('platform shortcuts'),
           initializeAnalytics: () => order.push('analytics'),
         },
         (callback) => {
@@ -49,7 +48,22 @@ describe('deferred main services', () => {
 
       scheduled?.()
 
-      expect(order).toEqual(['shortcuts', 'analytics'])
+      expect(order).toEqual(['platform shortcuts', 'analytics'])
+      expect(consoleError).toHaveBeenCalled()
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
+  it('isolates a standalone service such as tray initialization', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    try {
+      expect(() =>
+        runMainService('tray', () => {
+          throw new Error('tray failed')
+        }),
+      ).not.toThrow()
       expect(consoleError).toHaveBeenCalled()
     } finally {
       consoleError.mockRestore()

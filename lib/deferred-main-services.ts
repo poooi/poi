@@ -1,14 +1,17 @@
 import { error } from './utils'
 
 export interface DeferredMainServices {
-  initializeTray: () => void
   registerShortcuts: () => void
   createPlatformShortcuts?: () => void
   initializeTouchbar?: () => void
   initializeAnalytics?: () => void
 }
 
-const runTask = (name: string, task: (() => void) | undefined) => {
+/**
+ * Run one optional service without letting its failure stop the remaining
+ * startup work. Report it through the same main-process error path as before.
+ */
+export const runMainService = (name: string, task: (() => void) | undefined) => {
   if (!task) {
     return
   }
@@ -16,18 +19,15 @@ const runTask = (name: string, task: (() => void) | undefined) => {
   try {
     task()
   } catch (e) {
-    // A failed optional service must not keep the remaining startup work from
-    // running. Report it through the same main-process error path as before.
     error(`Failed to initialize ${name}`, e)
   }
 }
 
 export const runDeferredMainServices = (services: DeferredMainServices) => {
-  runTask('tray', services.initializeTray)
-  runTask('shortcuts', services.registerShortcuts)
-  runTask('platform shortcuts', services.createPlatformShortcuts)
-  runTask('touchbar', services.initializeTouchbar)
-  runTask('analytics', services.initializeAnalytics)
+  runMainService('shortcuts', services.registerShortcuts)
+  runMainService('platform shortcuts', services.createPlatformShortcuts)
+  runMainService('touchbar', services.initializeTouchbar)
+  runMainService('analytics', services.initializeAnalytics)
 }
 
 /**

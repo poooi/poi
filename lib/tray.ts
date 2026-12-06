@@ -43,9 +43,10 @@ const createTray = () => {
 }
 
 /**
- * Create the tray icon. app.ts calls this after the first window has started
- * loading instead of requiring this module before `ready`, but the helper also
- * handles an early call so importing it can never miss the ready event.
+ * Create the tray icon. app.ts calls this before the initial renderer starts
+ * loading so the renderer and plugins can capture the appTray global, but the
+ * helper also handles an early call so importing it can never miss the ready
+ * event.
  */
 export const initTray = () => {
   if (tray) {
