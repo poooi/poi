@@ -38,7 +38,7 @@ export interface LoadedStoreCache {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function parseJson(text: string | null): ShardValue {
@@ -201,6 +201,41 @@ export function migrateStoreCache(storage: StoreCacheStorage, loaded: LoadedStor
   return true
 }
 
+/**
+ * Reads the fcd/wctf payload from a storage event. Slice events carry one
+ * value; the legacy fallback event carries the whole snapshot.
+ */
+export function readStoreCacheUpdate(
+  key: string | null,
+  newValue: string | null,
+): { fcd?: unknown; wctf?: unknown } | null {
+  if (newValue == null) {
+    return null
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(newValue)
+  } catch (_) {
+    return null
+  }
+  if (key === STORE_CACHE_LEGACY_KEY) {
+    if (!isRecord(data)) {
+      return null
+    }
+    return {
+      fcd: Object.prototype.hasOwnProperty.call(data, 'fcd') ? data.fcd : undefined,
+      wctf: Object.prototype.hasOwnProperty.call(data, 'wctf') ? data.wctf : undefined,
+    }
+  }
+  if (key === storeCacheKey('fcd')) {
+    return { fcd: data }
+  }
+  if (key === storeCacheKey('wctf')) {
+    return { wctf: data }
+  }
+  return null
+}
+
 export interface StoreCachePersistence {
   markDirty(shard: StoreCacheShard): void
   /** Persists every dirty slice immediately. */
@@ -221,6 +256,12 @@ export interface StoreCachePersistenceOptions {
   store: StoreCacheStateSource
   storage: StoreCacheStorage
   debounceMs?: number
+  /**
+   * When migration could not complete, the released legacy key is still
+   * authoritative. Persist live changes there instead of to slice keys that the
+   * next start would discard.
+   */
+  legacyKey?: string
 }
 
 const DEFAULT_DEBOUNCE_MS = 5000
@@ -229,6 +270,7 @@ export function createStoreCachePersistence({
   store,
   storage,
   debounceMs = DEFAULT_DEBOUNCE_MS,
+  legacyKey,
 }: StoreCachePersistenceOptions): StoreCachePersistence {
   const dirty = new Set<StoreCacheShard>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -237,6 +279,19 @@ export function createStoreCachePersistence({
   const serialize = (shard: StoreCacheShard): string | undefined => {
     const value = store.getState()[shard]
     return value === undefined ? undefined : JSON.stringify(value)
+  }
+
+  const serializeSnapshot = (): string | undefined => {
+    const state = store.getState()
+    const snapshot: Record<string, unknown> = {}
+    let hasValue = false
+    for (const shard of STORE_CACHE_SHARDS) {
+      if (state[shard] !== undefined) {
+        snapshot[shard] = state[shard]
+        hasValue = true
+      }
+    }
+    return hasValue ? JSON.stringify(snapshot) : undefined
   }
 
   const schedule = (): void => {
@@ -286,7 +341,43 @@ export function createStoreCachePersistence({
     }
   }
 
+  const writeLegacySnapshot = (): StoreCacheShard[] => {
+    const changed = STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard))
+    if (changed.length === 0) {
+      return []
+    }
+    let text: string | undefined
+    try {
+      text = serializeSnapshot()
+    } catch (error) {
+      console.error(
+        'Failed to serialize the legacy store cache snapshot',
+        error instanceof Error ? error.stack : String(error),
+      )
+      return []
+    }
+    if (text === undefined) {
+      dirty.clear()
+      return []
+    }
+    try {
+      storage.setItem(legacyKey ?? STORE_CACHE_LEGACY_KEY, text)
+      dirty.clear()
+      return changed
+    } catch (error) {
+      // Keep them dirty so the close-time flush or a later change can retry.
+      console.error(
+        'Failed to persist the legacy store cache snapshot',
+        error instanceof Error ? error.stack : String(error),
+      )
+      return []
+    }
+  }
+
   function flush(): StoreCacheShard[] {
+    if (legacyKey !== undefined) {
+      return writeLegacySnapshot()
+    }
     return STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard) && writeShard(shard))
   }
 

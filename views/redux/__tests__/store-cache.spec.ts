@@ -4,6 +4,7 @@ import {
   createStoreCachePersistence,
   loadStoreCache,
   migrateStoreCache,
+  readStoreCacheUpdate,
   STORE_CACHE_LEGACY_KEY,
   STORE_CACHE_SHARDS,
   storeCacheKey,
@@ -125,6 +126,42 @@ describe('loadStoreCache', () => {
     expect(storage.json(storeCacheKey('info'))).toEqual(legacy.info)
   })
 
+  it('keeps a live save when migration stays incomplete and the app relaunches', () => {
+    const storage = new MemoryStorage()
+    const legacy = legacyState('legacy')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(legacy))
+    const loaded = loadStoreCache(storage, JSON.stringify(legacy))
+    storage.failing.add(storeCacheKey('fcd'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect(migrateStoreCache(storage, loaded)).toBe(false)
+    expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(true)
+
+    // Quota is available again, but only enough for the smaller live slice.
+    // Writing to the slice alone would be discarded on the next start because
+    // the stale legacy key is still authoritative.
+    storage.failing.delete(storeCacheKey('fcd'))
+    const live: StoreCacheState = {
+      ...legacy,
+      info: { ships: { source: 'live' } },
+    }
+    const persistence = createStoreCachePersistence({
+      store: source(live),
+      storage,
+      debounceMs: 60_000,
+      legacyKey: STORE_CACHE_LEGACY_KEY,
+    })
+    persistence.markDirty('info')
+    expect(persistence.flush()).toEqual(['info'])
+    expect(storage.values.has(storeCacheKey('info'))).toBe(false)
+    persistence.dispose()
+
+    const legacyAfterSave = storage.getItem(STORE_CACHE_LEGACY_KEY)
+    const relaunched = loadStoreCache(storage, legacyAfterSave)
+    expect(relaunched.state.info).toEqual(live.info)
+    expect(relaunched.legacyPresent).toBe(true)
+  })
+
   it('keeps the legacy key when it cannot be removed after a complete write', () => {
     const storage = new MemoryStorage()
     const legacy = legacyState('legacy')
@@ -166,6 +203,29 @@ describe('loadStoreCache', () => {
     expect(loaded.migrationShards).toEqual([])
     expect(migrateStoreCache(storage, loaded)).toBe(true)
     expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(false)
+  })
+})
+
+describe('readStoreCacheUpdate', () => {
+  it('reads slice and legacy snapshot notifications for detached windows', () => {
+    const fcd = { version: { map: '1.0.0' } }
+    const wctf = { lastModified: 1, version: 'fixture' }
+
+    expect(readStoreCacheUpdate(storeCacheKey('fcd'), JSON.stringify(fcd))).toEqual({ fcd })
+    expect(readStoreCacheUpdate(storeCacheKey('wctf'), JSON.stringify(wctf))).toEqual({ wctf })
+    expect(
+      readStoreCacheUpdate(
+        STORE_CACHE_LEGACY_KEY,
+        JSON.stringify({ info: { ships: {} }, fcd, wctf }),
+      ),
+    ).toEqual({ fcd, wctf })
+  })
+
+  it('ignores unrelated, empty and malformed events', () => {
+    expect(readStoreCacheUpdate(storeCacheKey('info'), JSON.stringify({ ships: {} }))).toBeNull()
+    expect(readStoreCacheUpdate(STORE_CACHE_LEGACY_KEY, null)).toBeNull()
+    expect(readStoreCacheUpdate(STORE_CACHE_LEGACY_KEY, '{broken')).toBeNull()
+    expect(readStoreCacheUpdate(STORE_CACHE_LEGACY_KEY, '[]')).toBeNull()
   })
 })
 

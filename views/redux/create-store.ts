@@ -26,9 +26,9 @@ import {
   createStoreCachePersistence,
   loadStoreCache,
   migrateStoreCache,
+  readStoreCacheUpdate,
   STORE_CACHE_LEGACY_KEY,
   STORE_CACHE_SHARDS,
-  storeCacheKey,
   type StoreCacheShard,
 } from './store-cache'
 
@@ -69,9 +69,8 @@ const storeCache = loadedStoreCache.state
 // interleave, so the legacy snapshot can replace stale slice keys in the same
 // JS turn. A failed write keeps the legacy source for the next start instead of
 // deleting the last complete snapshot.
-if (isMain && !window.isSafeMode) {
-  migrateStoreCache(localStorage, loadedStoreCache)
-}
+const storeCacheMigrated =
+  !isMain || window.isSafeMode ? true : migrateStoreCache(localStorage, loadedStoreCache)
 
 //### Utils ###
 
@@ -115,6 +114,10 @@ export const store: Store<RootState> = createStore(
 const storeCachePersistence = createStoreCachePersistence({
   store,
   storage: localStorage,
+  // The legacy key is only still present when migration could not complete.
+  // Until that succeeds, live changes must update it or the next start would
+  // overwrite their slice copies with the stale legacy snapshot.
+  ...(storeCacheMigrated ? {} : { legacyKey: STORE_CACHE_LEGACY_KEY }),
 })
 
 if (isMain) {
@@ -214,13 +217,7 @@ observe(
 // roster writes reach plugin windows without an IPC round trip, and this
 // listener can ignore them without parsing their value.
 if (!isMain) {
-  const updateFcd = (text: string): void => {
-    let data: unknown
-    try {
-      data = JSON.parse(text)
-    } catch (_) {
-      return
-    }
+  const updateFcd = (data: unknown): void => {
     if (!isRecord(data)) {
       return
     }
@@ -239,13 +236,7 @@ if (!isMain) {
     }
   }
 
-  const updateWctf = (text: string): void => {
-    let data: unknown
-    try {
-      data = JSON.parse(text)
-    } catch (_) {
-      return
-    }
+  const updateWctf = (data: unknown): void => {
     if (!isRecord(data)) {
       return
     }
@@ -257,10 +248,12 @@ if (!isMain) {
   }
 
   window.addEventListener('storage', (event: StorageEvent) => {
-    if (event.key === storeCacheKey('fcd') && event.newValue) {
-      updateFcd(event.newValue)
-    } else if (event.key === storeCacheKey('wctf') && event.newValue) {
-      updateWctf(event.newValue)
+    const update = readStoreCacheUpdate(event.key, event.newValue)
+    if (update?.fcd !== undefined) {
+      updateFcd(update.fcd)
+    }
+    if (update?.wctf !== undefined) {
+      updateWctf(update.wctf)
     }
   })
 }
