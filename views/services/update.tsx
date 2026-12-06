@@ -1,7 +1,5 @@
-import type * as Updater from 'lib/updater'
 import type { ButtonData } from 'views/components/etc/modal'
 
-import * as remote from '@electron/remote'
 import { shell } from 'electron'
 import fetch from 'node-fetch'
 import React from 'react'
@@ -10,6 +8,7 @@ import { Markdown } from 'views/components/etc/markdown'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
+import { getUpdater } from 'views/services/updater-access'
 
 const fetchHeaders: Record<string, string> = {
   'Cache-Control': 'max-age=0',
@@ -21,12 +20,11 @@ const defaultFetchOption = {
   headers: fetchHeaders,
 }
 
-const { updater }: typeof Updater =
-  process.platform !== 'linux' ? remote.require('./lib/updater') : {}
 const LANG = ['zh-CN', 'zh-TW', 'ja-JP', 'en-US']
 const doUpdate = async () => {
   if (process.platform == 'win32') {
     try {
+      const updater = getUpdater()
       await updater.checkForUpdates()
       await updater.downloadUpdate()
     } catch (_) {
@@ -39,6 +37,7 @@ const doUpdate = async () => {
 }
 
 if (process.platform === 'win32') {
+  const updater = getUpdater()
   updater.on('update-available', () => {
     // eslint-disable-next-line no-console
     console.log('Update from poi.moe available')

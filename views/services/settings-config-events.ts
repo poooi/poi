@@ -1,10 +1,8 @@
-import type { ChangeChannel } from 'lib/updater'
-
-import * as remote from '@electron/remote'
 import { ipcRenderer } from 'electron'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
+import { getChangeChannel } from 'views/services/updater-access'
 
 /**
  * Config-change side effects that used to be module-level listeners in the
@@ -64,9 +62,7 @@ export function startSettingsConfigEvents(platform: NodeJS.Platform = process.pl
       case 'poi.update.beta':
         if (platform !== 'linux') {
           // Lazy: registering this listener must not load electron-updater.
-          const { changeChannel }: { changeChannel?: ChangeChannel } =
-            remote.require('./lib/updater')
-          changeChannel?.(value ? 'beta' : 'latest')
+          getChangeChannel()(value ? 'beta' : 'latest')
         }
         break
       default:

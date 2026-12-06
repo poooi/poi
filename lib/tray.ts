@@ -21,7 +21,13 @@ const getIconPath = (platform: NodeJS.Platform) =>
   path.join(global.ROOT, 'assets', 'icons', getIcon(platform))
 
 let tray: Tray | null = null
-app.on('ready', () => {
+let waitingForReady = false
+
+const createTray = () => {
+  if (tray) {
+    return
+  }
+
   const iconPath = getIconPath(process.platform)
   tray = new Tray(iconPath)
   if (process.platform === 'darwin') {
@@ -34,4 +40,28 @@ app.on('ready', () => {
     windowManager.restoreAllWindowsFromTray()
   })
   tray.setToolTip(app.getName())
-})
+}
+
+/**
+ * Create the tray icon. app.ts calls this after the first window has started
+ * loading instead of requiring this module before `ready`, but the helper also
+ * handles an early call so importing it can never miss the ready event.
+ */
+export const initTray = () => {
+  if (tray) {
+    return
+  }
+
+  if (app.isReady()) {
+    createTray()
+    return
+  }
+
+  if (!waitingForReady) {
+    waitingForReady = true
+    app.once('ready', () => {
+      waitingForReady = false
+      createTray()
+    })
+  }
+}
