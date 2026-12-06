@@ -152,14 +152,6 @@ export const HealthyPlugin = {
 } satisfies Story
 
 export const CrashedPluginErrorBoundary = {
-  parameters: {
-    a11y: {
-      // The fallback's stack trace TextArea has no associated label in
-      // production markup (axe label). Left as-is so the real error UI is
-      // covered.
-      test: 'todo',
-    },
-  },
   beforeEach: () => {
     boundaryConsoleGuard = captureExpectedConsole('error', isExpectedPluginBoundaryDiagnostic)
     boundaryWindowErrors = []

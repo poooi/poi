@@ -97,12 +97,6 @@ const createMainViewStory = (
 
 export const DefaultLayout = createMainViewStory(
   {
-    a11y: {
-      // The composed Main view inherits the production panel accessibility
-      // issues (unnamed controls, progress bars and portraits). Tracked in
-      // poi#2750 and poi#2753.
-      test: 'todo',
-    },
     portState: defaultPortState,
   },
   async ({ canvasElement }) => {
@@ -132,10 +126,6 @@ export const DefaultLayout = createMainViewStory(
 
 export const EditableGridMode = createMainViewStory(
   {
-    a11y: {
-      // Same inherited panel accessibility issues as DefaultLayout.
-      test: 'todo',
-    },
     portState: editablePortState,
   },
   async ({ canvasElement }) => {
@@ -158,10 +148,6 @@ export const EditableGridMode = createMainViewStory(
 
 export const NotLoggedInLayout = createMainViewStory(
   {
-    a11y: {
-      // Same inherited panel accessibility issues as DefaultLayout.
-      test: 'todo',
-    },
     // An empty preloaded state is the app's not-logged-in shape: no port data,
     // no fleets, no ships and no master data.
     portState: {},

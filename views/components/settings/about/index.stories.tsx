@@ -59,12 +59,6 @@ const AboutWithStubbedCredits = () => (
 const meta = {
   component: About,
   parameters: {
-    a11y: {
-      // Production version info renders a logo without alt text, and the
-      // OpenCollective/thanks-to images are remote decoration (axe image-alt).
-      // Legacy markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
   },
   title: 'Settings/About',
@@ -75,14 +69,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const VersionCreditsUpdatesAndMetrics = {
-  parameters: {
-    a11y: {
-      // Production version info renders a logo without alt text, and the
-      // OpenCollective/thanks-to images are remote decoration (axe image-alt).
-      // Legacy markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 

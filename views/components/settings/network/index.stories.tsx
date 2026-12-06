@@ -35,11 +35,6 @@ const getProxySelect = (canvasElement: HTMLElement): HTMLSelectElement => {
 const meta = {
   component: NetworkConfig,
   parameters: {
-    a11y: {
-      // Production proxy fields use FormGroup labels that are not associated
-      // with their inputs (axe label). Legacy settings markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState(),
   },

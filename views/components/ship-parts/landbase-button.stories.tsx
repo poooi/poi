@@ -219,14 +219,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Available = {
-  parameters: {
-    a11y: {
-      // The production land-base switch is an icon-only Blueprint Button with
-      // no accessible name (button-name); the icon is decorative. Tracked in
-      // poi#2756.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const button = getButton(canvasElement)
 
@@ -248,13 +240,6 @@ export const Active = {
   args: {
     activeFleetId: 4,
   },
-  parameters: {
-    a11y: {
-      // Same production icon-only button issue as Available (button-name),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const button = getButton(canvasElement)
     expect(button).toHaveClass('bp6-active')
@@ -265,11 +250,6 @@ export const Active = {
 
 export const NeedsSupply = {
   parameters: {
-    a11y: {
-      // Same production icon-only button issue as Available (button-name),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: needsSupplyPortState,
   },
   play: async ({ canvasElement }) => {
@@ -286,11 +266,6 @@ export const NeedsSupply = {
 
 export const LandbaseButtonStates = {
   parameters: {
-    a11y: {
-      // Same production icon-only button issue as Available (button-name),
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: mixedPortState,
   },
   play: async ({ canvasElement }) => {

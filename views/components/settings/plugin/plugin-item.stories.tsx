@@ -162,12 +162,6 @@ const clickControl = async (card: HTMLElement, index: number) => {
 
 const meta = {
   parameters: {
-    a11y: {
-      // Production plugin cards use icon-only enable/remove/update buttons whose
-      // meaning is only in a Tooltip (axe button-name). Legacy markup, left
-      // as-is.
-      test: 'todo',
-    },
     layout: 'centered',
   },
   title: 'Settings/Plugin/PluginItem',

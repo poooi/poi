@@ -152,15 +152,6 @@ const getSwitchButtons = (canvasElement: HTMLElement): HTMLButtonElement[] => {
 }
 
 export const FleetOneMixedStatus = {
-  parameters: {
-    a11y: {
-      // Production mini rows give their HP ProgressBar no accessible name
-      // (aria-progressbar-name), render the landbase / context-menu icon buttons
-      // without a name (button-name), and dim repairing HP text to 3.44:1
-      // (color-contrast). Tracked in poi#2753.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const firstDeck = getDeck(canvasElement, 0)
 
@@ -221,11 +212,6 @@ export const FleetOneMixedStatus = {
 
 export const MultiFleetSwitch = {
   parameters: {
-    a11y: {
-      // Same production issues as FleetOneMixedStatus: unnamed HP progress bars,
-      // icon-only buttons, and dimmed status text below AA contrast. Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: createPresetPortState(multiFleetOverrides),
   },
   play: async ({ canvasElement }) => {
@@ -274,12 +260,6 @@ export const MultiFleetSwitch = {
 
 export const WithAvatarEnabled = {
   parameters: {
-    a11y: {
-      // Production mini rows give their HP ProgressBar no accessible name
-      // (aria-progressbar-name), and ship portraits have no alt text
-      // (image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       ...miniShipOverrides,
       config: { poi: { appearance: { avatar: true } } },
@@ -306,11 +286,6 @@ export const WithAvatarEnabled = {
 
 export const EmptyFleet = {
   parameters: {
-    a11y: {
-      // Production mini rows render icon-only buttons without an accessible name
-      // (button-name). Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: createPresetPortState(emptyFleetOverrides),
   },
   play: async ({ canvasElement }) => {
@@ -342,13 +317,6 @@ export const EmptyFleet = {
 
 export const LBViewMiniStory = {
   parameters: {
-    a11y: {
-      // Production mini rows give their HP ProgressBar no accessible name
-      // (aria-progressbar-name), render the landbase button without a name
-      // (button-name), and dim fatigued plane status text below AA contrast.
-      // Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: createPresetPortState({ ui: { activeFleetId: 4 } }),
   },
   play: async ({ canvasElement }) => {
@@ -411,11 +379,6 @@ const CompactColumnsFixture = () => {
 
 export const CompactColumns = {
   parameters: {
-    a11y: {
-      // Same production issues as FleetOneMixedStatus: unnamed HP progress bars, icon-only
-      // buttons, and dimmed repairing HP text below AA contrast. Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       ...miniShipOverrides,
       // Start on the compact side with the same width the frame renders. The

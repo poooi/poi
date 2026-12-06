@@ -120,14 +120,6 @@ const openDockTooltip = async (canvasElement: HTMLElement, dockIndex: number, na
 }
 
 export const MixedDocks = {
-  parameters: {
-    a11y: {
-      // Production avatars and material icons have no alt text (axe image-alt),
-      // and the LSC tooltip title is #d9534f on the popover background, a
-      // 3.22:1 contrast (axe color-contrast). Tracked in poi#2753.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(canvasElement.querySelectorAll('.kdock-item-wrapper')).toHaveLength(4)
@@ -182,11 +174,6 @@ export const AllEmpty = {
 
 export const CompletedHighlight = {
   parameters: {
-    a11y: {
-      // The completed dock renders its ship portrait without alt text
-      // (axe image-alt). Tracked in poi#2753.
-      test: 'todo',
-    },
     portState: completedPortState,
   },
   play: async ({ canvasElement }) => {
@@ -212,13 +199,6 @@ export const CompletedHighlight = {
 export const EditableMode = {
   args: {
     editable: true,
-  },
-  parameters: {
-    a11y: {
-      // Production avatars and material icons have no alt text (axe image-alt);
-      // the LSC tooltip title also fails colour contrast. Tracked in poi#2753.
-      test: 'todo',
-    },
   },
   play: async ({ canvasElement }) => {
     const card = canvasElement.querySelector('.bp6-card')

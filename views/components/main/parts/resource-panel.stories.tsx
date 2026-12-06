@@ -120,11 +120,6 @@ const meta = {
   },
   component: ResourcePanel,
   parameters: {
-    a11y: {
-      // Production MaterialIcon renders decorative resource images without alt text.
-      // Tracked in poi#2750.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: standardPortState,
   },

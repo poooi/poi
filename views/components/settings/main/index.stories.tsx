@@ -33,12 +33,6 @@ const pressKey = (key: string, keyCode: number) => {
 const meta = {
   component: PoiConfig,
   parameters: {
-    a11y: {
-      // Production settings forms use FormGroup labels that are adjacent to,
-      // not associated with, their inputs, and shortcut/action buttons are
-      // icon-only (axe label / button-name). Legacy settings markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState({
       config: {
@@ -62,14 +56,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const SettingsPage = {
-  parameters: {
-    a11y: {
-      // Production settings forms use FormGroup labels that are adjacent to,
-      // not associated with, their inputs, and shortcut/action buttons are
-      // icon-only (axe label / button-name). Legacy settings markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
@@ -126,10 +112,6 @@ export const SettingsPage = {
 
 export const CustomizedSettings = {
   parameters: {
-    a11y: {
-      // Same form-label and icon-only button issues as SettingsPage.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       config: {
         poi: {

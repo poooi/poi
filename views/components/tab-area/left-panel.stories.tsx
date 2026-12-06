@@ -156,15 +156,6 @@ const getPositionerVisibility = (pane: HTMLElement): string => {
 }
 
 export const SingleTabbedMode = {
-  parameters: {
-    a11y: {
-      // The production nav renders an icon-only plugin drawer button and an
-      // icon-only compact settings tab (axe button-name / link-name), and the
-      // mounted Overview / Fleet / Settings panes carry their own known
-      // icon-only and unnamed-progressbar issues.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 

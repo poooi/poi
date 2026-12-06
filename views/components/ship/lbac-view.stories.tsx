@@ -155,14 +155,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const SortieMode = {
-  parameters: {
-    a11y: {
-      // Production LBAC rows render icon-only slot images without alt text and a
-      // coefficient-less HP ProgressBar, and the status tag uses a low-contrast
-      // minimal intent. Tracked in poi#2756.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     await expectIconsLoaded(canvasElement)
 
@@ -197,11 +189,6 @@ export const SortieMode = {
 
 export const AirDefenseMode = {
   parameters: {
-    a11y: {
-      // Same production LBAC slot icon / progress bar / tag contrast issues,
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: portStateFor(AirbaseActionKind.Defense),
   },
   play: async ({ canvasElement }) => {
@@ -220,11 +207,6 @@ export const AirDefenseMode = {
 
 export const FatiguedAndDepleted = {
   parameters: {
-    a11y: {
-      // Same production LBAC slot icon / progress bar / tag contrast issues,
-      // tracked in poi#2756.
-      test: 'todo',
-    },
     portState: portStateWith(fatiguedAndDepletedBase),
   },
   play: async ({ canvasElement }) => {
@@ -262,11 +244,6 @@ export const CompactMode = {
     enableAvatar: true,
   },
   parameters: {
-    a11y: {
-      // Same production LBAC slot icon / progress bar / tag contrast issues,
-      // plus the equipment avatar image has no alt text. Tracked in poi#2756.
-      test: 'todo',
-    },
     portState: portStateFor(AirbaseActionKind.Rest),
   },
   play: async ({ canvasElement }) => {

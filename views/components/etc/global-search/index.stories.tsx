@@ -79,12 +79,6 @@ const waitForClosed = async (canvasElement: HTMLElement): Promise<void> =>
 
 const meta = {
   parameters: {
-    a11y: {
-      // The production panel has icon-only controls: clear search, close, and
-      // the per-ship "search equipment" button, each named only by a Tooltip
-      // (axe button-name). Legacy markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState(),
   },

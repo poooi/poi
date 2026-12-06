@@ -95,12 +95,6 @@ const finalKillPortState = createEventMapPortState({
 
 const meta = {
   parameters: {
-    a11y: {
-      // The production popover renders enemy portraits without alt text, an
-      // unnamed HP ProgressBar, and an icon-only pin button (axe image-alt,
-      // aria-progressbar-name, button-name). Legacy markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: bossGaugePortState,
   },

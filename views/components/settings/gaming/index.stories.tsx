@@ -25,12 +25,6 @@ const NOTIFY_TYPES = [
 const meta = {
   component: GamingConfig,
   parameters: {
-    a11y: {
-      // Production FormGroup labels are not associated with their numeric
-      // inputs, and several switches are named only by adjacent form labels
-      // (axe label). Legacy settings markup, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: createPresetPortState(),
   },
@@ -42,14 +36,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const NotificationsAndPreSortieChecks = {
-  parameters: {
-    a11y: {
-      // Production FormGroup labels are not associated with their numeric
-      // inputs, and several switches are named only by adjacent form labels
-      // (axe label). Legacy settings markup, left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
@@ -116,10 +102,6 @@ export const NotificationsAndPreSortieChecks = {
 
 export const NotificationsDisabled = {
   parameters: {
-    a11y: {
-      // Same adjacent-only form labels as NotificationsAndPreSortieChecks.
-      test: 'todo',
-    },
     portState: createPresetPortState({
       config: {
         poi: {

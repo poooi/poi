@@ -57,12 +57,6 @@ const AlertHarness = () => (
 
 const meta = {
   parameters: {
-    a11y: {
-      // The production alert tiles its intent text at 70% opacity, which drops
-      // the warning/danger callouts below AA contrast (textarea/color). Legacy
-      // styling, left as-is.
-      test: 'todo',
-    },
     layout: 'centered',
   },
   title: 'Chrome/Alert',

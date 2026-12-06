@@ -61,12 +61,6 @@ const doubleTabbedPortState = createPresetPortState({
 
 const meta = {
   parameters: {
-    a11y: {
-      // The real double-tabbed shell mounts the production Main, Ship and
-      // Settings panes together with the plugin drawer; those panes carry their
-      // own known icon-only / unnamed-progressbar issues.
-      test: 'todo',
-    },
     layout: 'centered',
     portState: doubleTabbedPortState,
   },

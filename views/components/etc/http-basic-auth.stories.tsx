@@ -83,14 +83,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const OpenPrompt = {
-  parameters: {
-    a11y: {
-      // Production FormGroup labels are not associated with their inputs and
-      // rely on the placeholder for context (axe label). Legacy form markup,
-      // left as-is.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const dialog = await openDialog(canvasElement)
     expect(within(dialog).getByText(i18next.t('others:Website requires login'))).toBeVisible()
@@ -104,12 +96,6 @@ export const OpenPrompt = {
 } satisfies Story
 
 export const FilledCredentials = {
-  parameters: {
-    a11y: {
-      // Same production label association issue as OpenPrompt.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const dialog = await openDialog(canvasElement)
     await fillCredentials(dialog)
@@ -121,24 +107,14 @@ export const ClosedIdle = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    expect(
-      canvas.getByRole('button', { name: 'Simulate authentication request' }),
-    ).toBeVisible()
+    expect(canvas.getByRole('button', { name: 'Simulate authentication request' })).toBeVisible()
     expect(document.body.querySelector('.bp6-dialog')).toBeNull()
-    expect(
-      within(document.body).queryByText(i18next.t('others:Website requires login')),
-    ).toBeNull()
+    expect(within(document.body).queryByText(i18next.t('others:Website requires login'))).toBeNull()
   },
   render: () => <HttpBasicAuthHarness />,
 } satisfies Story
 
 export const SubmitCredentials = {
-  parameters: {
-    a11y: {
-      // Same production label association issue as OpenPrompt.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const sendSpy = spyOn(ipcRenderer, 'send')
 
@@ -173,12 +149,6 @@ export const SubmitCredentials = {
 } satisfies Story
 
 export const CancelKeepsCredentials = {
-  parameters: {
-    a11y: {
-      // Same production label association issue as OpenPrompt.
-      test: 'todo',
-    },
-  },
   play: async ({ canvasElement }) => {
     const dialog = await openDialog(canvasElement)
     await fillCredentials(dialog)
