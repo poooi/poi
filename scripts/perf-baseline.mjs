@@ -1979,7 +1979,9 @@ async function runS4Focus(cdp, options) {
   const mainFocusSamples = (focus?.samples ?? []).filter((sample) => sample.target === 'main')
   const themeBaseline = focus?.themeBaseline
   const nativeBaseline = focus?.nativeBaseline
-  // The legacy focus path always rewrites #custom-css (and its URL spelling can
+  const configuredVibrancy = Number(themeBaseline?.vibrant ?? 0)
+  const expectsReleasedFocus = configuredVibrancy !== 0
+  // The released focus path rewrites #custom-css (and its URL spelling can
   // differ from the initial fileUrl on Windows). Measure those writes via
   // customCssHrefObserved, but compare the colour/theme links themselves.
   const linksKey = (theme) =>
@@ -1992,11 +1994,16 @@ async function runS4Focus(cdp, options) {
       sample.themeAfter?.bodyClassName !== themeBaseline?.bodyClassName ||
       linksKey(sample.themeAfter) !== linksKey(themeBaseline),
   )
-  const nativeDrift = mainFocusSamples.filter(
-    (sample) =>
-      nativeBaseline != null &&
-      sample.nativeAfter?.backgroundColor !== nativeBaseline.backgroundColor,
-  )
+  // Default appearance mode 0 must not touch native appearance on focus. Modes
+  // 1 and 2 keep the released callback, which re-applies native vibrancy and can
+  // legitimately change the background recorded before the first focus.
+  const nativeDrift = expectsReleasedFocus
+    ? []
+    : mainFocusSamples.filter(
+        (sample) =>
+          nativeBaseline != null &&
+          sample.nativeAfter?.backgroundColor !== nativeBaseline.backgroundColor,
+      )
   const themeInvalid = mainFocusSamples.filter((sample) => {
     const state = sample.themeAfter
     if (!state) return true
@@ -2004,10 +2011,9 @@ async function runS4Focus(cdp, options) {
     const bodyDark = state.bodyClassName?.includes('bp6-dark') ?? false
     return state.isDarkTheme !== expectedDark || bodyDark !== expectedDark
   })
-  // The reference build re-applied the document theme on every focus, while the
-  // lazy-theme build only re-asserts native appearance. Measure whichever is in
-  // front of us and flag mixed behavior, which would make either interpretation
-  // unreliable.
+  // Default appearance mode 0 is intentionally quiet. The released modes reapply
+  // the document theme, so require the effect mode implied by the configured
+  // appearance instead of accepting either behaviour.
   const focusEffectMode = new Set(
     mainFocusSamples.map((sample) =>
       sample.resizeDispatchCount > 0 || sample.customCssHrefObserved === true
@@ -2015,17 +2021,21 @@ async function runS4Focus(cdp, options) {
         : 'native-only',
     ),
   )
+  const expectedFocusEffectMode = expectsReleasedFocus ? 'document-theme' : 'native-only'
+  const focusEffectModeMismatch =
+    focusEffectMode.size !== 1 || !focusEffectMode.has(expectedFocusEffectMode)
   if (focus) {
     focus.themeDrift = themeDrift
     focus.nativeDrift = nativeDrift
     focus.themeInvalid = themeInvalid
     focus.effectModes = [...focusEffectMode]
+    focus.expectedEffectMode = expectedFocusEffectMode
   }
   if (
     !focus ||
     focus.transitions < options.focusCycles ||
     focus.mainTransitions < Math.floor(options.focusCycles / 2) ||
-    focusEffectMode.size > 1 ||
+    focusEffectModeMismatch ||
     themeDrift.length > 0 ||
     themeInvalid.length > 0 ||
     nativeDrift.length > 0
@@ -2036,6 +2046,7 @@ async function runS4Focus(cdp, options) {
           transitions: focus?.transitions,
           mainTransitions: focus?.mainTransitions,
           effectModes: [...focusEffectMode],
+          expectedEffectMode: expectedFocusEffectMode,
           themeDrift,
           themeInvalid,
           nativeDrift,

@@ -216,11 +216,8 @@ export function loadStyle(
     reloadCustomCss()
   }
 
-  // Native window appearance is separate from the document theme. A real focus
-  // transition only needs to re-assert the native vibrancy; reloading theme
-  // links or synthesizing a resize makes every return to the window do CSS and
-  // layout work that nothing asked for.
-  const applyNativeVibrancy = (value: number) => {
+  const setVibrancy = (value: number) => {
+    const theme = config.get('poi.appearance.theme', 'dark')
     if ('darwin' === process.platform) {
       currentWindow.setBackgroundColor(value === 1 ? '#00000000' : '#000000')
       currentWindow.setVibrancy('under-window')
@@ -230,11 +227,6 @@ export function loadStyle(
         currentWindow.setBackgroundMaterial?.(value === 1 ? 'acrylic' : 'none')
       }
     }
-  }
-
-  const setVibrancy = (value: number) => {
-    const theme = config.get('poi.appearance.theme', 'dark')
-    applyNativeVibrancy(value)
     window.dispatchEvent(new Event('resize'))
     if (themes.includes(theme ?? '')) {
       loadTheme(theme ?? undefined, !!value)
@@ -247,11 +239,13 @@ export function loadStyle(
 
   currentWindow.on('focus', () => {
     try {
-      // Explicit vibrancy is the only native appearance lost across focus
-      // transitions. Keeping the theme untouched also preserves whichever
-      // theme the user selected, including one changed since startup.
-      if (config.get('poi.appearance.vibrant', 0) === 1) {
-        applyNativeVibrancy(1)
+      const vibrant = config.get('poi.appearance.vibrant', 0)
+      // Default appearance has no native vibrancy or custom background to
+      // restore, so it can skip the released focus work: a synthesized resize
+      // and a theme/custom CSS reload. Every other mode keeps that released
+      // behavior so its native appearance and document theme stay consistent.
+      if (vibrant !== 0) {
+        setVibrancy(vibrant)
       }
     } catch (_e) {
       // Window may have been closed

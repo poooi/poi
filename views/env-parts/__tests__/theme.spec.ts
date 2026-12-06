@@ -182,12 +182,13 @@ describe('renderer theme focus handling', () => {
     vi.useRealTimers()
   })
 
-  it('does not reload theme CSS or synthesize resize when focus returns without vibrancy', async () => {
+  it('keeps default appearance quiet when focus returns', async () => {
     await import('../theme')
     await flush()
 
-    const customCss = doc.querySelector('#custom-css')
-    const href = customCss?.getAttribute('href')
+    const customCss = doc.querySelector('#custom-css')!
+    const setAttribute = vi.spyOn(customCss, 'setAttribute')
+    const href = customCss.getAttribute('href')
     const bodyClass = doc.body?.className
     vi.mocked(window.dispatchEvent).mockClear()
     browserWindow.setBackgroundColor.mockClear()
@@ -198,20 +199,25 @@ describe('renderer theme focus handling', () => {
     expect(window.dispatchEvent).not.toHaveBeenCalled()
     expect(browserWindow.setBackgroundColor).not.toHaveBeenCalled()
     expect(browserWindow.setVibrancy).not.toHaveBeenCalled()
-    expect(doc.querySelector('#custom-css')?.getAttribute('href')).toBe(href)
+    expect(setAttribute).not.toHaveBeenCalled()
+    expect(customCss.getAttribute('href')).toBe(href)
     expect(doc.body?.className).toBe(bodyClass)
     expect(window.isDarkTheme).toBe(true)
   })
 
-  it('re-asserts native vibrancy on focus without touching the document theme', async () => {
+  it.each([
+    [1, '#00000000'],
+    [2, '#000000'],
+  ])('keeps released focus behavior for appearance mode %i', async (vibrant, backgroundColor) => {
     configState['poi.appearance.theme'] = 'light'
-    configState['poi.appearance.vibrant'] = 1
+    configState['poi.appearance.vibrant'] = vibrant
     vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
 
     await import('../theme')
     await flush()
 
-    const href = doc.querySelector('#custom-css')?.getAttribute('href')
+    const customCss = doc.querySelector('#custom-css')!
+    const setAttribute = vi.spyOn(customCss, 'setAttribute')
     const bodyClass = doc.body?.className
     vi.mocked(window.dispatchEvent).mockClear()
     browserWindow.setBackgroundColor.mockClear()
@@ -219,10 +225,13 @@ describe('renderer theme focus handling', () => {
 
     browserWindow.handlers.get('focus')?.()
 
-    expect(window.dispatchEvent).not.toHaveBeenCalled()
-    expect(browserWindow.setBackgroundColor).toHaveBeenCalledWith('#00000000')
+    expect(window.dispatchEvent).toHaveBeenCalledTimes(1)
+    const focusEvent = vi.mocked(window.dispatchEvent).mock.calls[0]?.[0]
+    expect(focusEvent).toBeInstanceOf(Event)
+    expect(focusEvent?.type).toBe('resize')
+    expect(browserWindow.setBackgroundColor).toHaveBeenCalledWith(backgroundColor)
     expect(browserWindow.setVibrancy).toHaveBeenCalledWith('under-window')
-    expect(doc.querySelector('#custom-css')?.getAttribute('href')).toBe(href)
+    expect(setAttribute).toHaveBeenCalledWith('href', 'file:///tmp/exroot/hack/custom.css')
     expect(doc.body?.className).toBe(bodyClass)
     expect(window.isDarkTheme).toBe(false)
   })
