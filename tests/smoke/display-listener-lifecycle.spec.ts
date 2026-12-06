@@ -7,6 +7,14 @@ interface DisplaySize {
   width: number
 }
 
+const readDisplaySize = `(() => {
+  const displays = require('electron').ipcRenderer.sendSync('displays::get-all')
+  return {
+    height: Math.max(...displays.map((display) => display.bounds.height)),
+    width: Math.max(...displays.map((display) => display.bounds.width)),
+  }
+})()`
+
 const readDefaultWidthCalls = `(() => {
   const calls = window.__poiSmokeDefaultWidthCalls
   return Array.isArray(calls) ? calls : []
@@ -77,6 +85,16 @@ it('keeps main-process display listeners after the welcome dialog closes', async
         .toBe(true)
       await evaluate('window.openSettings()')
       await page.locator('.settings-view-tabs').waitFor({ timeout: 10_000 })
+
+      // The component seeds its screen size from the same aggregate. Ensure the
+      // first simulated event changes at least one of the two numbers.
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      const initialSize = (await evaluate(readDisplaySize)) as DisplaySize
+      const smallSize: DisplaySize = { width: 1024, height: 768 }
+      if (initialSize.width === smallSize.width && initialSize.height === smallSize.height) {
+        smallSize.height -= 1
+      }
+
       await page.locator('.settings-view-tabs [role="tab"]').nth(2).click()
       await page.getByText('游戏分辨率', { exact: true }).waitFor({ timeout: 10_000 })
 
@@ -111,7 +129,7 @@ it('keeps main-process display listeners after the welcome dialog closes', async
         }, size)
 
       // The small display chooses the 800 px default ...
-      await emitDisplayChange({ width: 1024, height: 768 })
+      await emitDisplayChange(smallSize)
       await expect.poll(defaultWidths, { timeout: 10_000 }).toEqual([['poi.webview.width', 800]])
 
       // ... and the next real event changes it to 1200 for the large display.
