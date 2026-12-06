@@ -7,8 +7,8 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import * as remote from '@electron/remote'
 import classnames from 'classnames'
-import { createHash, X509Certificate } from 'crypto'
-import fs from 'fs-extra'
+import { createHash } from 'crypto'
+import { createCACertVerifier } from 'lib/ca-cert'
 import { get, memoize } from 'lodash'
 import React, { Component, createRef } from 'react'
 import { connect } from 'react-redux'
@@ -40,33 +40,9 @@ const { error }: typeof Utils = remote.require('./lib/utils')
 const poiControlHeight = 30
 const preloadUrl = fileUrl(require.resolve('assets/js/webview-preload'))
 
-let caCert: X509Certificate | null = null
-let caCertError = false
-
-const ensureCACert = () => {
-  if (caCertError || caCert) {
-    return
-  }
-  const customCertificateAuthority = config.get('poi.network.customCertificateAuthority', '')
-  if (customCertificateAuthority) {
-    try {
-      const ca = fs.readFileSync(customCertificateAuthority, 'utf8')
-      caCert = new X509Certificate(ca)
-    } catch (e) {
-      error('CA error', e)
-      caCertError = true
-    }
-  }
-}
-
-const verifyCACert = memoize((data: string | Buffer) => {
-  ensureCACert()
-  if (!caCert) {
-    return false
-  }
-  const cert = new X509Certificate(data)
-  const caPublicKey = caCert.publicKey
-  return cert.verify(caPublicKey)
+const verifyCACert = createCACertVerifier({
+  getCAPath: () => config.get('poi.network.customCertificateAuthority', ''),
+  onError: (message, e) => error(message, e),
 })
 
 // the user agent is static per session; reading it via @electron/remote is a
@@ -216,7 +192,7 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
     certificate: { data: string | Buffer; issuerName: string },
     _callback: unknown,
   ) => {
-    const isSignedByCA = verifyCACert(certificate.data)
+    const isSignedByCA = verifyCACert.verify(certificate.data)
     if (isSignedByCA) {
       return
     }

@@ -1,10 +1,9 @@
 import type * as electronType from 'electron'
 
 import * as electronRemote from '@electron/remote/main'
-import { X509Certificate, createHash } from 'crypto'
+import { createHash } from 'crypto'
 import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import fs from 'fs-extra'
-import { memoize } from 'lodash'
 import path from 'path'
 
 import type * as analyticsType from './lib/analytics'
@@ -17,6 +16,7 @@ import type * as touchbarType from './lib/touchbar'
 import type * as trayType from './lib/tray'
 import type windowManagerType from './lib/window'
 
+import { createCACertVerifier } from './lib/ca-cert'
 import dbg from './lib/debug'
 import { runMainService, scheduleDeferredMainServices } from './lib/deferred-main-services'
 import { APPDATA_PATH, ROOT } from './lib/env'
@@ -451,38 +451,14 @@ function initializePrimaryInstance() {
     shortcutsInitialized = true
   })
 
-  let caCert: X509Certificate | undefined
-  let caCertError = false
-
-  const ensureCACert = () => {
-    if (caCertError || caCert) {
-      return
-    }
-    const customCertificateAuthority = config.get('poi.network.customCertificateAuthority', '')
-    if (customCertificateAuthority) {
-      try {
-        const ca = fs.readFileSync(customCertificateAuthority, 'utf8')
-        caCert = new X509Certificate(ca)
-      } catch (e) {
-        error('CA error', e)
-        caCertError = true
-      }
-    }
-  }
-
-  const verifyCACert = memoize((data: string) => {
-    ensureCACert()
-    if (!caCert) {
-      return false
-    }
-    const cert = new X509Certificate(data)
-    const caPublicKey = caCert.publicKey
-    return cert.verify(caPublicKey)
+  const verifyCACert = createCACertVerifier({
+    getCAPath: () => config.get('poi.network.customCertificateAuthority', ''),
+    onError: (message, e) => error(message, e),
   })
 
   app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
     const trusted = config.get('poi.misc.trustedCerts', [])
-    const isSignedByCA = verifyCACert(certificate.data)
+    const isSignedByCA = verifyCACert.verify(certificate.data)
 
     if (isSignedByCA) {
       event.preventDefault()
