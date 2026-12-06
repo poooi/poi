@@ -28,6 +28,7 @@ import {
 } from 'views/utils/selectors'
 import { escapeI18nKey } from 'views/utils/tools'
 
+import { QuestDetailDialog } from './quest-detail/quest-detail-dialog'
 import { CardWrapper as CardWrapperL } from './styled-components'
 
 const defaultLayout = config.getDefault('poi.mainpanel.layout')
@@ -176,6 +177,17 @@ const QuestProgress = styled(Tag)`
   flex: none;
   text-align: center;
   min-width: 50px;
+
+  /* a counter that opens the quest detail glows in its intent colour on hover */
+  &.bp6-interactive {
+    transition: box-shadow 0.15s ease-out;
+  }
+
+  &.bp6-interactive:hover {
+    box-shadow:
+      0 0 0 1px currentcolor,
+      0 0 8px 1px currentcolor;
+  }
 `
 
 const CatIndicator = styled.span`
@@ -233,6 +245,7 @@ const TaskRowBase = ({
   rightLabel = '',
   rightOverlay = [],
   rightIntent = Intent.SUCCESS,
+  onRightClick,
   colwidth,
 }: {
   idx: number
@@ -242,6 +255,8 @@ const TaskRowBase = ({
   rightLabel?: React.ReactNode
   rightOverlay?: React.ReactNode[]
   rightIntent?: Intent
+  /** makes the progress tag a button, e.g. to open the quest detail dialog */
+  onRightClick?: () => void
   leftOverlayPlacement?: string
   colwidth: number
 }) => {
@@ -268,7 +283,13 @@ const TaskRowBase = ({
       </QuestNameTooltip>
       {rightLabel && (
         <Tooltip disabled={!rightOverlay.length} content={rightOverlayCnt} position="left">
-          <QuestProgress className="quest-progress" intent={rightIntent} minimal>
+          <QuestProgress
+            className="quest-progress"
+            intent={rightIntent}
+            minimal
+            interactive={!!onRightClick}
+            onClick={onRightClick}
+          >
             {rightLabel}
           </QuestProgress>
         </Tooltip>
@@ -363,6 +384,12 @@ const TaskRow = ({ idx, quest, colwidth }: { idx: number; quest: Quest; colwidth
     [quest.api_no],
   )
   const qualifyingFleets = useSelector(qualifyingFleetsSelector)
+  const hasGoal = useSelector(
+    (state: RootState) => !!state.info?.quests?.questGoals?.[quest.api_no],
+  )
+  const [isDetailOpen, setDetailOpen] = useState(false)
+  const openDetail = useCallback(() => setDetailOpen(true), [])
+  const closeDetail = useCallback(() => setDetailOpen(false), [])
 
   const wikiIdPrefix = wikiId ? `${wikiId} - ` : ''
   const questName = quest?.api_title
@@ -400,26 +427,43 @@ const TaskRow = ({ idx, quest, colwidth }: { idx: number; quest: Quest; colwidth
             </QualifyingFleets>,
           ]
 
+  const bulletColor = quest ? getCategory(quest.api_category ?? 0) : '#fff'
+
   return (
-    <TaskRowBase
-      idx={idx}
-      bulletColor={quest ? getCategory(quest.api_category ?? 0) : '#fff'}
-      leftLabel={`${wikiIdPrefix}${questName}`}
-      leftOverlay={
-        <QuestDescription>
-          <strong>
-            {wikiIdPrefix}
-            {questName}
-          </strong>
-          <br />
-          {questContent}
-        </QuestDescription>
-      }
-      rightLabel={progressLabel}
-      rightIntent={progressIntent}
-      rightOverlay={[...progressOverlay, ...fleetOverlay]}
-      colwidth={colwidth}
-    />
+    <>
+      <TaskRowBase
+        idx={idx}
+        bulletColor={bulletColor}
+        leftLabel={`${wikiIdPrefix}${questName}`}
+        leftOverlay={
+          <QuestDescription>
+            <strong>
+              {wikiIdPrefix}
+              {questName}
+            </strong>
+            <br />
+            {questContent}
+          </QuestDescription>
+        }
+        rightLabel={progressLabel}
+        rightIntent={progressIntent}
+        // the hover tooltip would linger over the dialog it opened
+        rightOverlay={isDetailOpen ? [] : [...progressOverlay, ...fleetOverlay]}
+        onRightClick={record && hasGoal ? openDetail : undefined}
+        colwidth={colwidth}
+      />
+      {record && hasGoal && (
+        <QuestDetailDialog
+          isOpen={isDetailOpen}
+          onClose={closeDetail}
+          questNo={quest.api_no}
+          title={`${wikiIdPrefix}${questName}`}
+          detail={questContent}
+          bulletColor={bulletColor}
+          qualifyingFleets={qualifyingFleets}
+        />
+      )}
+    </>
   )
 }
 

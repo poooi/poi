@@ -1,0 +1,251 @@
+import type { RootState } from 'views/redux/reducer-factory'
+
+import { Dialog, DialogBody, Intent, ProgressBar, Tag } from '@blueprintjs/core'
+import React, { useMemo } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
+import { css, styled } from 'styled-components'
+import { FleetMark } from 'views/components/etc/fleet-mark'
+import { escapeI18nKey } from 'views/utils/tools'
+
+import {
+  buildQuestRequirements,
+  questPeriod,
+  type QuestPeriod,
+  type RequirementLine,
+} from './requirements'
+
+const Header = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+`
+
+const CatIndicator = styled.span`
+  align-self: stretch;
+  flex: none;
+  width: 4px;
+`
+
+const Title = styled.span`
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`
+
+const Section = styled.section`
+  & + & {
+    border-top: 1px solid rgb(128 128 128 / 0.25);
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+`
+
+const SectionLabel = styled.div`
+  font-size: 12px;
+  margin-bottom: 6px;
+  opacity: 0.65;
+`
+
+const Detail = styled.div`
+  white-space: pre-line;
+`
+
+const Lines = styled.dl<{ $compact?: boolean }>`
+  display: grid;
+  gap: 2px 12px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+
+  dt {
+    opacity: 0.7;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  ${({ $compact }) =>
+    $compact &&
+    css`
+      font-size: 12px;
+      grid-column: 1 / -1;
+      padding-left: 12px;
+    `}
+`
+
+const SubgoalRow = styled.div`
+  align-items: center;
+  display: grid;
+  gap: 2px 10px;
+  grid-template-columns: minmax(0, 1fr) 80px 56px;
+  padding: 3px 0;
+`
+
+const SubgoalCount = styled.span`
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+`
+
+const Fleets = styled.dd`
+  align-items: center;
+  display: flex;
+  gap: 0.35em;
+
+  svg {
+    height: 1.3em;
+  }
+`
+
+const RequirementLines = ({
+  lines,
+  compact,
+  children,
+}: {
+  lines: RequirementLine[]
+  compact?: boolean
+  /** extra rows (dt/dd pairs) sharing the same columns */
+  children?: React.ReactNode
+}) => (
+  <Lines $compact={compact}>
+    {lines.map(({ label, text }, i) => (
+      <React.Fragment key={i}>
+        <dt>{label}</dt>
+        <dd>{text}</dd>
+      </React.Fragment>
+    ))}
+    {children}
+  </Lines>
+)
+
+const periodKey = (period: QuestPeriod) => `main:QuestPeriod_${period.kind}`
+
+export interface QuestDetailDialogProps {
+  isOpen: boolean
+  onClose: () => void
+  questNo: number
+  title: string
+  detail: string
+  bulletColor: string
+  /** see `makeQualifyingFleetsSelector` in task-panel: null when the quest has no fleet rule */
+  qualifyingFleets: string | null
+}
+
+export const QuestDetailDialog = ({
+  isOpen,
+  onClose,
+  questNo,
+  title,
+  detail,
+  bulletColor,
+  qualifyingFleets,
+}: QuestDetailDialogProps) => {
+  const { t } = useTranslation(['main', 'resources', 'data'])
+  const goal = useSelector((state: RootState) => state.info?.quests?.questGoals?.[questNo])
+  const record = useSelector((state: RootState) => state.info?.quests?.records?.[questNo])
+  const $ships = useSelector((state: RootState) => state.const?.$ships)
+  const $shipTypes = useSelector((state: RootState) => state.const?.$shipTypes)
+  const $equips = useSelector((state: RootState) => state.const?.$equips)
+  const $equipTypes = useSelector((state: RootState) => state.const?.$equipTypes)
+
+  const view = useMemo(
+    () =>
+      buildQuestRequirements(goal, record, {
+        $ships,
+        $shipTypes,
+        $equips,
+        $equipTypes,
+        name: (raw) => t(`resources:${raw}`, { keySeparator: 'chiba' }),
+        t: (key, options) => t(key, options),
+      }),
+    [goal, record, $ships, $shipTypes, $equips, $equipTypes, t],
+  )
+  const period = questPeriod(goal)
+  const count = view.subgoals.reduce((sum, s) => sum + s.count, 0)
+  const required = view.subgoals.reduce((sum, s) => sum + s.required, 0)
+
+  // Like the global search overlay, the dialog covers only the panel area and never
+  // the game view: it is rendered into poi-app-area and positioned inline (absolute)
+  // there. Outside the app (Storybook) it falls back to Blueprint's body portal.
+  const area = document.getElementById('poi-app-area')
+
+  const dialog = (
+    <Dialog
+      className="quest-detail-dialog"
+      isOpen={isOpen}
+      onClose={onClose}
+      isCloseButtonShown
+      usePortal={!area}
+      backdropProps={{ style: { background: 'rgb(0 0 0 / 0.35)' } }}
+      title={
+        <Header>
+          <CatIndicator style={{ backgroundColor: bulletColor }} />
+          <Title>{title}</Title>
+          <Tag minimal intent={Intent.PRIMARY}>
+            {t(periodKey(period), period.kind === 'yearly' ? { month: period.month } : undefined)}
+          </Tag>
+          {goal?.resetInterval ? <Tag minimal>{t('main:QuestPeriod_resetsDaily')}</Tag> : null}
+        </Header>
+      }
+    >
+      <DialogBody>
+        {detail && (
+          <Section>
+            <Detail>{detail}</Detail>
+          </Section>
+        )}
+        {(view.shared.length > 0 || qualifyingFleets !== null) && (
+          <Section>
+            <SectionLabel>{t('main:QuestReq_requirements')}</SectionLabel>
+            <RequirementLines lines={view.shared}>
+              {qualifyingFleets !== null && (
+                <>
+                  <dt>{t('main:QuestReq_qualifying')}</dt>
+                  {qualifyingFleets === '' ? (
+                    <dd>{t('main:No fleet meets composition requirements')}</dd>
+                  ) : (
+                    <Fleets>
+                      {qualifyingFleets.split(', ').map((fleetId) => (
+                        <FleetMark key={fleetId} fleetId={Number(fleetId)} />
+                      ))}
+                    </Fleets>
+                  )}
+                </>
+              )}
+            </RequirementLines>
+          </Section>
+        )}
+        <Section>
+          <SectionLabel>
+            {t('main:QuestReq_progress')} {count} / {required}
+          </SectionLabel>
+          {view.subgoals.map((subgoal) => {
+            const done = subgoal.count >= subgoal.required
+            return (
+              <SubgoalRow key={subgoal.key} className="quest-subgoal">
+                <span>{t(`data:${escapeI18nKey(subgoal.description)}`)}</span>
+                <ProgressBar
+                  animate={false}
+                  stripes={false}
+                  intent={done ? Intent.SUCCESS : Intent.PRIMARY}
+                  value={subgoal.required ? subgoal.count / subgoal.required : 0}
+                />
+                <SubgoalCount>
+                  {subgoal.count} / {subgoal.required}
+                </SubgoalCount>
+                {subgoal.conditions.length > 0 && (
+                  <RequirementLines lines={subgoal.conditions} compact />
+                )}
+              </SubgoalRow>
+            )
+          })}
+        </Section>
+      </DialogBody>
+    </Dialog>
+  )
+
+  return area ? createPortal(dialog, area) : dialog
+}

@@ -202,6 +202,8 @@ export const PoiApp = () => {
         />
       )}
       <PoiAppE
+        // modals that should cover the panels but never the game view mount here
+        id="poi-app-area"
         overlay={overlay}
         isHorizontal={isHorizontal}
         style={

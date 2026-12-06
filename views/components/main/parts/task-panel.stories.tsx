@@ -17,6 +17,13 @@ const Frame = styled.div`
   width: 760px;
 `
 
+// stands in for poi-app's panel area, which the quest detail dialog covers
+const AppArea = styled.div`
+  height: 480px;
+  position: relative;
+  width: 760px;
+`
+
 const OverflowFrame = styled.div`
   height: 140px;
   width: 400px;
@@ -376,6 +383,108 @@ export const WithTrackedGoals = {
     <Frame>
       <TaskPanel {...args} />
     </Frame>
+  ),
+} satisfies Story
+
+const detailQuest = createMockQuest({
+  api_category: 2,
+  api_detail: '5-1、5-4のボスにS勝利せよ。旗艦秋月改、随伴に吹雪改二または皐月改二2隻。',
+  api_no: 401,
+  api_progress_flag: 0,
+  api_state: 2,
+  api_title: '拡張「六水戦」、最前線へ',
+})
+
+// both subgoals share the flagship and the OR-ed escorts, so those are hoisted;
+// only 5-4 also asks for two destroyers
+const detailFleet = {
+  flagshipId: [330],
+  escortshipId: [
+    [[426], 1],
+    [[418], 2],
+  ] satisfies Array<[number[], number]>,
+}
+
+const detailPortState = createPresetPortState({
+  info: {
+    quests: {
+      activeCapacity: 5,
+      activeNum: 1,
+      activeQuests: { 401: { detail: detailQuest, time: NOW } },
+      questGoals: {
+        401: {
+          type: 4,
+          'battle_boss_win_rank_s@51': {
+            ...detailFleet,
+            description: '5-1 S',
+            maparea: [51],
+            required: 1,
+          },
+          'battle_boss_win_rank_s@54': {
+            ...detailFleet,
+            description: '5-4 S',
+            escortshiptype: [[[2], 2]],
+            maparea: [54],
+            required: 1,
+          },
+        },
+      },
+      records: {
+        401: {
+          'battle_boss_win_rank_s@51': { count: 1, description: '5-1 S', required: 1 },
+          'battle_boss_win_rank_s@54': { count: 0, description: '5-4 S', required: 1 },
+          id: 401,
+        },
+      },
+    },
+  },
+})
+
+export const OpenQuestDetail = {
+  parameters: {
+    portState: detailPortState,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const name = (raw: string) => i18next.t(`resources:${raw}`, { keySeparator: 'chiba' })
+
+    const row = await getQuestRow(canvas, '拡張「六水戦」、最前線へ')
+    const tag = getProgressTag(row)
+    expect(tag).toHaveClass('bp6-interactive')
+    await userEvent.click(tag)
+
+    const dialog = await within(document.body).findByRole('dialog')
+    // rendered into the panel area rather than over the whole window
+    expect(canvasElement.querySelector('#poi-app-area')?.contains(dialog)).toBe(true)
+    const body = within(dialog)
+    // Blueprint fades the dialog in
+    await waitFor(() =>
+      expect(body.getByText(i18next.t('main:QuestReq_requirements'))).toBeVisible(),
+    )
+    expect(body.getByText(i18next.t('main:QuestPeriod_quarterly'))).toBeVisible()
+    expect(body.getByText(i18next.t('main:QuestReq_requirements'))).toBeVisible()
+    expect(body.getByText(name('秋月改'))).toBeVisible()
+    // escortshipId entries are OR-ed onto one line
+    expect(
+      body.getByText(
+        `${name('吹雪改二')} ×1${i18next.t('main:QuestReq_or')}${name('皐月改二')} ×2`,
+        { normalizer: (text) => text },
+      ),
+    ).toBeVisible()
+    expect(body.getByText(`${i18next.t('main:QuestReq_progress')} 1 / 2`)).toBeVisible()
+
+    const subgoals = dialog.querySelectorAll('.quest-subgoal')
+    expect(subgoals).toHaveLength(2)
+    // the condition only 5-4 has stays on its row
+    expect(subgoals[0]).not.toHaveTextContent(name('駆逐艦'))
+    expect(subgoals[1]).toHaveTextContent(`${name('駆逐艦')} ×2`)
+  },
+  render: (args) => (
+    <AppArea id="poi-app-area">
+      <Frame>
+        <TaskPanel {...args} />
+      </Frame>
+    </AppArea>
   ),
 } satisfies Story
 
