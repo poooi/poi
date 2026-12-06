@@ -1,8 +1,9 @@
 import { isValidElement } from 'react'
 import {
   createPluginAddAction,
-  createPluginChangeStatusAction,
   createPluginInitializeAction,
+  createPluginOperationAction,
+  createPluginUpdateAvailableAction,
 } from 'views/redux/actions/plugins'
 import { reducer } from 'views/redux/plugins'
 import { describe, expect, it } from 'vitest'
@@ -11,6 +12,14 @@ import type { Plugin } from '../types'
 
 import { toPluginRecord } from '../record'
 import { setPluginRuntime, splitPluginModule, takePluginRuntime } from '../runtime'
+import {
+  BROKEN,
+  DISABLED,
+  NEEDUPDATE,
+  VALID,
+  getStatusOfPlugin,
+  resolvePluginState,
+} from '../status'
 
 const PluginView = () => null
 
@@ -30,10 +39,8 @@ const createPlugin = (packageName: string, overrides: Partial<Plugin> = {}): Plu
   lastApiVer: '1.0.0',
   priority: 0,
   enabled: true,
+  state: 'loaded',
   isExtra: false,
-  isInstalled: true,
-  isUpdating: false,
-  needRollback: false,
   isOutdated: false,
   timestamp: 0,
   ...overrides,
@@ -130,14 +137,79 @@ describe('plugins reducer', () => {
     )
     const next = reducer(
       initial,
-      createPluginChangeStatusAction({
-        packageName: 'poi-plugin-b',
-        option: [{ path: 'isUpdating', status: true }],
-      }),
+      createPluginOperationAction({ packageName: 'poi-plugin-b', operation: 'updating' }),
     )
 
     expect(next[0]).toBe(initial[0])
     expect(next[1]).not.toBe(initial[1])
-    expect(next[1]?.isUpdating).toBe(true)
+    expect(next[1]?.operation).toBe('updating')
+  })
+})
+
+describe('plugin state', () => {
+  it('derives the legacy status booleans from state and operation', () => {
+    const record = toPluginRecord(createPlugin('poi-plugin-a', { operation: 'updating' }))
+
+    expect(record).toMatchObject({
+      isInstalled: true,
+      isRead: true,
+      isBroken: false,
+      needRollback: false,
+      isUpdating: true,
+      isUninstalling: false,
+    })
+    for (const key of ['isRead', 'isBroken', 'isUpdating']) {
+      expect(Object.hasOwn(record, key)).toBe(false)
+    }
+  })
+
+  it('folds legacy booleans an older caller sets into state and operation', () => {
+    const record = toPluginRecord(createPlugin('poi-plugin-a'))
+    const broken = toPluginRecord({ ...record, isBroken: true, isUpdating: true })
+    expect(broken.state).toBe('broken')
+    expect(broken.operation).toBe('updating')
+
+    const retried = toPluginRecord({ ...broken, isBroken: false, isUpdating: false })
+    expect(retried.state).toBe('unloaded')
+    expect(Object.hasOwn(retried, 'operation')).toBe(false)
+  })
+
+  it('reads a plugin with no state as unloaded, or not installed when it says so', () => {
+    const { state: _state, ...stateless } = createPlugin('poi-plugin-a')
+    expect(resolvePluginState(stateless)).toEqual({ state: 'unloaded', operation: undefined })
+    expect(resolvePluginState({ ...stateless, isInstalled: false }).state).toBe('not-installed')
+  })
+
+  it('keeps the old status precedence', () => {
+    const bundled = { 'poi-plugin-a': { version: '2.0.0' } }
+    const status = (overrides: Partial<Plugin>) =>
+      getStatusOfPlugin(createPlugin('poi-plugin-a', { version: '2.0.0', ...overrides }), bundled)
+
+    expect(status({})).toBe(VALID)
+    expect(status({ enabled: false })).toBe(DISABLED)
+    expect(status({ state: 'unloaded' })).toBe(DISABLED)
+    expect(status({ version: '1.0.0' })).toBe(NEEDUPDATE)
+    expect(status({ version: '1.0.0', state: 'unloaded' })).toBe(DISABLED)
+    expect(status({ state: 'broken' })).toBe(BROKEN)
+    expect(status({ state: 'incompatible' })).toBe(BROKEN)
+  })
+
+  it('ends an operation and records an available update', () => {
+    const initial = reducer([], createPluginInitializeAction([createPlugin('poi-plugin-a')]))
+    const updating = reducer(
+      initial,
+      createPluginOperationAction({ packageName: 'poi-plugin-a', operation: 'updating' }),
+    )
+    const done = reducer(
+      updating,
+      createPluginOperationAction({ packageName: 'poi-plugin-a', operation: null }),
+    )
+    expect(Object.hasOwn(done[0] ?? {}, 'operation')).toBe(false)
+
+    const outdated = reducer(
+      done,
+      createPluginUpdateAvailableAction({ packageName: 'poi-plugin-a', latestVersion: '1.1.0' }),
+    )
+    expect(outdated[0]).toMatchObject({ isOutdated: true, latestVersion: '1.1.0' })
   })
 })

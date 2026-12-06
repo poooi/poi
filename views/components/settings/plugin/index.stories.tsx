@@ -46,7 +46,7 @@ const managerRollbackPlugin = createMockPlugin({
   id: 'legacy-viewer',
   isOutdated: true,
   latestVersion: '1.4.0',
-  needRollback: true,
+  state: 'incompatible',
   packageName: 'poi-plugin-legacy-viewer',
   version: '2.0.0',
 })

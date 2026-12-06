@@ -13,13 +13,14 @@ import { config, PLUGIN_EXTRA_PATH, PLUGIN_PATH, ROOT } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import {
   createPluginAddAction,
-  createPluginChangeStatusAction,
   createPluginInitializeAction,
+  createPluginOperationAction,
   createPluginRemoveAction,
+  createPluginUpdateAvailableAction,
 } from 'views/redux/actions/plugins'
 import { sortPlugins } from 'views/redux/plugins'
 
-import type { BundlePluginMeta, Plugin, NpmConfig } from './utils'
+import type { BundlePluginMeta, Plugin, NpmConfig, PluginOperation } from './utils'
 
 import {
   BROKEN,
@@ -28,6 +29,7 @@ import {
   VALID,
   getStatusOfPlugin as getPluginStatus,
   isMetRequirement as isPluginVersionMet,
+  stateAfterUnload,
 } from './status'
 import {
   readPlugin,
@@ -136,13 +138,11 @@ class PluginManager extends EventEmitter {
   }
 
   isEnabled(plugin: Plugin): boolean {
-    if (!plugin.isRead) return false
+    if (plugin.state !== 'loaded') return false
     return plugin.enabled
   }
 
   isValid(plugin: Plugin): boolean {
-    if (!plugin.isRead) return false
-    if (!plugin.isInstalled) return false
     if (!this.isEnabled(plugin)) return false
     return this.isMetRequirement(plugin)
   }
@@ -157,7 +157,7 @@ class PluginManager extends EventEmitter {
   }
 
   getInstalledPlugins(): Plugin[] {
-    return this.getFilteredPlugins((plugin) => plugin.isInstalled)
+    return this.getFilteredPlugins((plugin) => plugin.state !== 'not-installed')
   }
 
   getUninstalledPluginSettings(): Record<string, BundlePluginMeta> {
@@ -172,15 +172,15 @@ class PluginManager extends EventEmitter {
   }
 
   getReadPlugins(): Plugin[] {
-    return this.getFilteredPlugins((plugin) => plugin.isRead === true)
+    return this.getFilteredPlugins((plugin) => plugin.state === 'loaded')
   }
 
   getUnreadPlugins(): Plugin[] {
-    return this.getFilteredPlugins((plugin) => !plugin.isRead)
+    return this.getFilteredPlugins((plugin) => plugin.state !== 'loaded')
   }
 
   getBrokenPlugins(): Plugin[] {
-    return this.getFilteredPlugins((plugin) => plugin.isBroken === true)
+    return this.getFilteredPlugins((plugin) => plugin.state === 'broken')
   }
 
   getValidPlugins(): Plugin[] {
@@ -200,7 +200,7 @@ class PluginManager extends EventEmitter {
   }
 
   getPluginOutdateInfo = async (plugin: Plugin): Promise<Plugin | undefined> => {
-    if (plugin.needRollback) return undefined
+    if (plugin.state === 'incompatible') return undefined
     const npmConfig = getNpmConfig(PLUGIN_PATH)
     const rawData: unknown = await fetch(
       `${npmConfig.registry}${plugin.packageName}/latest`,
@@ -256,12 +256,9 @@ class PluginManager extends EventEmitter {
     }
     if (semver.gt(latest, plugin.version)) {
       dispatch(
-        createPluginChangeStatusAction({
+        createPluginUpdateAvailableAction({
           packageName: plugin.packageName,
-          option: [
-            { path: 'isOutdated', status: true },
-            { path: 'latestVersion', status: latest },
-          ],
+          latestVersion: latest,
         }),
       )
       return plugin
@@ -287,17 +284,8 @@ class PluginManager extends EventEmitter {
     }
   }
 
-  private updatePluginStatus(
-    packageName: string,
-    path: 'isUpdating' | 'isUninstalling',
-    status: boolean,
-  ): void {
-    dispatch(
-      createPluginChangeStatusAction({
-        packageName,
-        option: [{ path, status }],
-      }),
-    )
+  private setOperation(packageName: string, operation: PluginOperation | null): void {
+    dispatch(createPluginOperationAction({ packageName, operation }))
   }
 
   private reportInstallFailure(packageSource: string, error: unknown): void {
@@ -305,17 +293,19 @@ class PluginManager extends EventEmitter {
     this.emit('installfailed', packageSource, error)
   }
 
-  private markPluginUnloaded(plugin: Plugin, isUpdating = false): void {
+  private async markPluginUnloaded(plugin: Plugin, operation?: PluginOperation): Promise<void> {
     try {
-      unloadPlugin(plugin)
+      await unloadPlugin(plugin)
     } catch (error) {
       console.error(error instanceof Error ? error.stack : error)
     }
+    const { operation: _previous, ...rest } = plugin
     dispatch(
       createPluginAddAction({
-        ...plugin,
+        ...rest,
         enabled: false,
-        ...(isUpdating ? { isUpdating: true } : {}),
+        state: stateAfterUnload(plugin.state),
+        ...(operation ? { operation } : {}),
       }),
     )
   }
@@ -338,23 +328,13 @@ class PluginManager extends EventEmitter {
       lastApiVer: '0.0.0',
       priority: 10000,
       enabled: false,
+      state: 'broken',
       isExtra,
-      isInstalled: true,
-      isUpdating: false,
-      needRollback: false,
       isOutdated: false,
       timestamp: Date.now(),
-      isRead: false,
     }
-    return {
-      ...base,
-      pluginPath,
-      enabled: false,
-      isInstalled: true,
-      isBroken: true,
-      isUpdating: false,
-      isUninstalling: false,
-    }
+    const { operation: _operation, ...rest } = base
+    return { ...rest, pluginPath, enabled: false, state: 'broken' }
   }
 
   /**
@@ -409,7 +389,7 @@ class PluginManager extends EventEmitter {
     const { packageName, spec } = resolved
     const nowPlugin = getPlugins().find((plugin) => plugin.packageName === packageName)
     if (nowPlugin) {
-      this.updatePluginStatus(packageName, 'isUpdating', true)
+      this.setOperation(packageName, 'updating')
     }
 
     let staged
@@ -418,7 +398,7 @@ class PluginManager extends EventEmitter {
       staged = await stagePluginPackage(packageName, spec, npmConfig)
     } catch (error) {
       if (nowPlugin) {
-        this.updatePluginStatus(packageName, 'isUpdating', false)
+        this.setOperation(packageName, null)
       }
       this.reportInstallFailure(packageName, error)
       throw error
@@ -427,7 +407,7 @@ class PluginManager extends EventEmitter {
     try {
       if (nowPlugin) {
         // Unload before touching the directory on disk.
-        this.markPluginUnloaded(nowPlugin, true)
+        await this.markPluginUnloaded(nowPlugin, 'updating')
       }
 
       const targetPath = getPluginPath(packageName)
@@ -446,12 +426,13 @@ class PluginManager extends EventEmitter {
         if (plugin.enabled && !window.isSafeMode) {
           plugin = await enablePlugin(plugin, false)
         }
-        if (plugin.isBroken) {
+        if (plugin.state === 'broken') {
           throw new Error(
             `Plugin ${packageName} failed to load${plugin.loadError ? `: ${plugin.loadError}` : '.'}`,
           )
         }
-        dispatch(createPluginAddAction({ ...plugin, isUpdating: false }))
+        // A freshly read plugin carries no operation, which ends `updating`.
+        dispatch(createPluginAddAction(plugin))
       } catch (error) {
         const loadError = error instanceof Error ? error.message : String(error)
         await this.syncAfterFailure(packageName, undefined, false, loadError)
@@ -472,13 +453,8 @@ class PluginManager extends EventEmitter {
     // unload the instance that is actually current in Redux.
     const currentPlugin =
       getPlugins().find((stored) => stored.packageName === plugin.packageName) ?? plugin
-    this.updatePluginStatus(currentPlugin.packageName, 'isUninstalling', true)
-    try {
-      unloadPlugin(currentPlugin)
-    } catch (error) {
-      console.error(error instanceof Error ? error.stack : error)
-    }
-    dispatch(createPluginAddAction({ ...currentPlugin, enabled: false, isUninstalling: true }))
+    this.setOperation(currentPlugin.packageName, 'uninstalling')
+    await this.markPluginUnloaded(currentPlugin, 'uninstalling')
 
     const targetPath = currentPlugin.isExtra
       ? getPluginExtraPath(currentPlugin.packageName)
@@ -507,13 +483,9 @@ class PluginManager extends EventEmitter {
         dispatch(createPluginRemoveAction(plugin))
         continue
       }
+      const { operation: _operation, ...rest } = plugin
       dispatch(
-        createPluginAddAction({
-          ...plugin,
-          enabled: false,
-          isUpdating: false,
-          isUninstalling: false,
-        }),
+        createPluginAddAction({ ...rest, enabled: false, state: stateAfterUnload(plugin.state) }),
       )
     }
   }
@@ -524,11 +496,13 @@ class PluginManager extends EventEmitter {
     // Unload everything first, so no stale running instance survives the wipe.
     for (const plugin of plugins) {
       try {
-        unloadPlugin(plugin)
+        await unloadPlugin(plugin)
       } catch (error) {
         console.error(error instanceof Error ? error.stack : error)
       }
-      dispatch(createPluginAddAction({ ...plugin, enabled: false }))
+      dispatch(
+        createPluginAddAction({ ...plugin, enabled: false, state: stateAfterUnload(plugin.state) }),
+      )
     }
 
     try {
@@ -571,7 +545,8 @@ class PluginManager extends EventEmitter {
 
   async enablePlugin(plugin: Plugin): Promise<void> {
     plugin = { ...plugin, enabled: true }
-    if (!plugin.isBroken) {
+    // A broken plugin is only marked enabled; reloadPlugin retries loading it.
+    if (plugin.state !== 'broken') {
       plugin = await enablePlugin(plugin)
     }
     config.set(`plugin.${plugin.id}.enable`, true)
@@ -584,9 +559,9 @@ class PluginManager extends EventEmitter {
     dispatch(createPluginAddAction(plugin))
   }
 
-  removePlugin(plugin: Plugin): void {
+  async removePlugin(plugin: Plugin): Promise<void> {
     try {
-      plugin = unloadPlugin(plugin)
+      await unloadPlugin(plugin)
     } catch (error) {
       console.error(error instanceof Error ? error.stack : error)
     }
@@ -596,7 +571,12 @@ class PluginManager extends EventEmitter {
   async reloadPlugin(plugin: Plugin): Promise<void> {
     try {
       await this.disablePlugin(plugin)
-      await this.enablePlugin({ ...plugin, isBroken: false })
+      // Retry a broken plugin: give it another load instead of keeping the failure.
+      const { loadError: _loadError, ...rest } = plugin
+      await this.enablePlugin({
+        ...rest,
+        state: plugin.state === 'broken' ? 'unloaded' : stateAfterUnload(plugin.state),
+      })
     } catch (error) {
       console.error(error instanceof Error ? error.stack : error)
     }

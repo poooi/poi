@@ -18,7 +18,7 @@ const mockPluginNodeModules = path.join(mockPluginPath, 'node_modules')
 const mockPluginStore: { plugins: Plugin[] } = { plugins: [] }
 
 vi.doMock('views/env', () => ({
-  config: { get: vi.fn((_key: string, fallback?: unknown) => fallback) },
+  config: { get: vi.fn((_key: string, fallback?: unknown) => fallback), set: vi.fn() },
   ROOT: process.cwd(),
   PLUGIN_PATH: mockPluginPath,
   PLUGIN_EXTRA_PATH: mockExtraPath,
@@ -44,6 +44,7 @@ vi.doMock('../utils', async () => {
     unloadPlugin: vi.fn((plugin: unknown) => plugin),
     readPlugin: vi.fn(),
     enablePlugin: vi.fn((plugin: unknown) => plugin),
+    disablePlugin: vi.fn(async (plugin: Plugin) => ({ ...plugin, enabled: false })),
     notifyFailed: vi.fn(),
   }
 })
@@ -98,15 +99,12 @@ const makePlugin = (packageName: string, overrides: Partial<Plugin> = {}): Plugi
   lastApiVer: '1.0.0',
   priority: 10000,
   enabled: true,
+  state: 'loaded',
   isExtra: false,
-  isInstalled: true,
-  isUpdating: false,
-  needRollback: false,
   isOutdated: false,
   displayIcon: null,
   displayName: packageName,
   timestamp: 1,
-  isRead: true,
   ...overrides,
 })
 
@@ -156,7 +154,7 @@ beforeEach(async () => {
   mockedEnable.mockReset()
   mockedNotify.mockReset()
   mockedFetch.mockClear()
-  mockedUnload.mockImplementation((plugin) => plugin)
+  mockedUnload.mockImplementation(async (plugin) => plugin)
   mockedEnable.mockImplementation(async (plugin) => plugin)
   mockedRead.mockImplementation(async (pluginPath: string) => {
     const baseName = path.basename(pluginPath)
@@ -182,7 +180,7 @@ describe('PluginManager isolated lifecycle', () => {
     mockPluginStore.plugins = [existing]
     const target = await createInstalledDirectory('poi-plugin-a')
     mockedStage.mockImplementation(async () => createStaged('poi-plugin-a', '2.0.0'))
-    mockedUnload.mockImplementation((plugin) => {
+    mockedUnload.mockImplementation(async (plugin) => {
       expect(fs.existsSync(path.join(target, 'old'))).toBe(true)
       return plugin
     })
@@ -260,7 +258,7 @@ describe('PluginManager isolated lifecycle', () => {
     expect(getStoredPlugin('poi-plugin-a')).toMatchObject({
       packageName: 'poi-plugin-a',
       enabled: false,
-      isBroken: true,
+      state: 'broken',
       isUpdating: false,
     })
   })
@@ -271,7 +269,7 @@ describe('PluginManager isolated lifecycle', () => {
     mockedEnable.mockResolvedValue(
       makePlugin('poi-plugin-a', {
         enabled: false,
-        isBroken: true,
+        state: 'broken',
         loadError: 'import exploded',
       }),
     )
@@ -284,7 +282,7 @@ describe('PluginManager isolated lifecycle', () => {
     expect(getStoredPlugin('poi-plugin-a')).toMatchObject({
       packageName: 'poi-plugin-a',
       enabled: false,
-      isBroken: true,
+      state: 'broken',
       isUpdating: false,
     })
   })
@@ -317,7 +315,7 @@ describe('PluginManager isolated lifecycle', () => {
     expect(getStoredPlugin('poi-plugin-a')).toMatchObject({
       packageName: 'poi-plugin-a',
       enabled: false,
-      isBroken: true,
+      state: 'broken',
       isUninstalling: false,
     })
   })
@@ -338,7 +336,7 @@ describe('PluginManager isolated lifecycle', () => {
     await fs.ensureDir(extraDir)
     await fs.writeFile(path.join(mockExtraPath, 'package.json'), '{}')
 
-    mockedUnload.mockImplementation((plugin) => {
+    mockedUnload.mockImplementation(async (plugin) => {
       expect(fs.existsSync(path.join(mockPluginNodeModules, plugin.packageName))).toBe(true)
       return plugin
     })
@@ -390,7 +388,7 @@ describe('PluginManager isolated lifecycle', () => {
     mockedEnable.mockResolvedValue(
       makePlugin('poi-plugin-broken', {
         enabled: false,
-        isBroken: true,
+        state: 'broken',
         loadError: 'startup import failed',
       }),
     )
@@ -404,7 +402,7 @@ describe('PluginManager isolated lifecycle', () => {
     expect(notified[0]).toMatchObject({
       packageName: 'poi-plugin-broken',
       enabled: false,
-      isBroken: true,
+      state: 'broken',
       loadError: 'startup import failed',
     })
   })
@@ -443,5 +441,38 @@ describe('PluginManager isolated lifecycle', () => {
       expect.stringContaining('poi-plugin-a'),
       expect.objectContaining({ type: 'info' }),
     )
+  })
+})
+
+describe('PluginManager plugin state', () => {
+  it('retries loading a broken plugin on reload', async () => {
+    const broken = makePlugin('poi-plugin-a', { state: 'broken', loadError: 'import exploded' })
+    mockPluginStore.plugins = [broken]
+
+    const manager = new PluginManager()
+    await manager.reloadPlugin(broken)
+
+    expect(mockedEnable).toHaveBeenCalledTimes(1)
+    const [retried] = mockedEnable.mock.calls[0]
+    expect(retried.state).toBe('unloaded')
+    expect(retried).not.toHaveProperty('loadError')
+  })
+
+  it('marks a plugin as uninstalling, then drops it', async () => {
+    const plugin = makePlugin('poi-plugin-a')
+    mockPluginStore.plugins = [plugin]
+    await createInstalledDirectory('poi-plugin-a')
+    const seen: Array<string | undefined> = []
+    mockDispatch.mockImplementation((action) => {
+      mockPluginStore.plugins = pluginsReducer(mockPluginStore.plugins, action)
+      seen.push(getStoredPlugin('poi-plugin-a')?.operation)
+      return action
+    })
+
+    const manager = new PluginManager()
+    await manager.uninstallPlugin(plugin)
+
+    expect(seen).toContain('uninstalling')
+    expect(getStoredPlugin('poi-plugin-a')).toBeUndefined()
   })
 })

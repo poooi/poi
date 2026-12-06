@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron'
 import type React from 'react'
 
+import type { PluginContext, PluginContextController } from './context'
 import type { Plugin } from './types'
 
 import { isRecord } from './types'
@@ -13,8 +14,10 @@ export interface PluginExports {
   reactClass?: React.ComponentType
   settingsClass?: React.ComponentType
   reducer?: unknown
-  pluginDidLoad?: () => void
-  pluginWillUnload?: () => void
+  /** Called once the plugin is set up; may be async. See `PluginContext`. */
+  pluginDidLoad?: (context: PluginContext) => unknown
+  /** Called before the plugin unloads; may be async. See `PluginContext`. */
+  pluginWillUnload?: (context: PluginContext) => unknown
   /** Exported by a plugin that opens itself instead of rendering in a tab. */
   handleClick?: () => void
   [key: string]: unknown
@@ -38,6 +41,8 @@ export interface PluginRuntime {
   windows: Set<BrowserWindow>
   /** Shows the plugin's own window, creating it first when needed. */
   open?: () => void
+  /** The context handed to the hooks; disposed of on unload. */
+  lifecycle?: PluginContextController
 }
 
 const runtimes = new Map<string, PluginRuntime>()
