@@ -33,21 +33,19 @@ export const slotitemsDataSelectorFactory = memoizeId(
         }
       },
     ),
-  { domain: 'ships', clearOn: ['equips'] },
+  { domain: 'ships' },
 )
 
-export const landbaseSlotitemsDataSelectorFactory = memoizeId(
-  (landbaseId: number) =>
-    createSelector(
-      [landbaseSelectorFactory(landbaseId), landbaseEquipDataSelectorFactory(landbaseId)],
-      (landbase, equipsData) => ({
-        api_maxeq: (landbase?.api_plane_info ?? []).map((l) => l.api_max_count),
-        api_cond: (landbase?.api_plane_info ?? []).map((l) => l.api_cond),
-        api_state: (landbase?.api_plane_info ?? []).map((l) => l.api_state),
-        equipsData,
-      }),
-    ),
-  { clearOn: ['equips'] },
+export const landbaseSlotitemsDataSelectorFactory = memoizeId((landbaseId: number) =>
+  createSelector(
+    [landbaseSelectorFactory(landbaseId), landbaseEquipDataSelectorFactory(landbaseId)],
+    (landbase, equipsData) => ({
+      api_maxeq: (landbase?.api_plane_info ?? []).map((l) => l.api_max_count),
+      api_cond: (landbase?.api_plane_info ?? []).map((l) => l.api_cond),
+      api_state: (landbase?.api_plane_info ?? []).map((l) => l.api_state),
+      equipsData,
+    }),
+  ),
 )
 
 export const shipRowDataSelectorFactory = memoizeId(
@@ -106,20 +104,16 @@ export const miniShipRowDataSelectorFactory = memoizeId(
   { domain: 'ships' },
 )
 
-export const squadSelectorFactory = memoizeId(
-  (squadId: number) =>
-    createSelector(
-      [landbaseSelectorFactory(squadId), landbaseEquipDataSelectorFactory(squadId)],
-      (landbase, equipsData) => ({ landbase, equipsData }),
-    ),
-  { clearOn: ['equips'] },
+export const squadSelectorFactory = memoizeId((squadId: number) =>
+  createSelector(
+    [landbaseSelectorFactory(squadId), landbaseEquipDataSelectorFactory(squadId)],
+    (landbase, equipsData) => ({ landbase, equipsData }),
+  ),
 )
 
-export const miniSquadSelectorFactory = memoizeId(
-  (squadId: number) =>
-    createSelector(
-      [landbaseSelectorFactory(squadId), landbaseEquipDataSelectorFactory(squadId)],
-      (landbase, equipsData) => ({ landbase, equipsData, squadId }),
-    ),
-  { clearOn: ['equips'] },
+export const miniSquadSelectorFactory = memoizeId((squadId: number) =>
+  createSelector(
+    [landbaseSelectorFactory(squadId), landbaseEquipDataSelectorFactory(squadId)],
+    (landbase, equipsData) => ({ landbase, equipsData, squadId }),
+  ),
 )

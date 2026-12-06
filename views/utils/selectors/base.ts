@@ -91,8 +91,6 @@ interface MemoizeIdOptions {
   maxSize?: number
   /** Cache keys are live ids in this domain and are dropped when ids leave it. */
   domain?: IdCacheDomain
-  /** Results may contain records from these domains, so a full snapshot clears the cache. */
-  clearOn?: readonly IdCacheDomain[]
 }
 
 const idSelectorCachePruners: Array<
@@ -104,22 +102,20 @@ export function memoizeId<Id extends number | string, T>(
   options: number | MemoizeIdOptions = {},
 ): (id: Id) => T {
   const normalized = typeof options === 'number' ? { maxSize: options } : options
-  const { maxSize = ID_SELECTOR_CACHE_LIMIT, domain, clearOn = [] } = normalized
+  const { maxSize = ID_SELECTOR_CACHE_LIMIT, domain } = normalized
   const cache = new Map<Id, { value: T }>()
   let capacity = maxSize
-  if (domain || clearOn.length > 0) {
+  if (domain) {
     idSelectorCachePruners.push((live) => {
-      const liveIds = domain ? live[domain] : undefined
-      if (liveIds) {
-        for (const id of cache.keys()) {
-          if (typeof id !== 'number' || !liveIds.has(id)) cache.delete(id)
-        }
-        // Fit the observed live roster plus room for ids added before the next
-        // snapshot. The cache stays bounded, but a >2048-item profile is not
-        // forced to thrash its in-service entries.
-        capacity = Math.max(capacity, liveIds.size + Math.max(64, Math.ceil(liveIds.size / 4)))
+      const liveIds = live[domain]
+      if (!liveIds) return
+      for (const id of cache.keys()) {
+        if (typeof id !== 'number' || !liveIds.has(id)) cache.delete(id)
       }
-      if (clearOn.some((candidate) => live[candidate])) cache.clear()
+      // Fit the observed live roster plus room for ids added before the next
+      // snapshot. The cache stays bounded, but a >2048-item profile is not
+      // forced to thrash its in-service entries.
+      capacity = Math.max(capacity, liveIds.size + Math.max(64, Math.ceil(liveIds.size / 4)))
     })
   }
   return (id: Id): T => {
@@ -145,9 +141,6 @@ export function memoizeId<Id extends number | string, T>(
  * releases their `createSelector` result (which reselect keeps in a strong
  * `lastResult` slot) as soon as a full snapshot / destroy response arrives,
  * instead of waiting for the LRU bound.
- *
- * `clearOn` handles selectors keyed by a stable id (fleet, land base) whose
- * output still embeds records from a churned domain.
  */
 export function pruneIdSelectorCaches(live: {
   ships?: ReadonlySet<number>

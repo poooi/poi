@@ -201,41 +201,35 @@ const CountdownLabel = memo(
 )
 CountdownLabel.displayName = 'CountdownLabel'
 
-const tykuSelectorFactory = memoizeId(
-  (fleetId: number) =>
-    createSelector(fleetShipsEquipDataWithEscapeSelectorFactory(fleetId), (equipsData = []) =>
-      getTyku(equipsData),
-    ),
-  { clearOn: ['equips'] },
+const tykuSelectorFactory = memoizeId((fleetId: number) =>
+  createSelector(fleetShipsEquipDataWithEscapeSelectorFactory(fleetId), (equipsData = []) =>
+    getTyku(equipsData),
+  ),
 )
 
 const admiralLevelSelector = createSelector(basicSelector, (basic) => basic?.api_level ?? 1)
 
-const sakuSelectorFactory = memoizeId(
-  (fleetId: number) =>
-    createSelector(
-      [
-        fleetShipsDataWithEscapeSelectorFactory(fleetId),
-        fleetShipsEquipDataWithEscapeSelectorFactory(fleetId),
-        admiralLevelSelector,
-        fleetSlotCountSelectorFactory(fleetId),
-      ],
-      (shipsData = [], equipsData = [], admiralLevel, slotCount) => ({
-        saku33: getSaku33(shipsData, equipsData, admiralLevel, 1.0, slotCount),
-        saku33x2: getSaku33(shipsData, equipsData, admiralLevel, 2.0, slotCount),
-        saku33x3: getSaku33(shipsData, equipsData, admiralLevel, 3.0, slotCount),
-        saku33x4: getSaku33(shipsData, equipsData, admiralLevel, 4.0, slotCount),
-      }),
-    ),
-  { clearOn: ['ships', 'equips'] },
+const sakuSelectorFactory = memoizeId((fleetId: number) =>
+  createSelector(
+    [
+      fleetShipsDataWithEscapeSelectorFactory(fleetId),
+      fleetShipsEquipDataWithEscapeSelectorFactory(fleetId),
+      admiralLevelSelector,
+      fleetSlotCountSelectorFactory(fleetId),
+    ],
+    (shipsData = [], equipsData = [], admiralLevel, slotCount) => ({
+      saku33: getSaku33(shipsData, equipsData, admiralLevel, 1.0, slotCount),
+      saku33x2: getSaku33(shipsData, equipsData, admiralLevel, 2.0, slotCount),
+      saku33x3: getSaku33(shipsData, equipsData, admiralLevel, 3.0, slotCount),
+      saku33x4: getSaku33(shipsData, equipsData, admiralLevel, 4.0, slotCount),
+    }),
+  ),
 )
 
-const speedSelectorFactory = memoizeId(
-  (fleetId: number) =>
-    createSelector(fleetShipsDataWithEscapeSelectorFactory(fleetId), (shipsData = []) =>
-      getFleetSpeed(shipsData),
-    ),
-  { clearOn: ['ships'] },
+const speedSelectorFactory = memoizeId((fleetId: number) =>
+  createSelector(fleetShipsDataWithEscapeSelectorFactory(fleetId), (shipsData = []) =>
+    getFleetSpeed(shipsData),
+  ),
 )
 
 // > 0 once the 1st and 2nd fleet are joined into a combined fleet
@@ -356,49 +350,47 @@ const combinedStatSelector = createSelector(
   }),
 )
 
-const fleetStatSelectorFactory = memoizeId(
-  (fleetId: number) =>
-    createSelector(
-      [
-        fleetInBattleSelectorFactory(fleetId),
-        fleetInExpeditionSelectorFactory(fleetId),
-        fleetShipsDataSelectorFactory(fleetId),
-        fleetNameSelectorFactory(fleetId),
-        condTickSelector,
-        fleetExpeditionSelectorFactory(fleetId),
-        tykuSelectorFactory(fleetId),
-        sakuSelectorFactory(fleetId),
-        speedSelectorFactory(fleetId),
-        configSelector,
-        miscSelector,
-      ],
-      (
-        inBattle,
-        inExpedition,
-        shipsData,
-        fleetName,
-        condTick,
-        expedition,
-        tyku,
-        saku,
-        fleetSpeed,
-        cfg,
-        { canNotify },
-      ) => ({
-        inExpedition,
-        inBattle,
-        shipsData,
-        fleetName,
-        condTick,
-        expeditionEndTime: expedition[2] as number | undefined,
-        tyku,
-        saku,
-        fleetSpeed,
-        condTarget: cfg?.poi?.notify?.morale?.value ?? 49,
-        canNotify,
-      }),
-    ),
-  { clearOn: ['ships', 'equips'] },
+const fleetStatSelectorFactory = memoizeId((fleetId: number) =>
+  createSelector(
+    [
+      fleetInBattleSelectorFactory(fleetId),
+      fleetInExpeditionSelectorFactory(fleetId),
+      fleetShipsDataSelectorFactory(fleetId),
+      fleetNameSelectorFactory(fleetId),
+      condTickSelector,
+      fleetExpeditionSelectorFactory(fleetId),
+      tykuSelectorFactory(fleetId),
+      sakuSelectorFactory(fleetId),
+      speedSelectorFactory(fleetId),
+      configSelector,
+      miscSelector,
+    ],
+    (
+      inBattle,
+      inExpedition,
+      shipsData,
+      fleetName,
+      condTick,
+      expedition,
+      tyku,
+      saku,
+      fleetSpeed,
+      cfg,
+      { canNotify },
+    ) => ({
+      inExpedition,
+      inBattle,
+      shipsData,
+      fleetName,
+      condTick,
+      expeditionEndTime: expedition[2] as number | undefined,
+      tyku,
+      saku,
+      fleetSpeed,
+      condTarget: cfg?.poi?.notify?.morale?.value ?? 49,
+      canNotify,
+    }),
+  ),
 )
 
 interface FleetStatProps {

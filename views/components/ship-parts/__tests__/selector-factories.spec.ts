@@ -55,6 +55,43 @@ const sortie = {
 
 const gc = (globalThis as { gc?: () => void }).gc
 
+describe('component selector freshness', () => {
+  it('reflects equipment changes for a live row without a whole-cache clear', () => {
+    const shipId = 9301
+    const equipId = 9301
+    const ship = makeShip(shipId)
+    const equip = makeEquip(equipId)
+    const ships: ShipsState = { [shipId]: ship }
+    const stateWithEquip = {
+      info: { ships, equips: { [equipId]: equip }, fleets: [] as FleetsState },
+      const: constState,
+      sortie,
+    }
+
+    const selector = slotitemsDataSelectorFactory(shipId)
+    const before = selector(stateWithEquip)
+    expect(before.equipsData?.[0]?.[0]).toBe(equip)
+
+    // The reducers replace the equipment record, so reselect sees a new input
+    // and the live row refreshes without recreating its selector.
+    const changed = { ...equip, api_level: 3 }
+    const after = selector({
+      ...stateWithEquip,
+      info: { ...stateWithEquip.info, equips: { [equipId]: changed } },
+    })
+    expect(after).not.toBe(before)
+    expect(after.equipsData?.[0]?.[0]).toBe(changed)
+
+    const removed = selector({
+      ...stateWithEquip,
+      info: { ...stateWithEquip.info, equips: {} },
+    })
+    expect(removed.equipsData?.[0]).toBeUndefined()
+    // The row is still live, so its selector stays memoized.
+    expect(slotitemsDataSelectorFactory(shipId)).toBe(selector)
+  })
+})
+
 async function collect() {
   // Don't dereference in the loop: a live `deref()` result would keep the
   // target strongly reachable into the next GC cycle.

@@ -179,32 +179,30 @@ export const shipEquipDataSelectorFactory = memoizeId(
               ),
       ),
     ),
-  { domain: 'ships', clearOn: ['equips'] },
+  { domain: 'ships' },
 )
 
-export const landbaseEquipDataSelectorFactory = memoizeId(
-  (landbaseId: number) =>
-    arrayResultWrapper(
-      createSelector(
-        [
-          (state: LandbaseEquipDataState) => state.info.equips,
-          (state: LandbaseEquipDataState) => state.const.$equips,
-          landbaseSlotnumSelectorFactory(landbaseId),
-          landbaseEquipsIdSelectorFactory(landbaseId),
-          landbaseOnSlotSelectorFactory(landbaseId),
-        ],
-        (equips, $equips, slotnum, landbaseEquipsId, onslots) =>
-          !Array.isArray(landbaseEquipsId)
-            ? undefined
-            : effectiveEquips(
-                zip(landbaseEquipsId, onslots).map(([equipId, onslot]) =>
-                  !equipId || equipId <= 0
-                    ? undefined
-                    : modifiedEquipDataSelectorFactory(equipId)(equips, $equips, onslot),
-                ),
-                slotnum,
+export const landbaseEquipDataSelectorFactory = memoizeId((landbaseId: number) =>
+  arrayResultWrapper(
+    createSelector(
+      [
+        (state: LandbaseEquipDataState) => state.info.equips,
+        (state: LandbaseEquipDataState) => state.const.$equips,
+        landbaseSlotnumSelectorFactory(landbaseId),
+        landbaseEquipsIdSelectorFactory(landbaseId),
+        landbaseOnSlotSelectorFactory(landbaseId),
+      ],
+      (equips, $equips, slotnum, landbaseEquipsId, onslots) =>
+        !Array.isArray(landbaseEquipsId)
+          ? undefined
+          : effectiveEquips(
+              zip(landbaseEquipsId, onslots).map(([equipId, onslot]) =>
+                !equipId || equipId <= 0
+                  ? undefined
+                  : modifiedEquipDataSelectorFactory(equipId)(equips, $equips, onslot),
               ),
-      ),
+              slotnum,
+            ),
     ),
-  { clearOn: ['equips'] },
+  ),
 )

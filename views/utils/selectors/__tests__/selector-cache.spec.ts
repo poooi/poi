@@ -223,7 +223,7 @@ describe('primitive id factories', () => {
     )
   })
 
-  it('keeps a live equipment roster beyond the default LRU size after pruning', () => {
+  it('keeps live equipment selector and result identities after pruning', () => {
     const count = ID_SELECTOR_CACHE_LIMIT + 552 // >2048 equipped items
     const base = 200_000
     const live = new Set<number>()
@@ -239,27 +239,104 @@ describe('primitive id factories', () => {
 
     // Live-set pruning raises capacity to fit the observed roster.
     pruneIdSelectorCaches({ equips: live })
-    for (const id of live) equipDataSelectorFactory(id)(state)
 
-    const first = equipDataSelectorFactory(base)
-    equipDataSelectorFactory(base + count - 1)(state)
-    expect(equipDataSelectorFactory(base)).toBe(first)
-    expect(first(state)?.[0]?.api_id).toBe(base)
+    const entries = [...live].map((id) => {
+      const selector = equipDataSelectorFactory(id)
+      return { id, selector, result: selector(state) }
+    })
+
+    // Every live selector and its result survives the refill and a re-read.
+    for (const { id, selector, result } of entries) {
+      const current = equipDataSelectorFactory(id)
+      expect(current).toBe(selector)
+      expect(current(state)).toBe(result)
+      expect(result?.[0]?.api_id).toBe(id)
+    }
   })
 
-  it('clears cross-domain selectors when equipment leaves the roster', () => {
+  it('prunes dead ids in the snapshot domain and leaves other domains intact', () => {
     const shipId = 8101
+    const deadEquipId = 8101
+    const liveEquipId = 8102
+    const ships: ShipsState = { [shipId]: makeShip(shipId) }
+    const equips: EquipsState = {
+      [deadEquipId]: makeEquip(deadEquipId),
+      [liveEquipId]: makeEquip(liveEquipId),
+    }
+    const state = { info: { ships, equips }, const: constState }
+
     const shipEquipBefore = shipEquipDataSelectorFactory(shipId)
-    const landbaseEquipBefore = landbaseEquipDataSelectorFactory(0)
-    const shipBefore = shipDataSelectorFactory(shipId)
+    const liveEquipBefore = equipDataSelectorFactory(liveEquipId)
+    const deadEquipBefore = equipDataSelectorFactory(deadEquipId)
+    shipEquipBefore(state)
+    liveEquipBefore(state)
+    deadEquipBefore(state)
 
-    pruneIdSelectorCaches({ equips: new Set([1]) })
+    pruneIdSelectorCaches({ equips: new Set([liveEquipId]) })
 
-    // Selectors keyed by a stable id can still embed removed equipment.
-    expect(shipEquipDataSelectorFactory(shipId)).not.toBe(shipEquipBefore)
-    expect(landbaseEquipDataSelectorFactory(0)).not.toBe(landbaseEquipBefore)
-    // Ship-only selectors are untouched by an equipment snapshot.
-    expect(shipDataSelectorFactory(shipId)).toBe(shipBefore)
+    // Equip-keyed caches drop the removed id and keep the live one.
+    expect(equipDataSelectorFactory(deadEquipId)).not.toBe(deadEquipBefore)
+    expect(equipDataSelectorFactory(liveEquipId)).toBe(liveEquipBefore)
+    // Ship-keyed selectors are outside the equip domain and are not cleared.
+    expect(shipEquipDataSelectorFactory(shipId)).toBe(shipEquipBefore)
+  })
+
+  it('returns fresh equipment data without a whole-cache clear', () => {
+    const shipId = 8201
+    const equipId = 8201
+    // @ts-expect-error partial Ship: only the fields read by the selector matter
+    const ship: Ship = {
+      api_id: shipId,
+      api_ship_id: 1,
+      api_slotnum: 1,
+      api_slot: [equipId, -1, -1, -1, -1],
+      api_slot_ex: -1,
+      api_onslot: [1, 0, 0, 0, 0],
+    }
+    const ships: ShipsState = { [shipId]: ship }
+    const equip = makeEquip(equipId)
+    const selector = shipEquipDataSelectorFactory(shipId)
+
+    const before = selector({
+      info: { ships, equips: { [equipId]: equip } },
+      const: constState,
+    })
+    expect(before?.[0]?.[0]).toBe(equip)
+
+    const changed = { ...equip, api_level: 1 }
+    const after = selector({
+      info: { ships, equips: { [equipId]: changed } },
+      const: constState,
+    })
+    expect(after).not.toBe(before)
+    expect(after?.[0]?.[0]).toBe(changed)
+
+    const removed = selector({ info: { ships, equips: {} }, const: constState })
+    expect(removed?.[0]).toBeUndefined()
+    // A live ship keeps its selector; freshness comes from reselect's inputs.
+    expect(shipEquipDataSelectorFactory(shipId)).toBe(selector)
+  })
+
+  it('returns fresh landbase equipment data without a whole-cache clear', () => {
+    const equipId = 8301
+    const equips: EquipsState = { [equipId]: makeEquip(equipId) }
+    const bases = airbase(equipId)
+    const selector = landbaseEquipDataSelectorFactory(0)
+
+    const before = selector({ info: { airbase: bases, equips }, const: constState })
+    expect(before?.[0]?.[0]?.api_id).toBe(equipId)
+
+    const changed = { ...equips[equipId], api_level: 1 }
+    const after = selector({
+      info: { airbase: bases, equips: { [equipId]: changed } },
+      const: constState,
+    })
+    expect(after).not.toBe(before)
+    expect(after?.[0]?.[0]).toBe(changed)
+
+    const removed = selector({ info: { airbase: bases, equips: {} }, const: constState })
+    expect(removed?.[0]).toBeUndefined()
+    expect(landbaseEquipDataSelectorFactory(0)).toBe(selector)
   })
 })
 
