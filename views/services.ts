@@ -27,16 +27,17 @@ import './services/sortie-unused-slot-check'
 import './services/event-sortie-check'
 import './services/battle-notify'
 import './services/window-pin'
-// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
-// the manager has to be initialized here instead of as a side effect of loading
-// that page. Its `dom-ready` hook must be registered before that event fires.
-import './services/plugin-manager'
 import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 
 import { isEqual } from 'lodash'
 import { createServerReadyAction } from 'views/redux/actions'
 
 import { startDownloadProgressService } from './services/download-progress'
+// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
+// the manager has to be initialized during startup. Its `dom-ready` hook must
+// be registered before that event fires; discovery stays ahead of the
+// `startPluginAutoUpdateService()` call below.
+import './services/plugin-manager'
 import { startPluginAutoUpdateService } from './services/plugin-auto-update'
 import { startSettingsConfigEvents } from './services/settings-config-events'
 import { gameRefreshPage, gameRefreshPageIgnoringCache, gameReload } from './services/utils'
