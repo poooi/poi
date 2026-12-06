@@ -453,23 +453,24 @@ const SNAPSHOT_EXPRESSION = `(() => {
       const state = getStore()
       const plugins = Array.isArray(state.plugins) ? state.plugins : []
       const cacheValue = localStorage.getItem('_storeCache')
-      const fs = require('node:fs')
-      const path = require('node:path')
-      const remote = require('@electron/remote')
-      const appDataPath = String(remote.getGlobal('APPDATA_PATH'))
-      const shardRoot = path.join(appDataPath, 'store-cache')
-      const shardBytes = {}
-      for (const shard of ['const', 'info', 'fcd', 'wctf']) {
-        try {
-          shardBytes[shard] = fs.statSync(path.join(shardRoot, shard + '.json')).size
-        } catch (error) {}
-      }
-      const legacyBytes =
-        cacheValue == null
+      const bytesOf = (value) =>
+        value == null
           ? 0
           : typeof Buffer !== 'undefined'
-            ? Buffer.byteLength(cacheValue, 'utf8')
-            : cacheValue.length * 2
+            ? Buffer.byteLength(value, 'utf8')
+            : value.length * 2
+      const sliceBytes = {}
+      const sliceUnits = {}
+      for (const shard of ['const', 'info', 'fcd', 'wctf']) {
+        try {
+          const value = localStorage.getItem('_storeCache.' + shard)
+          if (value != null) {
+            sliceBytes[shard] = bytesOf(value)
+            sliceUnits[shard] = value.length
+          }
+        } catch (error) {}
+      }
+      const legacyBytes = bytesOf(cacheValue)
       result.store = {
         constShips: Object.keys(state.const?.$ships ?? {}).length,
         constEquips: Object.keys(state.const?.$equips ?? {}).length,
@@ -487,8 +488,9 @@ const SNAPSHOT_EXPRESSION = `(() => {
           windowMode: Boolean(plugin.windowMode),
         })),
         legacyBytes,
-        shardBytes,
-        shardsPresent: Object.keys(shardBytes),
+        sliceBytes,
+        sliceUnits,
+        slicesPresent: Object.keys(sliceBytes),
       }
     } catch (error) {
       result.store = { error: String(error && error.stack || error) }
@@ -637,7 +639,7 @@ async function snapshotTargets({ port, mainCdp, collectGarbage = false, timeoutM
         const storage = summarizeStoreCacheStorage(snapshot.store)
         snapshot.store.storeCacheBytes = storage.storeCacheBytes
         snapshot.store.storageMode = storage.storageMode
-        snapshot.store.shardTotalBytes = storage.shardTotalBytes
+        snapshot.store.sliceTotalBytes = storage.sliceTotalBytes
       }
       const targetEndedAt = performance.now()
       const isMain = Boolean(targetIsMain || snapshot?.isMain === true)
@@ -1505,15 +1507,15 @@ function verifyStoreCacheStorage(snapshot, scenario, label) {
     throw new Error(`Cannot read store cache storage in ${label}: ${store?.error ?? 'no snapshot'}`)
   }
   const storage = summarizeStoreCacheStorage(store)
+  // A paired run may include an older released build that still uses one key.
   if (storage.storageMode === 'legacy') {
-    // The previous release still stores the cache in one localStorage key.
     return
   }
-  if (storage.storageMode !== 'shards') {
+  if (storage.storageMode !== 'slices') {
     throw new Error(
-      `S2/S4 ${label} has an incomplete sharded store cache after migration: ${JSON.stringify({
+      `S2/S4 ${label} has an incomplete store cache after migration: ${JSON.stringify({
         storageMode: storage.storageMode,
-        shardBytes: store.shardBytes,
+        sliceBytes: store.sliceBytes,
         legacyBytes: store.legacyBytes,
       })}`,
     )
@@ -1639,13 +1641,9 @@ async function runS4Dispatch(cdp, fixture, options) {
   const dispatch = await cdp.evaluate(
     `(async () => {
       const fs = require('node:fs')
-      const fsp = require('node:fs/promises')
-      const path = require('node:path')
-      const remote = require('@electron/remote')
-      const appDataPath = String(remote.getGlobal('APPDATA_PATH'))
-      const shardRoot = path.join(appDataPath, 'store-cache')
-      const shardNames = ['const', 'info', 'fcd', 'wctf']
-      const shardMode = shardNames.every((shard) => fs.existsSync(path.join(shardRoot, shard + '.json')))
+      const sliceNames = ['const', 'info', 'fcd', 'wctf']
+      const slicePrefix = '_storeCache.'
+      const sliceMode = sliceNames.every((shard) => localStorage.getItem(slicePrefix + shard) != null)
       const modulePaths = Object.keys(require.cache)
       const resident = (suffix) => modulePaths.find((item) => item.split('\\\\').join('/').endsWith(suffix))
       const { dispatch, getStore } = require(resident('/views/redux/create-store.js') || resident('/views/redux/create-store.ts'))
@@ -1665,49 +1663,19 @@ async function runS4Dispatch(cdp, fixture, options) {
         observer.observe({ entryTypes: ['longtask'] })
       } catch (error) {}
       const writes = []
-      const shardWrites = []
+      const sliceWrites = []
       const serializations = []
       const bytesOf = (data) => {
         if (typeof data === 'string') return Buffer.byteLength(data)
         if (data && typeof data.byteLength === 'number') return data.byteLength
         return 0
       }
-      const recordShardWrite = (method, file, data, ms, sync) => {
-        const match = /^(const|info|fcd|wctf)[.]json(?:[.]|$)/.exec(path.basename(String(file)))
-        if (!match) return
-        shardWrites.push({
-          shard: match[1],
-          method,
-          bytes: bytesOf(data),
-          ms,
-          sync,
-          at: performance.now(),
-        })
-      }
-      const originalWriteFile = fsp.writeFile
-      fsp.writeFile = async function (file, data, ...rest) {
-        const begin = performance.now()
-        try {
-          return await originalWriteFile.call(this, file, data, ...rest)
-        } finally {
-          recordShardWrite('writeFile', file, data, performance.now() - begin, false)
-        }
-      }
-      const originalWriteFileSync = fs.writeFileSync
-      fs.writeFileSync = function (file, data, ...rest) {
-        const begin = performance.now()
-        try {
-          return originalWriteFileSync.call(this, file, data, ...rest)
-        } finally {
-          recordShardWrite('writeFileSync', file, data, performance.now() - begin, true)
-        }
-      }
       const originalStringify = JSON.stringify
       JSON.stringify = function (value, ...rest) {
         const begin = performance.now()
         const text = originalStringify.call(this, value, ...rest)
         const elapsed = performance.now() - begin
-        // The monolithic legacy cache is several MiB; a single info shard is
+        // The monolithic legacy cache is several MiB; a single info slice is
         // only a few hundred KiB, so do not reuse the old 1 MB threshold.
         if (typeof text === 'string' && text.length > 100000) {
           serializations.push({
@@ -1721,16 +1689,28 @@ async function runS4Dispatch(cdp, fixture, options) {
       const proto = Object.getPrototypeOf(localStorage)
       const originalSet = proto.setItem
       proto.setItem = function (key, value) {
-        if (key !== '_storeCache') return originalSet.apply(this, arguments)
+        const name = String(key)
+        const slice = name.startsWith(slicePrefix) ? name.slice(slicePrefix.length) : null
+        if (name !== '_storeCache' && !sliceNames.includes(slice)) {
+          return originalSet.apply(this, arguments)
+        }
         const begin = performance.now()
         try {
           return originalSet.apply(this, arguments)
         } finally {
-          writes.push({
-            ms: performance.now() - begin,
-            utf16Units: String(value).length,
-            at: performance.now(),
-          })
+          const elapsed = performance.now() - begin
+          const utf16Units = String(value).length
+          if (name === '_storeCache') {
+            writes.push({ ms: elapsed, utf16Units, at: performance.now() })
+          } else {
+            sliceWrites.push({
+              slice,
+              ms: elapsed,
+              bytes: bytesOf(String(value)),
+              utf16Units,
+              at: performance.now(),
+            })
+          }
         }
       }
       const steps = [
@@ -1770,14 +1750,12 @@ async function runS4Dispatch(cdp, fixture, options) {
           endAt: performance.now(),
           durationMs: performance.now() - batchStart,
           writesSoFar: writes.length,
-          shardWritesSoFar: shardWrites.length,
+          sliceWritesSoFar: sliceWrites.length,
           ...counts(),
         })
       }
       proto.setItem = originalSet
       JSON.stringify = originalStringify
-      fsp.writeFile = originalWriteFile
-      fs.writeFileSync = originalWriteFileSync
       try { observer?.disconnect() } catch (error) {}
       const sorted = [...times].sort((a, b) => a - b)
       const at = (fraction) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))] ?? null
@@ -1788,8 +1766,8 @@ async function runS4Dispatch(cdp, fixture, options) {
         dispatchMaxMs: sorted.length ? sorted[sorted.length - 1] : null,
         longTasks,
         writes,
-        shardWrites,
-        shardMode,
+        sliceWrites,
+        sliceMode,
         serializations,
         storeSeries,
         batches,
@@ -1810,54 +1788,54 @@ async function runS4Dispatch(cdp, fixture, options) {
       )}`,
     )
   }
-  const shardMode = dispatch?.shardMode === true
+  const sliceMode = dispatch?.sliceMode === true
   const writesByBatch = (dispatch?.batches ?? []).map(
     (batch) =>
       (dispatch?.writes ?? []).filter(
         (write) => write.at >= batch.startAt && write.at <= batch.endAt,
       ).length,
   )
-  const shardWritesByBatch = (dispatch?.batches ?? []).map(
+  const sliceWritesByBatch = (dispatch?.batches ?? []).map(
     (batch) =>
-      (dispatch?.shardWrites ?? []).filter(
+      (dispatch?.sliceWrites ?? []).filter(
         (write) => write.at >= batch.startAt && write.at <= batch.endAt,
       ).length,
   )
   dispatch.writesByBatch = writesByBatch
-  dispatch.shardWritesByBatch = shardWritesByBatch
-  if (shardMode) {
+  dispatch.sliceWritesByBatch = sliceWritesByBatch
+  if (sliceMode) {
     if ((dispatch?.writes ?? []).length > 0) {
       throw new Error(
-        `S4 sharded store cache still wrote the legacy localStorage key: ${JSON.stringify(dispatch?.writes)}`,
+        `S4 sliced store cache still wrote the legacy localStorage key: ${JSON.stringify(dispatch?.writes)}`,
       )
     }
-    if (shardWritesByBatch.some((count) => count < 1)) {
+    if (sliceWritesByBatch.some((count) => count < 1)) {
       throw new Error(
-        `S4 shards were not persisted once per dispatch batch: ${JSON.stringify({
-          shardWritesByBatch,
-          shardWrites: dispatch?.shardWrites,
+        `S4 slices were not persisted once per dispatch batch: ${JSON.stringify({
+          sliceWritesByBatch,
+          sliceWrites: dispatch?.sliceWrites,
           batches: dispatch?.batches,
         })}`,
       )
     }
-    const dirtyShards = new Set((dispatch?.shardWrites ?? []).map((write) => write.shard))
-    if (dirtyShards.size !== 1 || !dirtyShards.has('info')) {
+    const dirtySlices = new Set((dispatch?.sliceWrites ?? []).map((write) => write.slice))
+    if (dirtySlices.size !== 1 || !dirtySlices.has('info')) {
       throw new Error(
-        `S4 persisted non-info shards during gameplay: ${JSON.stringify({
-          dirtyShards: [...dirtyShards],
-          shardWrites: dispatch?.shardWrites,
+        `S4 persisted non-info slices during gameplay: ${JSON.stringify({
+          dirtySlices: [...dirtySlices],
+          sliceWrites: dispatch?.sliceWrites,
         })}`,
       )
     }
-    if (Math.max(0, ...(dispatch?.shardWrites ?? []).map((write) => write.bytes)) < 100000) {
+    if (Math.max(0, ...(dispatch?.sliceWrites ?? []).map((write) => write.utf16Units)) < 100000) {
       throw new Error(
-        `S4 shard writes did not contain a large info payload: ${JSON.stringify(
-          dispatch?.shardWrites,
+        `S4 slice writes did not contain a large info payload: ${JSON.stringify(
+          dispatch?.sliceWrites,
         )}`,
       )
     }
     if ((dispatch?.serializations ?? []).length === 0) {
-      throw new Error('S4 sharded store cache recorded no large JSON serialization')
+      throw new Error('S4 sliced store cache recorded no large JSON serialization')
     }
   } else if (writesByBatch.some((count) => count < 1)) {
     throw new Error(
@@ -2139,23 +2117,27 @@ function buildRecordMetrics(record) {
     metrics['s4.dispatchMaxMs'] = dispatch.dispatchMaxMs
     metrics['s4.longTaskCount'] = dispatch.longTasks.length
     metrics['s4.longTaskMaxMs'] = Math.max(0, ...dispatch.longTasks.map((task) => task.duration))
-    metrics['s4.storageMode'] = dispatch.shardMode === true ? 'shards' : 'legacy'
-    metrics['s4.shardedStoreCache'] = dispatch.shardMode === true ? 1 : 0
+    metrics['s4.storageMode'] = dispatch.sliceMode ? 'slices' : 'legacy'
+    metrics['s4.slicedStoreCache'] = dispatch.sliceMode === true ? 1 : 0
     metrics['s4.storageWriteCount'] = dispatch.writes.length
     metrics['s4.storageWriteMaxMs'] = Math.max(0, ...dispatch.writes.map((write) => write.ms))
     metrics['s4.storageWriteUtf16Units'] = Math.max(
       0,
       ...dispatch.writes.map((write) => write.utf16Units),
     )
-    const shardWrites = dispatch.shardWrites ?? []
-    metrics['s4.shardWriteCount'] = shardWrites.length
-    metrics['s4.shardWriteMaxMs'] = Math.max(0, ...shardWrites.map((write) => write.ms))
-    metrics['s4.shardWriteTotalBytes'] = shardWrites.reduce(
+    const sliceWrites = dispatch.sliceWrites ?? []
+    metrics['s4.sliceWriteCount'] = sliceWrites.length
+    metrics['s4.sliceWriteMaxMs'] = Math.max(0, ...sliceWrites.map((write) => write.ms))
+    metrics['s4.sliceWriteTotalBytes'] = sliceWrites.reduce(
       (sum, write) => sum + (write.bytes ?? 0),
       0,
     )
-    metrics['s4.shardWriteMaxBytes'] = Math.max(0, ...shardWrites.map((write) => write.bytes))
-    metrics['s4.shardWriteKinds'] = [...new Set(shardWrites.map((write) => write.shard))].sort()
+    metrics['s4.sliceWriteMaxBytes'] = Math.max(0, ...sliceWrites.map((write) => write.bytes))
+    metrics['s4.sliceWriteMaxUtf16Units'] = Math.max(
+      0,
+      ...sliceWrites.map((write) => write.utf16Units),
+    )
+    metrics['s4.sliceWriteKinds'] = [...new Set(sliceWrites.map((write) => write.slice))].sort()
     metrics['s4.serializeCount'] = (dispatch.serializations ?? []).length
     metrics['s4.serializeMaxMs'] = Math.max(
       0,
@@ -2165,7 +2147,7 @@ function buildRecordMetrics(record) {
       0,
       ...(dispatch.serializations ?? []).map((item) => item.utf16Units),
     )
-    const writeBatches = dispatch.shardMode ? dispatch.shardWritesByBatch : dispatch.writesByBatch
+    const writeBatches = dispatch.sliceMode ? dispatch.sliceWritesByBatch : dispatch.writesByBatch
     metrics['s4.writeBatchesComplete'] =
       (writeBatches ?? []).length > 0 && (writeBatches ?? []).every((count) => count >= 1) ? 1 : 0
   }
@@ -2454,13 +2436,6 @@ async function clearWarmLocalStorage(profile) {
     recursive: true,
     force: true,
   })
-  // The sharded cache lives under APPDATA_PATH (/poi) in both builds; the
-  // previous release simply never creates this directory. Keep compiler and
-  // plugin paths in the warm profile intact.
-  await rm(path.join(profile.appDataDir, 'poi', 'store-cache'), {
-    recursive: true,
-    force: true,
-  })
 }
 
 async function removeOwnedProfile(outputDir, profile) {
@@ -2648,8 +2623,9 @@ function summarizeCacheEvidence(records) {
       compileCacheFiles: record.cacheEvidence?.compileCacheFiles ?? 0,
       compileCacheBytes: record.cacheEvidence?.compileCacheBytes ?? 0,
       codeCacheFiles: record.cacheEvidence?.codeCacheFiles ?? 0,
-      storeCacheBytes: record.cacheEvidence?.storeCacheBytes ?? 0,
-      storeCacheShards: record.cacheEvidence?.storeCacheShards ?? [],
+      storeCacheBytes: main?.store?.storeCacheBytes ?? 0,
+      storeCacheSlices: main?.store?.slicesPresent ?? [],
+      storeCacheSliceBytes: main?.store?.sliceBytes ?? {},
       storeCacheMode: main?.store?.storageMode ?? null,
       storeCacheLegacyBytes: main?.store?.legacyBytes ?? null,
       pluginFileCount: record.cacheEvidence?.pluginFileCount ?? 0,

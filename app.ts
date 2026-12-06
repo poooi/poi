@@ -13,7 +13,6 @@ import type configType from './lib/config'
 import type * as kcsResourceType from './lib/kcs-resource'
 import type * as sentryType from './lib/sentry'
 import type shortcutType from './lib/shortcut'
-import type * as storeCacheType from './lib/store-cache'
 import type * as touchbarType from './lib/touchbar'
 import type windowManagerType from './lib/window'
 
@@ -41,8 +40,6 @@ setAllowedPath(ROOT)
 
 const config: typeof configType = require('./lib/config')
 const shortcut: typeof shortcutType = require('./lib/shortcut')
-const { registerStoreCacheIpc }: typeof storeCacheType = require('./lib/store-cache')
-registerStoreCacheIpc()
 require('./lib/updater')
 require('./lib/tray')
 require('./lib/screenshot')

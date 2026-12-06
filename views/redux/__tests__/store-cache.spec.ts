@@ -1,265 +1,243 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createStoreCachePersistence,
   loadStoreCache,
-  readStoreCacheShard,
+  migrateStoreCache,
+  STORE_CACHE_LEGACY_KEY,
+  STORE_CACHE_SHARDS,
+  storeCacheKey,
   type StoreCacheState,
   type StoreCacheStateSource,
+  type StoreCacheStorage,
 } from '../store-cache'
 
-const temporaryDirectories: string[] = []
+class MemoryStorage implements StoreCacheStorage {
+  readonly values = new Map<string, string>()
+  readonly failing = new Set<string>()
 
-async function makeCacheDir(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'poi-store-cache-'))
-  temporaryDirectories.push(directory)
-  return directory
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null
+  }
+
+  setItem(key: string, value: string): void {
+    if (this.failing.has(key)) {
+      throw new Error(`quota exceeded for ${key}`)
+    }
+    this.values.set(key, value)
+  }
+
+  removeItem(key: string): void {
+    if (this.failing.has(key)) {
+      throw new Error(`cannot remove ${key}`)
+    }
+    this.values.delete(key)
+  }
+
+  json(key: string): unknown {
+    const value = this.values.get(key)
+    return value === undefined ? undefined : JSON.parse(value)
+  }
 }
 
 function source(state: StoreCacheState): StoreCacheStateSource {
   return { getState: () => state }
 }
 
-async function readJson(path: string): Promise<unknown> {
-  return JSON.parse(await readFile(path, 'utf8'))
+function legacyState(sourceName: string): StoreCacheState {
+  return {
+    const: { $ships: { source: sourceName } },
+    info: { ships: { source: sourceName } },
+    fcd: { version: { source: sourceName } },
+    wctf: { version: sourceName },
+  }
 }
 
-afterEach(async () => {
+function persistedState(storage: MemoryStorage): StoreCacheState {
+  const state: StoreCacheState = {}
+  for (const shard of STORE_CACHE_SHARDS) {
+    state[shard] = storage.json(storeCacheKey(shard))
+  }
+  return state
+}
+
+afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
-  await Promise.all(
-    temporaryDirectories
-      .splice(0)
-      .map((directory) => rm(directory, { recursive: true, force: true })),
-  )
 })
 
 describe('loadStoreCache', () => {
-  it('loads every shard without consulting the legacy key', async () => {
-    const directory = await makeCacheDir()
-    const state = {
-      const: { $ships: { '1': { api_id: 1 } } },
-      info: { ships: { '1': { api_id: 1 } } },
-      fcd: { version: { map: '1.0.0' } },
-      wctf: { version: 'fixture' },
-    }
-    for (const [shard, value] of Object.entries(state)) {
-      await writeFile(join(directory, `${shard}.json`), JSON.stringify(value))
+  it('loads per-slice keys without touching the legacy key', () => {
+    const storage = new MemoryStorage()
+    const state = legacyState('slice')
+    for (const shard of STORE_CACHE_SHARDS) {
+      storage.setItem(storeCacheKey(shard), JSON.stringify(state[shard]))
     }
 
-    const loaded = loadStoreCache(directory, JSON.stringify({ const: { old: true } }))
+    const loaded = loadStoreCache(storage, null)
 
     expect(loaded.state).toEqual(state)
+    expect(loaded.legacyPresent).toBe(false)
+    expect(loaded.migrationShards).toEqual([])
+  })
+
+  it('treats the legacy key as authoritative until migration completes', () => {
+    const storage = new MemoryStorage()
+    storage.setItem(storeCacheKey('info'), JSON.stringify({ ships: { source: 'stale' } }))
+
+    const legacy = legacyState('legacy')
+    const loaded = loadStoreCache(storage, JSON.stringify(legacy))
+
+    expect(loaded.state).toEqual(legacy)
+    expect(loaded.legacyPresent).toBe(true)
+    expect(loaded.migrationShards).toEqual(['const', 'info', 'fcd', 'wctf'])
+  })
+
+  it('migrates the legacy snapshot synchronously and removes it', () => {
+    const storage = new MemoryStorage()
+    const legacy = legacyState('legacy')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(legacy))
+    storage.setItem(storeCacheKey('info'), JSON.stringify({ ships: { source: 'stale' } }))
+
+    const loaded = loadStoreCache(storage, JSON.stringify(legacy))
+    expect(migrateStoreCache(storage, loaded)).toBe(true)
+
+    expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(false)
+    expect(persistedState(storage)).toEqual(legacy)
+  })
+
+  it('keeps the legacy snapshot when a slice cannot be written', () => {
+    const storage = new MemoryStorage()
+    const legacy = legacyState('legacy')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(legacy))
+    const loaded = loadStoreCache(storage, JSON.stringify(legacy))
+    storage.failing.add(storeCacheKey('info'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect(migrateStoreCache(storage, loaded)).toBe(false)
+    expect(storage.values.get(STORE_CACHE_LEGACY_KEY)).toBe(JSON.stringify(legacy))
+    expect(storage.values.has(storeCacheKey('const'))).toBe(false)
+    expect(storage.values.has(storeCacheKey('info'))).toBe(false)
+
+    storage.failing.delete(storeCacheKey('info'))
+    expect(migrateStoreCache(storage, loaded)).toBe(true)
+    expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(false)
+    expect(storage.json(storeCacheKey('info'))).toEqual(legacy.info)
+  })
+
+  it('keeps the legacy key when it cannot be removed after a complete write', () => {
+    const storage = new MemoryStorage()
+    const legacy = legacyState('legacy')
+    storage.setItem(STORE_CACHE_LEGACY_KEY, JSON.stringify(legacy))
+    const loaded = loadStoreCache(storage, JSON.stringify(legacy))
+    storage.failing.add(STORE_CACHE_LEGACY_KEY)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect(migrateStoreCache(storage, loaded)).toBe(false)
+    expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(true)
+    expect(persistedState(storage)).toEqual({})
+  })
+
+  it('ignores both sources in safe mode', () => {
+    const storage = new MemoryStorage()
+    storage.setItem(storeCacheKey('info'), JSON.stringify({ ships: { '1': {} } }))
+
+    const loaded = loadStoreCache(storage, JSON.stringify({ info: { ships: { '1': {} } } }), true)
+
+    expect(loaded.state).toEqual({})
+    expect(loaded.legacyPresent).toBe(false)
+    expect(loaded.migrationShards).toEqual([])
+  })
+
+  it('ignores malformed legacy data without treating it as migrated', () => {
+    const storage = new MemoryStorage()
+    const loaded = loadStoreCache(storage, '{broken')
+
+    expect(loaded.state).toEqual({})
+    expect(loaded.legacyPresent).toBe(false)
+  })
+
+  it('removes an empty legacy snapshot without writing slices', () => {
+    const storage = new MemoryStorage()
+    storage.setItem(STORE_CACHE_LEGACY_KEY, '{}')
+    const loaded = loadStoreCache(storage, '{}')
+
     expect(loaded.legacyPresent).toBe(true)
     expect(loaded.migrationShards).toEqual([])
-    expect(Object.keys(loaded.shardBytes).sort()).toEqual(['const', 'fcd', 'info', 'wctf'])
-  })
-
-  it('reports shard sizes in UTF-8 bytes rather than UTF-16 units', async () => {
-    const directory = await makeCacheDir()
-    const text = JSON.stringify({ label: '艦娘' })
-    await writeFile(join(directory, 'info.json'), text)
-
-    const loaded = loadStoreCache(directory, null)
-
-    expect(text.length).not.toBe(Buffer.byteLength(text, 'utf8'))
-    expect(loaded.shardBytes.info).toBe(Buffer.byteLength(text, 'utf8'))
-  })
-
-  it('keeps legacy values for a partially completed migration', async () => {
-    const directory = await makeCacheDir()
-    const legacy = {
-      const: { source: 'legacy' },
-      info: { source: 'legacy' },
-      fcd: { source: 'legacy' },
-      wctf: { source: 'legacy' },
-    }
-    await writeFile(join(directory, 'const.json'), JSON.stringify({ source: 'shard' }))
-
-    const loaded = loadStoreCache(directory, JSON.stringify(legacy))
-
-    expect(loaded.state.const).toEqual({ source: 'shard' })
-    expect(loaded.state.info).toEqual({ source: 'legacy' })
-    expect(loaded.migrationShards).toEqual(['info', 'fcd', 'wctf'])
-  })
-
-  it('falls back to the legacy value for a corrupt shard', async () => {
-    const directory = await makeCacheDir()
-    await writeFile(join(directory, 'fcd.json'), '{not json')
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-
-    const loaded = loadStoreCache(
-      directory,
-      JSON.stringify({ const: {}, info: {}, fcd: { version: {} }, wctf: {} }),
-    )
-
-    expect(loaded.state.fcd).toEqual({ version: {} })
-    expect(loaded.migrationShards).toContain('fcd')
-  })
-
-  it('ignores both sources in safe mode', async () => {
-    const directory = await makeCacheDir()
-    await writeFile(join(directory, 'info.json'), JSON.stringify({ ships: {} }))
-
-    const loaded = loadStoreCache(directory, JSON.stringify({ info: { ships: { '1': {} } } }), true)
-
-    expect(loaded.state).toEqual({})
-    expect(loaded.legacyPresent).toBe(false)
-    expect(loaded.migrationShards).toEqual([])
-  })
-
-  it('ignores malformed legacy data without treating it as migrated', async () => {
-    const directory = await makeCacheDir()
-    const loaded = loadStoreCache(directory, '{broken')
-
-    expect(loaded.state).toEqual({})
-    expect(loaded.legacyPresent).toBe(false)
-  })
-})
-
-describe('readStoreCacheShard', () => {
-  it('returns a persisted shard and ignores a missing one', async () => {
-    const directory = await makeCacheDir()
-    await writeFile(join(directory, 'wctf.json'), JSON.stringify({ version: '1' }))
-
-    expect(readStoreCacheShard(directory, 'wctf')).toEqual({ version: '1' })
-    expect(readStoreCacheShard(directory, 'fcd')).toBeUndefined()
+    expect(migrateStoreCache(storage, loaded)).toBe(true)
+    expect(storage.values.has(STORE_CACHE_LEGACY_KEY)).toBe(false)
   })
 })
 
 describe('createStoreCachePersistence', () => {
-  it('writes only the dirty shard and announces propagated changes', async () => {
-    const directory = await makeCacheDir()
+  it('writes only the dirty slice after the trailing debounce', () => {
+    vi.useFakeTimers()
+    const storage = new MemoryStorage()
     const state: StoreCacheState = {
       const: { $ships: {} },
       info: { ships: { '1': { api_id: 1 } } },
       fcd: { version: { map: '1' } },
       wctf: { version: '1' },
     }
-    const onPersisted = vi.fn()
     const persistence = createStoreCachePersistence({
       store: source(state),
-      cacheDir: directory,
-      debounceMs: 60_000,
-      onPersisted,
+      storage,
+      debounceMs: 5000,
     })
 
     persistence.markDirty('info')
-    await expect(persistence.flush()).resolves.toEqual(['info'])
-    expect(onPersisted).not.toHaveBeenCalled()
-
+    vi.advanceTimersByTime(4000)
     persistence.markDirty('fcd')
-    await expect(persistence.flush()).resolves.toEqual(['fcd'])
-    expect(onPersisted).toHaveBeenCalledWith(['fcd'])
-    await expect(readJson(join(directory, 'info.json'))).resolves.toEqual(state.info)
-    await expect(readJson(join(directory, 'fcd.json'))).resolves.toEqual(state.fcd)
-    await expect(readFile(join(directory, 'const.json'), 'utf8')).rejects.toMatchObject({
-      code: 'ENOENT',
-    })
-    await expect(readFile(join(directory, 'wctf.json'), 'utf8')).rejects.toMatchObject({
-      code: 'ENOENT',
-    })
+    vi.advanceTimersByTime(4999)
+    expect(storage.values.size).toBe(0)
+
+    vi.advanceTimersByTime(1)
+    expect(storage.json(storeCacheKey('info'))).toEqual(state.info)
+    expect(storage.json(storeCacheKey('fcd'))).toEqual(state.fcd)
+    expect(storage.values.has(storeCacheKey('const'))).toBe(false)
+    expect(storage.values.has(storeCacheKey('wctf'))).toBe(false)
     persistence.dispose()
   })
 
-  it('writes migration shards and reports complete success', async () => {
-    const directory = await makeCacheDir()
-    const state: StoreCacheState = {
-      const: { source: 'legacy' },
-      info: { source: 'legacy' },
-    }
-    const persistence = createStoreCachePersistence({
-      store: source(state),
-      cacheDir: directory,
-      debounceMs: 60_000,
-    })
-
-    await expect(persistence.migrate(['const', 'info'])).resolves.toBe(true)
-    await expect(readJson(join(directory, 'const.json'))).resolves.toEqual(state.const)
-    await expect(readJson(join(directory, 'info.json'))).resolves.toEqual(state.info)
-    persistence.dispose()
-  })
-
-  it('reports partial migration failure so the legacy key can be kept', async () => {
-    const directory = await makeCacheDir()
-    await mkdir(join(directory, 'info.json'), { recursive: true })
-    const state: StoreCacheState = {
-      const: { source: 'legacy' },
-      info: { source: 'legacy' },
-    }
-    const persistence = createStoreCachePersistence({
-      store: source(state),
-      cacheDir: directory,
-      debounceMs: 60_000,
-    })
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-
-    await expect(persistence.migrate(['const', 'info'])).resolves.toBe(false)
-    await expect(readJson(join(directory, 'const.json'))).resolves.toEqual(state.const)
-
-    await rm(join(directory, 'info.json'), { recursive: true, force: true })
-    await expect(persistence.migrate(['info'])).resolves.toBe(true)
-    await expect(readJson(join(directory, 'info.json'))).resolves.toEqual(state.info)
-    persistence.dispose()
-  })
-
-  it('flushes dirty shards synchronously for window close', async () => {
-    const directory = await makeCacheDir()
+  it('flushes dirty slices synchronously for window close', () => {
+    const storage = new MemoryStorage()
     const state: StoreCacheState = { wctf: { version: 'sync' } }
     const persistence = createStoreCachePersistence({
       store: source(state),
-      cacheDir: directory,
+      storage,
       debounceMs: 60_000,
     })
 
     persistence.markDirty('wctf')
     persistence.flushSync()
 
-    await expect(readJson(join(directory, 'wctf.json'))).resolves.toEqual(state.wctf)
+    expect(storage.json(storeCacheKey('wctf'))).toEqual(state.wctf)
     persistence.dispose()
   })
 
-  it('does not let a pending async bulk write publish after a synchronous flush', async () => {
-    const directory = await makeCacheDir()
-    const state: StoreCacheState = { info: { value: 'first' } }
-    let releaseWrite: (() => void) | undefined
-    let markStarted: (() => void) | undefined
-    const writeGate = new Promise<void>((resolve) => {
-      releaseWrite = resolve
-    })
-    const writeStarted = new Promise<void>((resolve) => {
-      markStarted = resolve
-    })
+  it('keeps a failed write dirty and retries it on the next flush', () => {
+    const storage = new MemoryStorage()
+    const state: StoreCacheState = { info: { value: 'persistable' } }
     const persistence = createStoreCachePersistence({
       store: source(state),
-      cacheDir: directory,
+      storage,
       debounceMs: 60_000,
-      writeAsync: async (path, data) => {
-        markStarted?.()
-        // Hold the bulk write while the window performs its close-time flush.
-        await writeGate
-        await writeFile(path, data)
-      },
     })
+    storage.failing.add(storeCacheKey('info'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     persistence.markDirty('info')
-    const pending = persistence.flush()
-    await writeStarted
+    expect(persistence.flush()).toEqual([])
+    expect(storage.values.has(storeCacheKey('info'))).toBe(false)
 
-    state.info = { value: 'second' }
-    persistence.markDirty('info')
-    persistence.flushSync()
-    releaseWrite?.()
-    await pending
-
-    await expect(readJson(join(directory, 'info.json'))).resolves.toEqual({ value: 'second' })
+    storage.failing.delete(storeCacheKey('info'))
+    expect(persistence.flush()).toEqual(['info'])
+    expect(storage.json(storeCacheKey('info'))).toEqual(state.info)
     persistence.dispose()
   })
 
-  it('continues flushing remaining shards when one shard cannot be serialized', async () => {
-    const directory = await makeCacheDir()
+  it('continues flushing remaining slices when one cannot be serialized', () => {
+    const storage = new MemoryStorage()
     const circular: Record<string, unknown> = {}
     circular.self = circular
     const state: StoreCacheState = {
@@ -269,22 +247,20 @@ describe('createStoreCachePersistence', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const persistence = createStoreCachePersistence({
       store: source(state),
-      cacheDir: directory,
+      storage,
       debounceMs: 60_000,
     })
 
     persistence.markDirty('info')
     persistence.markDirty('fcd')
-    await expect(persistence.flush()).resolves.toEqual(['info'])
-    await expect(readJson(join(directory, 'info.json'))).resolves.toEqual({
-      value: 'persistable',
-    })
+    expect(persistence.flush()).toEqual(['info'])
+    expect(storage.json(storeCacheKey('info'))).toEqual({ value: 'persistable' })
 
+    state.wctf = { version: 'sync' }
     persistence.markDirty('wctf')
     persistence.markDirty('fcd')
-    state.wctf = { version: 'sync' }
     persistence.flushSync()
-    await expect(readJson(join(directory, 'wctf.json'))).resolves.toEqual({ version: 'sync' })
+    expect(storage.json(storeCacheKey('wctf'))).toEqual({ version: 'sync' })
     persistence.dispose()
   })
 })

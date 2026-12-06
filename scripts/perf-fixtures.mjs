@@ -686,33 +686,32 @@ export async function prepareScenario({
 /**
  * Logical store-cache size and lifecycle state for a single snapshot.
  *
- * During the first sharded launch, some shard files can exist while the
- * asynchronous migration is still writing the rest. Those early files overlap
- * the still-valid legacy `_storeCache` snapshot, so neither size may be used
- * alone: the larger of the two represents the data the renderer actually
- * loaded. Legacy-only and shard-only snapshots keep their natural size.
+ * Per-slice localStorage keys are the current format; the released legacy
+ * `_storeCache` key is the only migration source. During a partial migration
+ * the larger copy represents the data the renderer actually loaded, so a small
+ * early slice must not hide a several-MiB legacy snapshot.
  */
-export function summarizeStoreCacheStorage({ shardBytes = {}, legacyBytes = 0 } = {}) {
-  const entries = Object.entries(shardBytes ?? {}).filter(
+export function summarizeStoreCacheStorage({ sliceBytes = {}, legacyBytes = 0 } = {}) {
+  const entries = Object.entries(sliceBytes ?? {}).filter(
     ([, bytes]) => typeof bytes === 'number' && Number.isFinite(bytes),
   )
-  const shardTotalBytes = entries.reduce((sum, [, bytes]) => sum + bytes, 0)
+  const sliceTotalBytes = entries.reduce((sum, [, bytes]) => sum + bytes, 0)
   const legacyTotalBytes =
     typeof legacyBytes === 'number' && Number.isFinite(legacyBytes) ? legacyBytes : 0
-  const shardCount = entries.length
+  const sliceCount = entries.length
   const storageMode =
-    shardCount === 0
+    sliceCount === 0
       ? legacyTotalBytes > 0
         ? 'legacy'
         : 'empty'
-      : shardCount === 4 && legacyTotalBytes === 0
-        ? 'shards'
+      : sliceCount === 4 && legacyTotalBytes === 0
+        ? 'slices'
         : 'migrating'
   return {
-    shardTotalBytes,
+    sliceTotalBytes,
     legacyTotalBytes,
-    shardCount,
-    storeCacheBytes: Math.max(shardTotalBytes, legacyTotalBytes),
+    sliceCount,
+    storeCacheBytes: Math.max(sliceTotalBytes, legacyTotalBytes),
     storageMode,
   }
 }
@@ -755,20 +754,6 @@ export async function scanCacheEvidence(appDataDir, userDataDir) {
   const code = await walk(path.join(userDataDir, 'Code Cache'))
   evidence.codeCacheFiles = code.files
   evidence.codeCacheBytes = code.bytes
-
-  const shardRoot = path.join(appDataDir, 'poi', 'store-cache')
-  const shardEntries = await readdir(shardRoot, { withFileTypes: true }).catch(() => [])
-  evidence.storeCacheShards = []
-  evidence.storeCacheBytes = 0
-  for (const entry of shardEntries) {
-    const match = /^(const|info|fcd|wctf)[.]json$/.exec(entry.name)
-    if (!match || !entry.isFile()) continue
-    const info = await stat(path.join(shardRoot, entry.name)).catch(() => null)
-    if (!info) continue
-    evidence.storeCacheShards.push({ shard: match[1], bytes: info.size })
-    evidence.storeCacheBytes += info.size
-  }
-  evidence.storeCacheShards.sort((a, b) => a.shard.localeCompare(b.shard))
 
   const pluginRoot = path.join(appDataDir, 'poi', 'plugins')
   const pluginFiles = []

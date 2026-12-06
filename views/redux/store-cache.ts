@@ -1,60 +1,62 @@
-import {
-  isStoreCacheShard,
-  STORE_CACHE_PROPAGATED_SHARDS,
-  STORE_CACHE_SHARDS,
-  type StoreCacheShard,
-} from 'lib/store-cache-channels'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+export const STORE_CACHE_SHARDS = ['const', 'info', 'fcd', 'wctf'] as const
 
-export {
-  STORE_CACHE_PROPAGATED_SHARDS,
-  STORE_CACHE_SHARDS,
-  type StoreCacheShard,
-} from 'lib/store-cache-channels'
+export type StoreCacheShard = (typeof STORE_CACHE_SHARDS)[number]
+
+/** Previous releases stored every slice in this single localStorage key. */
+export const STORE_CACHE_LEGACY_KEY = '_storeCache'
+
+/** One localStorage key per slice, so a roster update never rewrites master data. */
+export const STORE_CACHE_KEY_PREFIX = `${STORE_CACHE_LEGACY_KEY}.`
+
+export function storeCacheKey(shard: StoreCacheShard): string {
+  return `${STORE_CACHE_KEY_PREFIX}${shard}`
+}
+
+export function isStoreCacheShard(value: unknown): value is StoreCacheShard {
+  return typeof value === 'string' && (STORE_CACHE_SHARDS as readonly string[]).includes(value)
+}
 
 export type StoreCacheState = Partial<Record<StoreCacheShard, unknown>>
 
-interface ShardReadResult {
+export interface StoreCacheStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
+
+interface ShardValue {
   valid: boolean
   value?: unknown
-  bytes: number
 }
 
 export interface LoadedStoreCache {
   state: StoreCacheState
   /** Legacy localStorage `_storeCache` was readable. */
   legacyPresent: boolean
-  /** Shards that only exist in the legacy value and must be persisted first. */
+  /** Slices that must be written to their per-slice localStorage keys. */
   migrationShards: StoreCacheShard[]
-  /** Bytes of each valid shard file, keyed by shard name. */
-  shardBytes: Partial<Record<StoreCacheShard, number>>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function shardPath(cacheDir: string, shard: StoreCacheShard): string {
-  return join(cacheDir, `${shard}.json`)
-}
-
-function readShard(cacheDir: string, shard: StoreCacheShard): ShardReadResult {
-  let text: string
-  try {
-    text = readFileSync(shardPath(cacheDir, shard), 'utf8')
-  } catch (_) {
-    return { valid: false, bytes: 0 }
+function parseJson(text: string | null): ShardValue {
+  if (text == null) {
+    return { valid: false }
   }
   try {
-    return { valid: true, value: JSON.parse(text), bytes: Buffer.byteLength(text, 'utf8') }
-  } catch (error) {
-    console.warn(
-      `Ignoring unreadable store cache shard ${shard}.json`,
-      error instanceof Error ? error.message : String(error),
-    )
-    return { valid: false, bytes: Buffer.byteLength(text, 'utf8') }
+    return { valid: true, value: JSON.parse(text) }
+  } catch (_) {
+    return { valid: false }
+  }
+}
+
+function readSlice(storage: StoreCacheStorage, shard: StoreCacheShard): ShardValue {
+  try {
+    return parseJson(storage.getItem(storeCacheKey(shard)))
+  } catch (_) {
+    return { valid: false }
   }
 }
 
@@ -80,12 +82,19 @@ function parseLegacyStoreCache(text: string | null): StoreCacheState | null {
 }
 
 /**
- * Reads the current sharded cache, falling back to the legacy
- * `localStorage._storeCache` key. Safe mode deliberately ignores both sources,
- * matching the previous startup semantics, and never deletes the legacy key.
+ * Reads the best available store cache before the Redux store is created.
+ *
+ * The released legacy `_storeCache` key wins over the per-slice keys. It is the
+ * only place an older release can have written while this build was not running:
+ * after a downgrade it may be newer, and after an interrupted migration it is
+ * still the last complete snapshot. Migration then happens synchronously in
+ * `migrateStoreCache`, before any live change can interleave.
+ *
+ * Safe mode deliberately ignores every source, matching startup semantics, and
+ * never deletes anything.
  */
 export function loadStoreCache(
-  cacheDir: string,
+  storage: StoreCacheStorage,
   legacyText: string | null,
   safeMode = false,
 ): LoadedStoreCache {
@@ -94,27 +103,22 @@ export function loadStoreCache(
       state: {},
       legacyPresent: false,
       migrationShards: [],
-      shardBytes: {},
     }
   }
 
   const legacy = parseLegacyStoreCache(legacyText)
   const state: StoreCacheState = {}
-  const shardBytes: Partial<Record<StoreCacheShard, number>> = {}
   const migrationShards: StoreCacheShard[] = []
 
   for (const shard of STORE_CACHE_SHARDS) {
-    const file = readShard(cacheDir, shard)
-    if (file.valid) {
-      state[shard] = file.value
-      shardBytes[shard] = file.bytes
-      continue
-    }
-    // A partially completed migration may leave only some shard files behind.
-    // Keep the legacy value for the missing ones instead of losing cache data.
-    if (legacy && Object.prototype.hasOwnProperty.call(legacy, shard)) {
+    if (legacy !== null && Object.prototype.hasOwnProperty.call(legacy, shard)) {
       state[shard] = legacy[shard]
       migrationShards.push(shard)
+      continue
+    }
+    const slice = readSlice(storage, shard)
+    if (slice.valid) {
+      state[shard] = slice.value
     }
   }
 
@@ -122,27 +126,90 @@ export function loadStoreCache(
     state,
     legacyPresent: legacy !== null,
     migrationShards,
-    shardBytes,
   }
 }
 
-/** Reads one already-persisted shard. Used by detached plugin windows. */
-export function readStoreCacheShard(cacheDir: string, shard: StoreCacheShard): unknown | undefined {
-  const result = readShard(cacheDir, shard)
-  return result.valid ? result.value : undefined
+/**
+ * Completes a migration synchronously. The caller runs this before the store
+ * exists, so no live dispatch can interleave with the writes.
+ *
+ * Returns false when any slice could not be written. The legacy key is then
+ * left untouched so the next start can retry instead of losing the last
+ * complete snapshot.
+ */
+export function migrateStoreCache(storage: StoreCacheStorage, loaded: LoadedStoreCache): boolean {
+  const rollback = (): void => {
+    // The legacy key is still the complete snapshot. Drop every slice this
+    // migration may have touched so a quota failure does not leave duplicate
+    // data behind that could block a retry on the next start.
+    for (const shard of loaded.migrationShards) {
+      try {
+        storage.removeItem(storeCacheKey(shard))
+      } catch (_) {
+        // Nothing else can be done; the legacy snapshot is still intact.
+      }
+    }
+  }
+
+  let complete = true
+  for (const shard of loaded.migrationShards) {
+    const value = loaded.state[shard]
+    let text: string | undefined
+    try {
+      text = value === undefined ? undefined : JSON.stringify(value)
+    } catch (error) {
+      complete = false
+      console.error(
+        `Failed to serialize store cache slice ${shard} during migration`,
+        error instanceof Error ? error.stack : String(error),
+      )
+      continue
+    }
+    if (text === undefined) {
+      complete = false
+      continue
+    }
+    try {
+      storage.setItem(storeCacheKey(shard), text)
+    } catch (error) {
+      complete = false
+      console.error(
+        `Failed to persist store cache slice ${shard} during migration`,
+        error instanceof Error ? error.stack : String(error),
+      )
+    }
+  }
+
+  if (!complete) {
+    rollback()
+    return false
+  }
+
+  if (loaded.legacyPresent) {
+    try {
+      storage.removeItem(STORE_CACHE_LEGACY_KEY)
+    } catch (error) {
+      console.error(
+        'Failed to remove the migrated legacy store cache',
+        error instanceof Error ? error.stack : String(error),
+      )
+      rollback()
+      return false
+    }
+  }
+
+  return true
 }
 
 export interface StoreCachePersistence {
   markDirty(shard: StoreCacheShard): void
-  /** Persists every dirty shard immediately. */
-  flush(): Promise<StoreCacheShard[]>
+  /** Persists every dirty slice immediately. */
+  flush(): StoreCacheShard[]
   /**
-   * Synchronously persists dirty shards. Called from window close/unload so a
-   * quit never waits on the 5-second debounce.
+   * Flushes from window close/unload so a quit never waits on the debounce.
+   * `final` also stops future scheduling.
    */
   flushSync(final?: boolean): void
-  /** Persists migrated legacy shards; resolves true only when all succeeded. */
-  migrate(shards: readonly StoreCacheShard[]): Promise<boolean>
   dispose(): void
 }
 
@@ -152,39 +219,20 @@ export interface StoreCacheStateSource {
 
 export interface StoreCachePersistenceOptions {
   store: StoreCacheStateSource
-  cacheDir: string
+  storage: StoreCacheStorage
   debounceMs?: number
-  /** Called after a runtime write (not migration) succeeds. */
-  onPersisted?: (shards: StoreCacheShard[]) => void
-  /**
-   * Test seam for the asynchronous bulk write. The publish step (rename) is
-   * always synchronous so it cannot be pending across a close-time flush.
-   */
-  writeAsync?: (path: string, data: string) => Promise<void>
 }
 
 const DEFAULT_DEBOUNCE_MS = 5000
 
 export function createStoreCachePersistence({
   store,
-  cacheDir,
+  storage,
   debounceMs = DEFAULT_DEBOUNCE_MS,
-  onPersisted,
-  writeAsync = async (path, data) => {
-    await writeFile(path, data)
-  },
 }: StoreCachePersistenceOptions): StoreCachePersistence {
   const dirty = new Set<StoreCacheShard>()
-  const versions = new Map<StoreCacheShard, number>()
-  const inFlight = new Set<StoreCacheShard>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
-
-  const nextVersion = (shard: StoreCacheShard): number => {
-    const version = (versions.get(shard) ?? 0) + 1
-    versions.set(shard, version)
-    return version
-  }
 
   const serialize = (shard: StoreCacheShard): string | undefined => {
     const value = store.getState()[shard]
@@ -192,35 +240,30 @@ export function createStoreCachePersistence({
   }
 
   const schedule = (): void => {
-    if (disposed || timer !== undefined) {
+    if (disposed) {
       return
+    }
+    // Keep the original trailing debounce semantics: every change restarts the
+    // idle window, so a sustained burst writes once it goes quiet.
+    if (timer !== undefined) {
+      clearTimeout(timer)
     }
     timer = setTimeout(() => {
       timer = undefined
-      void flush().catch((error: unknown) => {
-        console.error(
-          'Failed to persist store cache',
-          error instanceof Error ? error.stack : String(error),
-        )
-      })
+      flush()
     }, debounceMs)
     timer.unref?.()
   }
 
-  const writeShard = async (shard: StoreCacheShard): Promise<boolean> => {
-    if (inFlight.has(shard)) {
-      return false
-    }
-    const version = versions.get(shard) ?? 0
+  const writeShard = (shard: StoreCacheShard): boolean => {
     let text: string | undefined
     try {
       text = serialize(shard)
     } catch (error) {
-      // A non-serializable slice must not turn the debounced flush into an
-      // unhandled rejection or block the remaining dirty shards.
+      // A non-serializable slice must not block the remaining dirty slices.
       dirty.delete(shard)
       console.error(
-        `Failed to serialize store cache shard ${shard}`,
+        `Failed to serialize store cache slice ${shard}`,
         error instanceof Error ? error.stack : String(error),
       )
       return false
@@ -229,128 +272,33 @@ export function createStoreCachePersistence({
       dirty.delete(shard)
       return false
     }
-    inFlight.add(shard)
-    const target = shardPath(cacheDir, shard)
-    const temp = `${target}.${process.pid}.${version}.tmp`
     try {
-      await mkdir(cacheDir, { recursive: true })
-      await writeAsync(temp, text)
-      // Publish synchronously after the version check. If close started while
-      // the bulk write was pending, flushSync has already advanced the version
-      // and this stale temp file is discarded here; if close starts after this
-      // block, flushSync writes the newer snapshot afterwards. An async rename
-      // could otherwise stay queued in libuv past the close-time flush.
-      if (disposed || (versions.get(shard) ?? 0) !== version) {
-        rmSync(temp, { force: true })
-        return false
-      }
-      renameSync(temp, target)
-      if ((versions.get(shard) ?? 0) === version) {
-        dirty.delete(shard)
-      }
+      storage.setItem(storeCacheKey(shard), text)
+      dirty.delete(shard)
       return true
     } catch (error) {
-      dirty.add(shard)
+      // Keep it dirty so the next change or the close-time flush can retry.
       console.error(
-        `Failed to persist store cache shard ${shard}`,
+        `Failed to persist store cache slice ${shard}`,
         error instanceof Error ? error.stack : String(error),
       )
-      await rm(temp, { force: true }).catch(() => undefined)
       return false
-    } finally {
-      inFlight.delete(shard)
-      if (!disposed && dirty.has(shard)) {
-        schedule()
-      }
     }
   }
 
-  async function flush(): Promise<StoreCacheShard[]> {
-    const pending = STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard))
-    if (pending.length === 0) {
-      return []
-    }
-    const results = await Promise.all(
-      pending.map(async (shard) => ((await writeShard(shard)) ? shard : undefined)),
-    )
-    const persisted = results.filter((shard): shard is StoreCacheShard => shard !== undefined)
-    const propagated = persisted.filter((shard) => STORE_CACHE_PROPAGATED_SHARDS.includes(shard))
-    if (propagated.length > 0) {
-      try {
-        onPersisted?.(propagated)
-      } catch (error) {
-        console.error(
-          'Failed to announce persisted store cache shards',
-          error instanceof Error ? error.stack : String(error),
-        )
-      }
-    }
-    return persisted
+  function flush(): StoreCacheShard[] {
+    return STORE_CACHE_SHARDS.filter((shard) => dirty.has(shard) && writeShard(shard))
   }
 
   function flushSync(final = false): void {
-    if (disposed && !final) {
-      return
-    }
     if (timer !== undefined) {
       clearTimeout(timer)
       timer = undefined
     }
-    for (const shard of STORE_CACHE_SHARDS) {
-      if (!dirty.has(shard)) {
-        continue
-      }
-      // Invalidate any async write still pending for this shard.
-      nextVersion(shard)
-      let text: string | undefined
-      try {
-        text = serialize(shard)
-      } catch (error) {
-        dirty.delete(shard)
-        console.error(
-          `Failed to serialize store cache shard ${shard} during flush`,
-          error instanceof Error ? error.stack : String(error),
-        )
-        // Continue flushing the remaining dirty shards.
-        continue
-      }
-      if (text === undefined) {
-        dirty.delete(shard)
-        continue
-      }
-      const target = shardPath(cacheDir, shard)
-      const temp = `${target}.${process.pid}.flush.tmp`
-      try {
-        mkdirSync(cacheDir, { recursive: true })
-        writeFileSync(temp, text)
-        renameSync(temp, target)
-        dirty.delete(shard)
-      } catch (error) {
-        console.error(
-          `Failed to flush store cache shard ${shard}`,
-          error instanceof Error ? error.stack : String(error),
-        )
-        try {
-          rmSync(temp, { force: true })
-        } catch (_) {
-          // Nothing else can be done while the renderer is exiting.
-        }
-      }
-    }
+    flush()
     if (final) {
       disposed = true
     }
-  }
-
-  async function migrate(shards: readonly StoreCacheShard[]): Promise<boolean> {
-    if (shards.length === 0) {
-      return true
-    }
-    for (const shard of shards) {
-      nextVersion(shard)
-    }
-    const results = await Promise.all(shards.map((shard) => writeShard(shard)))
-    return results.every(Boolean)
   }
 
   return {
@@ -358,13 +306,11 @@ export function createStoreCachePersistence({
       if (!isStoreCacheShard(shard)) {
         return
       }
-      nextVersion(shard)
       dirty.add(shard)
       schedule()
     },
     flush,
     flushSync,
-    migrate,
     dispose(): void {
       if (timer !== undefined) {
         clearTimeout(timer)

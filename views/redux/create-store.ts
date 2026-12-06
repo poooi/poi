@@ -3,20 +3,11 @@ import type { IPC } from 'lib/ipc'
 import type { DeepKeyOf, DeepValueOf } from 'shims/utils'
 
 import * as remote from '@electron/remote'
-import { ipcRenderer } from 'electron'
-import {
-  STORE_CACHE_CHANGED_CHANNEL,
-  STORE_CACHE_DIR_NAME,
-  STORE_CACHE_SHARDS,
-  STORE_CACHE_UPDATED_CHANNEL,
-  type StoreCacheShard,
-} from 'lib/store-cache-channels'
 import { get, compact, cloneDeep, isEqual } from 'lodash'
-import { join } from 'path'
 import { createStore, applyMiddleware, compose, type Store } from 'redux'
 import { observer, observe } from 'redux-observers'
 import { thunk } from 'redux-thunk'
-import { APPDATA_PATH, isMain } from 'views/env'
+import { isMain } from 'views/env'
 
 import type { FcdState, FcdValue } from './fcd'
 
@@ -31,7 +22,15 @@ import { questsCrossSliceMiddleware } from './middlewares/quests-cross-slice'
 import { resourcesCrossSliceMiddleware } from './middlewares/resources-cross-slice'
 import { shipsCrossSliceMiddleware } from './middlewares/ships-cross-slice'
 import { reducerFactory, onConfigChange, type RootState, onConfigDelete } from './reducer-factory'
-import { createStoreCachePersistence, loadStoreCache, readStoreCacheShard } from './store-cache'
+import {
+  createStoreCachePersistence,
+  loadStoreCache,
+  migrateStoreCache,
+  STORE_CACHE_LEGACY_KEY,
+  STORE_CACHE_SHARDS,
+  storeCacheKey,
+  type StoreCacheShard,
+} from './store-cache'
 
 function isRecord<T>(x: T): x is T & Record<string, unknown> {
   return typeof x === 'object' && x !== null
@@ -50,23 +49,29 @@ function isFcdKey(value: string): value is keyof FcdState {
   return FCD_KEYS.some((key) => key === value)
 }
 
-const cachePosition = '_storeCache'
 const targetPaths = STORE_CACHE_SHARDS
-const storeCacheDir = join(APPDATA_PATH, STORE_CACHE_DIR_NAME)
 
 const readLegacyCache = (): string | null => {
   if (window.isSafeMode) {
     return null
   }
   try {
-    return localStorage.getItem(cachePosition)
+    return localStorage.getItem(STORE_CACHE_LEGACY_KEY)
   } catch (_) {
     return null
   }
 }
 
-const loadedStoreCache = loadStoreCache(storeCacheDir, readLegacyCache(), window.isSafeMode)
+const loadedStoreCache = loadStoreCache(localStorage, readLegacyCache(), window.isSafeMode)
 const storeCache = loadedStoreCache.state
+
+// Finish any upgrade synchronously, before the store exists. No live change can
+// interleave, so the legacy snapshot can replace stale slice keys in the same
+// JS turn. A failed write keeps the legacy source for the next start instead of
+// deleting the last complete snapshot.
+if (isMain && !window.isSafeMode) {
+  migrateStoreCache(localStorage, loadedStoreCache)
+}
 
 //### Utils ###
 
@@ -109,36 +114,8 @@ export const store: Store<RootState> = createStore(
 
 const storeCachePersistence = createStoreCachePersistence({
   store,
-  cacheDir: storeCacheDir,
-  onPersisted: (shards) => {
-    if (isMain && shards.length > 0) {
-      ipcRenderer.send(STORE_CACHE_CHANGED_CHANNEL, { shards })
-    }
-  },
+  storage: localStorage,
 })
-
-const removeLegacyCache = (): void => {
-  try {
-    localStorage.removeItem(cachePosition)
-  } catch (_) {
-    // The shards are already persisted; a leftover key is harmless and will be
-    // retried on the next start.
-  }
-}
-
-if (isMain && loadedStoreCache.legacyPresent) {
-  if (loadedStoreCache.migrationShards.length > 0) {
-    void storeCachePersistence.migrate(loadedStoreCache.migrationShards).then((migrated) => {
-      if (migrated) {
-        // Only drop the legacy key after every shard that only lived there has
-        // been written and renamed into place.
-        removeLegacyCache()
-      }
-    })
-  } else {
-    removeLegacyCache()
-  }
-}
 
 if (isMain) {
   remote.getCurrentWindow().on('close', () => storeCachePersistence.flushSync())
@@ -205,9 +182,8 @@ process.on('exit', () => storeCachePersistence.flushSync(true))
 observe(
   store,
   compact([
-    // Persist only the shards whose slice reference changed. The debounced
-    // writer serializes the current value of each dirty shard, never the other
-    // (multi-megabyte) master data shards.
+    // Persist only the slices whose reference changed. Each one has its own
+    // localStorage key, so a roster update never rewrites master data.
     ...(isMain ? targetPaths.map((shard) => autoCacheObserver(storeCachePersistence, shard)) : []),
 
     // Save quest tracking to the file when it changes
@@ -233,56 +209,59 @@ observe(
   ]),
 )
 
-// Publish fcd/wctf changes to detached plugin windows. The main process relays
-// a lightweight shard notification after the atomic write succeeds; `info`
-// writes never wake a plugin window.
+// Publish fcd/wctf changes to detached plugin windows through the ordinary
+// localStorage storage event. The event carries only the changed slice key, so
+// roster writes reach plugin windows without an IPC round trip, and this
+// listener can ignore them without parsing their value.
 if (!isMain) {
-  let updateQueue = Promise.resolve()
-  ipcRenderer.on(STORE_CACHE_UPDATED_CHANNEL, (_event, payload: unknown) => {
-    if (typeof payload !== 'object' || payload === null) {
+  const updateFcd = (text: string): void => {
+    let data: unknown
+    try {
+      data = JSON.parse(text)
+    } catch (_) {
       return
     }
-    const { shards } = payload as { shards?: unknown }
-    if (!Array.isArray(shards)) {
+    if (!isRecord(data)) {
       return
     }
-    const requested = shards.filter(
-      (shard): shard is StoreCacheShard => shard === 'fcd' || shard === 'wctf',
-    )
-    if (requested.length === 0) {
-      return
-    }
-    updateQueue = updateQueue.then(async () => {
-      for (const shard of requested) {
-        const data = readStoreCacheShard(storeCacheDir, shard)
-        if (shard === 'fcd') {
-          if (!isRecord(data)) continue
-          for (const key of Object.keys(data)) {
-            if (!isFcdKey(key) || !data[key]) continue
-            if (isEqual(data[key], get(getStore('fcd'), key))) continue
-            // eslint-disable-next-line no-console
-            console.log(`Update ${key} from store cache`)
-            // readStoreCacheShard returns a JSON-parsed shard; FcdState is the
-            // shape the main window persisted for this key.
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-            const value: FcdValue<typeof key> = {
-              path: key,
-              data: data[key] as FcdState[typeof key],
-            }
-            store.dispatch(createReplaceFCDAction(value))
-          }
-        } else if (isRecord(data)) {
-          if (data.lastModified && data.lastModified !== getStore('wctf').lastModified) {
-            // eslint-disable-next-line no-console
-            console.log(`Update wctf-db to ${String(data.version)} from store cache`)
-            store.dispatch(createWctfDbUpdateAction(data))
-          }
-        }
+    for (const key of Object.keys(data)) {
+      if (!isFcdKey(key) || !data[key]) continue
+      if (isEqual(data[key], get(getStore('fcd'), key))) continue
+      // eslint-disable-next-line no-console
+      console.log(`Update ${key} from localStorage`)
+      // The stored value has the shape the main window persisted for this key.
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      const value: FcdValue<typeof key> = {
+        path: key,
+        data: data[key] as FcdState[typeof key],
       }
-    })
-  })
-  window.addEventListener('unload', () => {
-    ipcRenderer.removeAllListeners(STORE_CACHE_UPDATED_CHANNEL)
+      store.dispatch(createReplaceFCDAction(value))
+    }
+  }
+
+  const updateWctf = (text: string): void => {
+    let data: unknown
+    try {
+      data = JSON.parse(text)
+    } catch (_) {
+      return
+    }
+    if (!isRecord(data)) {
+      return
+    }
+    if (data.lastModified && data.lastModified !== getStore('wctf').lastModified) {
+      // eslint-disable-next-line no-console
+      console.log(`Update wctf-db to ${String(data.version)} from localStorage`)
+      store.dispatch(createWctfDbUpdateAction(data))
+    }
+  }
+
+  window.addEventListener('storage', (event: StorageEvent) => {
+    if (event.key === storeCacheKey('fcd') && event.newValue) {
+      updateFcd(event.newValue)
+    } else if (event.key === storeCacheKey('wctf') && event.newValue) {
+      updateWctf(event.newValue)
+    }
   })
 }
 
