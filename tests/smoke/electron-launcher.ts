@@ -45,7 +45,10 @@ async function closeApp(app: ElectronApplication) {
   await exited
 }
 
-export async function withElectron(check: (page: Page) => Promise<void>) {
+export async function withElectron(
+  check: (page: Page) => Promise<void>,
+  options: { lastVersion?: string } = {},
+) {
   const target = getTarget()
   const temp = await mkdtemp(path.join(os.tmpdir(), 'poi-smoke-'))
   const appData = path.join(temp, 'app-data')
@@ -79,7 +82,7 @@ export async function withElectron(check: (page: Page) => Promise<void>) {
     useFixedResolution: false
   update:
     enable: false
-    lastversion: "${version}"
+    lastversion: "${options.lastVersion ?? version}"
 `,
     )
     await cp(fixturePath, path.join(poiData, 'plugins', 'node_modules', fixtureName), {

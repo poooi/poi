@@ -33,6 +33,9 @@ import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 import { isEqual } from 'lodash'
 import { createServerReadyAction } from 'views/redux/actions'
 
+import { startDownloadProgressService } from './services/download-progress'
+import { startPluginAutoUpdateService } from './services/plugin-auto-update'
+import { startSettingsConfigEvents } from './services/settings-config-events'
 import { gameRefreshPage, gameRefreshPageIgnoringCache, gameReload } from './services/utils'
 
 // Update server info
@@ -176,3 +179,19 @@ remote.getCurrentWebContents().on('dom-ready', () => {
 remote.getCurrentWindow().on('show', () => {
   getStore('layout.webview.ref')?.executeJavaScript('align()')
 })
+
+// Plugin discovery is a startup concern: Settings → Plugins mounts lazily, so
+// the manager has to be initialized here instead of as a side effect of loading
+// that page. The module registers its own `dom-ready` hook (and stamps
+// `window.reloadPlugin`/`gracefulResetPlugin`); requiring it synchronously here
+// keeps that hook ahead of the event.
+require('./services/plugin-manager')
+
+// Settings now mounts on first visit; these used to run as side effects of
+// loading that page, so start them with the rest of the renderer services.
+startSettingsConfigEvents()
+startDownloadProgressService()
+startPluginAutoUpdateService()
+
+// FCD / WctfDB refresh is started from the shell mount effect in views/app.tsx,
+// which anchors its delay to the actual first paint.

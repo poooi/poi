@@ -57,9 +57,9 @@ How the two combine at runtime (`views/redux/info/quests/goals.ts`):
   and it carries nearly every quest id — per-id merging alone would let it shadow every bundled
   correction. `mergeQuestGoals` compares the delivered version against `meta.version` of the
   bundled `assets/data/fcd/questgoal.json`, which is generated from the same cson and so stands
-  in for the bundled table's own version. (The updater in Settings → About does refresh the
-  local payload at startup — Blueprint renders every settings panel, so that component is
-  mounted even unseen — but the floor keeps the guarantee from resting on that.) Equal counts as
+  in for the bundled table's own version. (The startup FCD refresh — a background service started
+  after the shell mounts, independent of whether Settings is opened — does refresh the local
+  payload, but the floor keeps the guarantee from resting on that.) Equal counts as
   "nothing new" on purpose: the bundled payload is generated from the bundled cson, so a
   `questgoal.json` that was not regenerated after a cson edit cannot shadow that edit. The
   `fcd/__tests__/payloads.spec.ts` test catches that drift at the source, by comparing every

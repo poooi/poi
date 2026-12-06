@@ -3,7 +3,6 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import { Tag, Button, Intent, Dialog, Callout } from '@blueprintjs/core'
 import cls from 'classnames'
-import { ipcRenderer } from 'electron'
 import { get } from 'lodash'
 import mousetrap from 'mousetrap'
 import React, { useState, useRef } from 'react'
@@ -18,12 +17,6 @@ const BorderlessDialog = styled(Dialog)`
 type KeyListener = (character: string, modifiers: string[], e: Event) => void
 
 let keyListener: KeyListener | null = null
-
-config.on('config.set', (path: string) => {
-  if (path === 'poi.shortcut.bosskey') {
-    ipcRenderer.send('refresh-shortcut')
-  }
-})
 
 // the component records a key string, so it only accepts config paths whose value is a shortcut string
 type ShortcutConfigName =

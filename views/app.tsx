@@ -25,6 +25,7 @@ import { KanGameWindowWrapper } from './kan-game-window-wrapper'
 import { KanGameWrapper } from './kan-game-wrapper'
 import { PoiApp } from './poi-app'
 import { createLayoutUpdateAction } from './redux/actions/layout'
+import { startBackgroundUpdateService } from './services/background-updates'
 import { darkTheme, lightTheme } from './theme'
 import { POPOVER_MODIFIERS } from './utils/tools'
 
@@ -79,6 +80,14 @@ const Poi = () => {
   useEffect(() => {
     return () => handleResize.cancel()
   }, [handleResize])
+
+  // Anchor the FCD / WctfDB refresh to the shell actually being mounted and
+  // painted, not to services.ts module evaluation (which can precede a slow
+  // first render by seconds). The service keeps its own post-paint delay.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => startBackgroundUpdateService())
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   const handlePin = () => {
     if (pinConfig) {

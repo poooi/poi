@@ -4,6 +4,7 @@ import React from 'react'
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import i18next from 'views/env-parts/i18next'
+import { runStartupPluginUpdate } from 'views/services/plugin-auto-update'
 import pluginManager from 'views/services/plugin-manager'
 
 import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
@@ -216,6 +217,48 @@ export const FullPluginManagerPage = {
     expect(within(document.body).getByText(i18next.t('setting:Search for plugins'))).toBeVisible()
     expect(within(document.body).getByText(i18next.t('setting:Repair plugins'))).toBeVisible()
     await userEvent.keyboard('{Escape}')
+  },
+  render: () => (
+    <Frame>
+      <PluginConfig />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Opening Plugins while the startup update is still running disables its actions. */
+export const StartupUpdateInFlight = {
+  parameters: {
+    portState: createPresetPortState({
+      plugins: managerPlugins,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const checkUpdate = canvas.getByRole('button', { name: i18next.t('setting:Check Update') })
+    const pluginControl = getControlButton(getCard(canvasElement, 0), 0)
+
+    const checkSpy = spyOn(pluginManager, 'getOutdatedPlugins')
+    let finishCheck!: () => void
+    checkSpy.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCheck = resolve
+        }),
+    )
+
+    const pending = runStartupPluginUpdate()
+    try {
+      await waitFor(() => expect(checkUpdate).toBeDisabled())
+      expect(checkUpdate.querySelector('.fa-spin')).not.toBeNull()
+      expect(pluginControl).toBeDisabled()
+    } finally {
+      finishCheck()
+      await pending
+      checkSpy.mockRestore()
+    }
+
+    await waitFor(() => expect(checkUpdate).toBeEnabled())
+    expect(pluginControl).toBeEnabled()
   },
   render: () => (
     <Frame>

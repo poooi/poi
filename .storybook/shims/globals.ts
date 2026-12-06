@@ -93,6 +93,11 @@ const storyModules: Record<string, unknown> = {
   '@fortawesome/free-solid-svg-icons': FreeSolid,
 }
 
+/** Register extra synchronous `require()` targets from later browser shims. */
+export const registerStoryRequireModules = (modules: Record<string, unknown>): void => {
+  Object.assign(storyModules, modules)
+}
+
 const storyRequire: StoryRequire = Object.assign(
   (specifier: string): unknown => {
     const normalized = specifier.replace(/\\/g, '/')

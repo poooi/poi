@@ -1,7 +1,6 @@
 import child_process from 'child_process'
 import { lstat, pathExists, remove, unlink, ensureDir, writeJSON } from 'fs-extra'
 import { mkdtemp } from 'fs/promises'
-import npa from 'npm-package-arg'
 import { join } from 'path'
 import { config, ROOT } from 'views/env'
 
@@ -24,6 +23,19 @@ export interface StagedPluginPackage {
   cleanup: () => Promise<void>
 }
 
+// `npm-package-arg` is only needed while installing or updating a plugin, so it
+// is required on demand instead of joining the renderer startup path. Only the
+// fields this module reads are typed.
+interface NpaResult {
+  registry: boolean
+  type: string
+  name?: string | null
+}
+
+type Npa = ((arg: string, where?: string) => NpaResult) & {
+  resolve: (name: string, version: string) => NpaResult
+}
+
 const describeError = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
@@ -39,7 +51,9 @@ export function resolveRegistryPluginSpec(
   const raw = packageSource.trim()
   if (!raw) throw new Error('Plugin package name is required.')
 
-  const assertRegistrySpec = (result: npa.Result): void => {
+  const npa: Npa = require('npm-package-arg')
+
+  const assertRegistrySpec = (result: NpaResult): void => {
     if (result.registry !== true || !['tag', 'version', 'range'].includes(result.type)) {
       throw new Error(`Only npm registry packages can be installed (got "${raw}").`)
     }
@@ -48,7 +62,7 @@ export function resolveRegistryPluginSpec(
     }
   }
 
-  let resolved: npa.Result
+  let resolved: NpaResult
   try {
     resolved = npa(raw)
     // Check the original source first: a separate `version` argument must not
