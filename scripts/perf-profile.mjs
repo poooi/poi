@@ -428,11 +428,16 @@ export function validateDiagnosticProfile(evidence, { scenario } = {}) {
   if (!evidence.mainTopRequires?.length) throw new Error('Main top-20 requires are empty')
   if (scenario === 'S2' || scenario === 'S4') {
     const store = evidence.storage?.storeCache
-    if (!store?.reads?.calls || !store.reads.codeUnits) {
-      throw new Error(`Persisted _storeCache was not read: ${JSON.stringify(store)}`)
+    const legacyRead = store?.reads?.calls ?? 0
+    const sliceRead = store?.slices?.reads?.calls ?? 0
+    if (!legacyRead && !sliceRead) {
+      throw new Error(`Persisted store cache was not read: ${JSON.stringify(store)}`)
     }
-    if (!store.parse?.calls) {
+    if (legacyRead && !store?.parse?.calls) {
       throw new Error(`Persisted _storeCache was not parsed: ${JSON.stringify(store)}`)
+    }
+    if (sliceRead && !store?.slices?.parse?.calls) {
+      throw new Error(`Persisted store cache slices were not parsed: ${JSON.stringify(store)}`)
     }
   }
 }
@@ -556,7 +561,13 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         reads: { calls: 0, ms: 0, codeUnits: 0, callers: {} },
         writes: { calls: 0, ms: 0, codeUnits: 0 },
         parse: { calls: 0, ms: 0, codeUnits: 0, callers: {} },
+        slices: {
+          reads: { calls: 0, ms: 0, codeUnits: 0, byShard: {} },
+          writes: { calls: 0, ms: 0, codeUnits: 0, byShard: {} },
+          parse: { calls: 0, ms: 0, codeUnits: 0, byShard: {} },
+        },
         lastText: null,
+        sliceTexts: {},
       },
     },
     json: { parses: 0, parseMs: 0, large: [] },
@@ -929,9 +940,13 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         if (state.__snapshotting || state.__internal) return original.apply(this, args)
         const begin = now()
         let result
+        let failed = false
         try {
           result = original.apply(this, args)
           return result
+        } catch (error) {
+          failed = true
+          throw error
         } finally {
           const elapsed = now() - begin
           state.fs.calls += 1
@@ -987,10 +1002,34 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
         parseItem.calls += 1
         parseItem.ms += elapsed
       }
+      if (typeof text === 'string') {
+        for (const shard in store.sliceTexts) {
+          const sliceText = store.sliceTexts[shard]
+          if (
+            text === sliceText ||
+            (text.length === sliceText.length && text.slice(0, 64) === sliceText.slice(0, 64))
+          ) {
+            store.slices.parse.calls += 1
+            store.slices.parse.ms += elapsed
+            store.slices.parse.codeUnits += text.length
+            const parseItem = store.slices.parse.byShard[shard] ||
+              (store.slices.parse.byShard[shard] = { calls: 0, ms: 0, codeUnits: 0 })
+            parseItem.calls += 1
+            parseItem.ms += elapsed
+            parseItem.codeUnits += text.length
+            break
+          }
+        }
+      }
     }
   }
 
-  // localStorage is the actual _storeCache transport in create-store.ts.
+  // localStorage is the store cache transport in create-store.ts.
+  const sliceFromStorageKey = (key) => {
+    if (typeof key !== 'string' || !key.startsWith('_storeCache.')) return null
+    const shard = key.slice('_storeCache.'.length)
+    return ['const', 'info', 'fcd', 'wctf'].includes(shard) ? shard : null
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       const proto = Object.getPrototypeOf(localStorage)
@@ -1018,6 +1057,20 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
               (store.reads.callers[readCaller] = { calls: 0, ms: 0 })
             readItem.calls += 1
             readItem.ms += elapsed
+          } else {
+            const shard = sliceFromStorageKey(key)
+            if (shard) {
+              const store = state.storage.storeCache
+              store.slices.reads.calls += 1
+              store.slices.reads.ms += elapsed
+              store.slices.reads.codeUnits += typeof value === 'string' ? value.length : 0
+              const readItem = store.slices.reads.byShard[shard] ||
+                (store.slices.reads.byShard[shard] = { calls: 0, ms: 0, codeUnits: 0 })
+              readItem.calls += 1
+              readItem.ms += elapsed
+              readItem.codeUnits += typeof value === 'string' ? value.length : 0
+              if (typeof value === 'string') store.sliceTexts[shard] = value
+            }
           }
         }
       }
@@ -1035,6 +1088,19 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
             store.writes.calls += 1
             store.writes.ms += elapsed
             store.writes.codeUnits = String(value).length
+          } else {
+            const shard = sliceFromStorageKey(key)
+            if (shard) {
+              const store = state.storage.storeCache
+              store.slices.writes.calls += 1
+              store.slices.writes.ms += elapsed
+              store.slices.writes.codeUnits += String(value).length
+              const writeItem = store.slices.writes.byShard[shard] ||
+                (store.slices.writes.byShard[shard] = { calls: 0, ms: 0, codeUnits: 0 })
+              writeItem.calls += 1
+              writeItem.ms += elapsed
+              writeItem.codeUnits += String(value).length
+            }
           }
         }
       }
@@ -1267,6 +1333,20 @@ const PROBE_SOURCE = String.raw`// Temporary Phase 0 diagnostic probe. Never loa
           parse: {
             ...state.storage.storeCache.parse,
             callers: topEntries(state.storage.storeCache.parse.callers, 10),
+          },
+          slices: {
+            reads: {
+              ...state.storage.storeCache.slices.reads,
+              byShard: topEntries(state.storage.storeCache.slices.reads.byShard, 10),
+            },
+            writes: {
+              ...state.storage.storeCache.slices.writes,
+              byShard: topEntries(state.storage.storeCache.slices.writes.byShard, 10),
+            },
+            parse: {
+              ...state.storage.storeCache.slices.parse,
+              byShard: topEntries(state.storage.storeCache.slices.parse.byShard, 10),
+            },
           },
         },
       },

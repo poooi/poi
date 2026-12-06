@@ -683,6 +683,39 @@ export async function prepareScenario({
   return result
 }
 
+/**
+ * Logical store-cache size and lifecycle state for a single snapshot.
+ *
+ * Per-slice localStorage keys are the current format; the released legacy
+ * `_storeCache` key is the only migration source. During a partial migration
+ * the larger copy represents the data the renderer actually loaded, so a small
+ * early slice must not hide a several-MiB legacy snapshot.
+ */
+export function summarizeStoreCacheStorage({ sliceBytes = {}, legacyBytes = 0 } = {}) {
+  const entries = Object.entries(sliceBytes ?? {}).filter(
+    ([, bytes]) => typeof bytes === 'number' && Number.isFinite(bytes),
+  )
+  const sliceTotalBytes = entries.reduce((sum, [, bytes]) => sum + bytes, 0)
+  const legacyTotalBytes =
+    typeof legacyBytes === 'number' && Number.isFinite(legacyBytes) ? legacyBytes : 0
+  const sliceCount = entries.length
+  const storageMode =
+    sliceCount === 0
+      ? legacyTotalBytes > 0
+        ? 'legacy'
+        : 'empty'
+      : sliceCount === 4 && legacyTotalBytes === 0
+        ? 'slices'
+        : 'migrating'
+  return {
+    sliceTotalBytes,
+    legacyTotalBytes,
+    sliceCount,
+    storeCacheBytes: Math.max(sliceTotalBytes, legacyTotalBytes),
+    storageMode,
+  }
+}
+
 export async function scanCacheEvidence(appDataDir, userDataDir) {
   const evidence = {
     babelCacheFiles: 0,

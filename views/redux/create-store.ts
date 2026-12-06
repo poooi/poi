@@ -3,7 +3,7 @@ import type { IPC } from 'lib/ipc'
 import type { DeepKeyOf, DeepValueOf } from 'shims/utils'
 
 import * as remote from '@electron/remote'
-import { get, set, debounce, compact, cloneDeep, isEqual } from 'lodash'
+import { get, compact, cloneDeep, isEqual } from 'lodash'
 import { createStore, applyMiddleware, compose, type Store } from 'redux'
 import { observer, observe } from 'redux-observers'
 import { thunk } from 'redux-thunk'
@@ -23,52 +23,67 @@ import { resourcesCrossSliceMiddleware } from './middlewares/resources-cross-sli
 import { selectorCachesMiddleware } from './middlewares/selector-caches'
 import { shipsCrossSliceMiddleware } from './middlewares/ships-cross-slice'
 import { reducerFactory, onConfigChange, type RootState, onConfigDelete } from './reducer-factory'
+import {
+  createStoreCachePersistence,
+  loadStoreCache,
+  migrateStoreCache,
+  readStoreCacheUpdate,
+  STORE_CACHE_LEGACY_KEY,
+  STORE_CACHE_SHARDS,
+  type StoreCacheShard,
+} from './store-cache'
 
 function isRecord<T>(x: T): x is T & Record<string, unknown> {
   return typeof x === 'object' && x !== null
 }
 
-const cachePosition = '_storeCache'
-const targetPaths = ['const', 'info', 'fcd', 'wctf']
-const storeCache: Record<string, unknown> = (function () {
-  try {
-    // clears store when in safe mode
-    const item = !window.isSafeMode ? localStorage.getItem(cachePosition) : '{}'
-    const parsed: unknown = JSON.parse(item ?? '{}')
-    return isRecord(parsed) ? parsed : {}
-  } catch (_) {
-    return {}
+const FCD_KEYS: readonly (keyof FcdState)[] = [
+  'version',
+  'map',
+  'shipavatar',
+  'shiptag',
+  'gameselector',
+  'questgoal',
+]
+
+function isFcdKey(value: string): value is keyof FcdState {
+  return FCD_KEYS.some((key) => key === value)
+}
+
+const targetPaths = STORE_CACHE_SHARDS
+
+const readLegacyCache = (): string | null => {
+  if (window.isSafeMode) {
+    return null
   }
-})()
+  try {
+    return localStorage.getItem(STORE_CACHE_LEGACY_KEY)
+  } catch (_) {
+    return null
+  }
+}
+
+const loadedStoreCache = loadStoreCache(localStorage, readLegacyCache(), window.isSafeMode)
+const storeCache = loadedStoreCache.state
+
+// Finish any upgrade synchronously, before the store exists. No live change can
+// interleave, so the legacy snapshot can replace stale slice keys in the same
+// JS turn. A failed write keeps the legacy source for the next start instead of
+// deleting the last complete snapshot.
+const storeCacheMigrated =
+  !isMain || window.isSafeMode ? true : migrateStoreCache(localStorage, loadedStoreCache)
 
 //### Utils ###
 
-const setLocalStorage = (): void => {
-  if (!isMain) {
-    return
-  }
-  process.nextTick(() => {
-    localStorage.setItem(cachePosition, JSON.stringify(storeCache))
-  })
-}
-
-const setLocalStorageDebounced = debounce(setLocalStorage, 5000)
-
-function autoCacheObserver(store: Store<RootState>, path: string) {
+function autoCacheObserver(
+  persistence: ReturnType<typeof createStoreCachePersistence>,
+  shard: StoreCacheShard,
+) {
   return observer(
-    (state: RootState) => get(state, path),
-    (_dispatch: unknown, current: unknown) => {
-      set(storeCache, path, current)
-      setLocalStorageDebounced()
-    },
+    (state: RootState) => state[shard],
+    () => persistence.markDirty(shard),
   )
 }
-
-remote.getCurrentWindow().on('close', () => {
-  if (isMain) {
-    localStorage.setItem(cachePosition, JSON.stringify(storeCache))
-  }
-})
 
 //### Executing code ###
 
@@ -97,6 +112,20 @@ export const store: Store<RootState> = createStore(
     ),
   ),
 )
+
+const storeCachePersistence = createStoreCachePersistence({
+  store,
+  storage: localStorage,
+  // Only the main window owns the cache. Detached windows must never replace
+  // the main window's safe-mode snapshot during their own teardown.
+  legacyKey:
+    isMain && (window.isSafeMode || !storeCacheMigrated) ? STORE_CACHE_LEGACY_KEY : undefined,
+  safeMode: isMain && window.isSafeMode,
+})
+
+if (isMain) {
+  remote.getCurrentWindow().on('close', () => storeCachePersistence.flushSync())
+}
 
 //### Listeners and exports ###
 export function getStore(): RootState
@@ -149,16 +178,23 @@ if (!isMain) {
 ipc.on('update', solveIPCUpdate)
 
 window.addEventListener('unload', () => {
+  if (isMain) {
+    storeCachePersistence.flushSync(true)
+  }
   remoteConfig.removeListener('config.set', solveConfSet)
   remoteConfig.removeListener('config.delete', solveConfDelete)
   ipc.removeListener('update', solveIPCUpdate)
 })
+if (isMain) {
+  process.on('exit', () => storeCachePersistence.flushSync(true))
+}
 
 observe(
   store,
   compact([
-    // When any targetPath is modified, store it into localStorage
-    ...(isMain ? targetPaths.map((path) => autoCacheObserver(store, path)) : []),
+    // Persist only the slices whose reference changed. Each one has its own
+    // localStorage key, so a roster update never rewrites master data.
+    ...(isMain ? targetPaths.map((shard) => autoCacheObserver(storeCachePersistence, shard)) : []),
 
     // Save quest tracking to the file when it changes
     isMain &&
@@ -183,32 +219,48 @@ observe(
   ]),
 )
 
-// publish data changes to plugin windows
+// Publish fcd/wctf changes to detached plugin windows through the ordinary
+// localStorage storage event. The event carries only the changed slice key, so
+// roster writes reach plugin windows without an IPC round trip, and this
+// listener can ignore them without parsing their value.
 if (!isMain) {
-  window.addEventListener('storage', (e: StorageEvent) => {
-    if (e.key === '_storeCache' && e.newValue) {
+  const updateFcd = (data: unknown): void => {
+    if (!isRecord(data)) {
+      return
+    }
+    for (const key of Object.keys(data)) {
+      if (!isFcdKey(key) || !data[key]) continue
+      if (isEqual(data[key], get(getStore('fcd'), key))) continue
+      // eslint-disable-next-line no-console
+      console.log(`Update ${key} from localStorage`)
+      // The stored value has the shape the main window persisted for this key.
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      const { fcd, wctf = {} } = JSON.parse(e.newValue) as {
-        fcd: FcdState
-        wctf?: { lastModified?: unknown; version?: string }
+      const value: FcdValue<typeof key> = {
+        path: key,
+        data: data[key] as FcdState[typeof key],
       }
-      let key: keyof FcdState
-      for (key in fcd) {
-        if (fcd[key] && !isEqual(fcd[key], get(getStore('fcd'), key))) {
-          // eslint-disable-next-line no-console
-          console.log(`Update ${key} from localStorage`)
-          const payload: FcdValue<typeof key> = {
-            path: key,
-            data: fcd[key],
-          }
-          store.dispatch(createReplaceFCDAction(payload))
-        }
-      }
-      if (wctf.lastModified && wctf.lastModified !== getStore('wctf').lastModified) {
-        // eslint-disable-next-line no-console
-        console.log(`Update wctf-db to ${wctf.version} from localstorage`)
-        store.dispatch(createWctfDbUpdateAction(wctf))
-      }
+      store.dispatch(createReplaceFCDAction(value))
+    }
+  }
+
+  const updateWctf = (data: unknown): void => {
+    if (!isRecord(data)) {
+      return
+    }
+    if (data.lastModified && data.lastModified !== getStore('wctf').lastModified) {
+      // eslint-disable-next-line no-console
+      console.log(`Update wctf-db to ${String(data.version)} from localStorage`)
+      store.dispatch(createWctfDbUpdateAction(data))
+    }
+  }
+
+  window.addEventListener('storage', (event: StorageEvent) => {
+    const update = readStoreCacheUpdate(event.key, event.newValue)
+    if (update?.fcd !== undefined) {
+      updateFcd(update.fcd)
+    }
+    if (update?.wctf !== undefined) {
+      updateWctf(update.wctf)
     }
   })
 }
