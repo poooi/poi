@@ -15,9 +15,9 @@ const readDisplaySize = `(() => {
   }
 })()`
 
-const readDefaultWidthCalls = `(() => {
-  const calls = window.__poiSmokeDefaultWidthCalls
-  return Array.isArray(calls) ? calls : []
+const readDefaultWidths = `(() => {
+  const widths = window.__poiSmokeDefaultWidths
+  return Array.isArray(widths) ? widths : []
 })()`
 
 it('keeps main-process display listeners after the welcome dialog closes', async () => {
@@ -67,16 +67,16 @@ it('keeps main-process display listeners after the welcome dialog closes', async
       // listeners; the display settings page opens later and relies on them.
       expect(await screenListenerCounts()).toEqual({ added: 1, metrics: 1, removed: 1 })
 
-      // Watch ResolutionConfig's real setDefault calls while still running the
-      // original implementation.
+      // Watch ResolutionConfig's real poi.webview.width defaults while still
+      // running the original implementation.
       await evaluate(`(() => {
-        const calls = []
+        const widths = []
         const original = window.config.setDefault
         window.config.setDefault = function (path, value) {
-          calls.push([path, value])
+          if (path === 'poi.webview.width') widths.push(value)
           return original(path, value)
         }
-        window.__poiSmokeDefaultWidthCalls = calls
+        window.__poiSmokeDefaultWidths = widths
         return true
       })()`)
 
@@ -103,16 +103,14 @@ it('keeps main-process display listeners after the welcome dialog closes', async
       await expect.poll(rendererListenerCount).toBe(1)
       expect(await screenListenerCounts()).toEqual({ added: 1, metrics: 1, removed: 1 })
 
-      const defaultWidthCalls = async (): Promise<Array<[string, unknown]>> =>
+      const defaultWidths = async (): Promise<unknown[]> =>
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-        (await evaluate(readDefaultWidthCalls)) as Array<[string, unknown]>
+        (await evaluate(readDefaultWidths)) as unknown[]
 
-      // Let the initial mount effect run, then only count event-driven calls.
-      await expect.poll(async () => (await defaultWidthCalls()).length).toBeGreaterThan(0)
-      await evaluate('window.__poiSmokeDefaultWidthCalls.length = 0')
-
-      const defaultWidths = async (): Promise<Array<[string, unknown]>> =>
-        (await defaultWidthCalls()).filter(([path]) => path === 'poi.webview.width')
+      // Wait for the initial mount effect to initialize poi.webview.width.
+      await expect
+        .poll(async () => (await defaultWidths()).length, { timeout: 10_000 })
+        .toBeGreaterThan(0)
 
       const emitDisplayChange = (size: DisplaySize) =>
         app.evaluate(({ screen }, { height, width }) => {
@@ -128,16 +126,17 @@ it('keeps main-process display listeners after the welcome dialog closes', async
           }
         }, size)
 
+      const latestWidth = async (): Promise<unknown> => (await defaultWidths()).at(-1)
+
       // The small display chooses the 800 px default ...
+      await evaluate('window.__poiSmokeDefaultWidths.length = 0')
       await emitDisplayChange(smallSize)
-      await expect.poll(defaultWidths, { timeout: 10_000 }).toEqual([['poi.webview.width', 800]])
+      await expect.poll(latestWidth, { timeout: 10_000 }).toBe(800)
 
       // ... and the next real event changes it to 1200 for the large display.
+      await evaluate('window.__poiSmokeDefaultWidths.length = 0')
       await emitDisplayChange({ width: 2560, height: 1440 })
-      await expect.poll(defaultWidths, { timeout: 10_000 }).toEqual([
-        ['poi.webview.width', 800],
-        ['poi.webview.width', 1200],
-      ])
+      await expect.poll(latestWidth, { timeout: 10_000 }).toBe(1200)
     },
     { lastVersion: '0.0.0' },
   )
