@@ -311,10 +311,13 @@ These live in `assets/data/quest_goal/limited-time.cson`. Two rules:
    against the maintenance notes (ととねこ / ぜかましねっと) rather than from absence alone;
    presence in a capture taken _after_ the last maintenance is the reliable positive signal.
 
-Tracked as of the 2026-10-14 maintenance: 382 (no end date yet) and the Halloween 2026 batch —
-359, 984–987, 1002, 1038–1040, and 1119 (its scrap half only). Removed then, their period having
-ended 2026-10-14: 384/385 (秋祭り任務群) and 1048/1049 (戦略兵站物資). Not tracked: 199 (composition
-only). For end dates, wikiwiki's `任務/期間限定2` (raw source) carries a 期間 range per campaign
+Tracked as of the 2026-11-24 update: 381 (秋月型演習任務2026, from 2026-11-11) and 369
+(鎮守府秋刀魚祭り2026, from 2026-11-24), neither with an end date yet. Removed then, their period
+having ended 2026-11-11: 382 (第三十一戦隊) and the Halloween 2026 batch — 359, 984–987, 1002,
+1038–1040 and 1119. Not tracked: the 秋刀魚漁 quests 866–868 (saury catches) and 1110
+(preparation). Wikiwiki's 2026 rows leave the `//ゲーム内ID` comment empty, so match a
+campaign's ids to its rows by title against a `questlist` capture, not by the id a past
+year's row carries. For end dates, wikiwiki's `任務/期間限定2` (raw source) carries a 期間 range per campaign
 header and per row; `任務/新着任務` has the newest batch's conditions.
 A follow-up quest does not appear in `questlist` until its prerequisite is cleared,
 so an unknown id is often just a locked chain rather than a missing quest.
