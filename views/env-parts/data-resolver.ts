@@ -221,6 +221,12 @@ const handleProxyGameOnResponse = (
   postBody: string,
   time: number,
 ) => {
+  // Only kcsapi bodies are acted on (parseResponses returns early otherwise), so skip parsing
+  // assets and JSON atlases. The main process no longer validates JSON, but the /kcs2/js/main.js
+  // marker never reached here before either: a script body never parsed as JSON.
+  if (!isGameApi(path)) {
+    return
+  }
   try {
     responses.push([method, [domain, path, url], JSON.parse(body), JSON.parse(postBody), time])
     if (!locked) {
