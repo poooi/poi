@@ -803,6 +803,11 @@ describe('outdateActiveQuests', () => {
     expect(nextWeek[249]).toEqual(quests[249])
   })
 
+  spec('drops a quarterly next quarter only', () => {
+    expect(outdateActiveQuests(quests, at('2026-10-12'))[854]).toEqual(quests[854])
+    expect(outdateActiveQuests(quests, at('2026-12-12'))[854]).toBeUndefined()
+  })
+
   spec('drops a monthly next month and a yearly after its reset month', () => {
     expect(outdateActiveQuests(quests, at('2026-10-12'))[249]).toBeUndefined()
     expect(outdateActiveQuests(quests, at('2027-09-12'))[1050]).toBeUndefined()
