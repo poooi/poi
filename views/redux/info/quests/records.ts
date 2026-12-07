@@ -128,6 +128,8 @@ function filterActiveQuestFactory(now: number, questGoals: Record<string | numbe
     if (isDifferentWeek(now, time) && api_type === 2) return false
     // Monthly
     if (isDifferentMonth(now, time) && api_type === 3) return false
+    // Quarterly: api_type 5 like yearly, told apart by api_label_type 7
+    if (isDifferentQuarter(now, time) && api_type === 5 && api_label_type === 7) return false
     // Yearly
     for (const resetMonth of range(1, 13)) {
       if (
