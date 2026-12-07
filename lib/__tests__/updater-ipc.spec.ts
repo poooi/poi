@@ -293,6 +293,108 @@ describe('updater IPC bridge', () => {
     })
   })
 
+  it('clears failed progress, restores that state after reload and completes a retry', async () => {
+    vi.useFakeTimers()
+    setPlatform('win32')
+    const { registerUpdaterIPC } = await import('../updater-ipc')
+    registerUpdaterIPC()
+
+    const win = createWindow()
+    setMainWindow(win)
+    const startDownload = mocks.handlers.get('updater::start-download')
+    await startDownload?.(eventFrom(win))
+
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 2048,
+      percent: 40,
+      total: 100,
+      transferred: 40,
+    })
+    // The next update is queued behind the taskbar throttle.
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 4096,
+      percent: 80,
+      total: 100,
+      transferred: 80,
+    })
+    expect(win.setProgressBar).toHaveBeenLastCalledWith(0.4)
+
+    const beforeFailure = win.webContents.send.mock.calls.length
+    emitUpdaterEvent('error', new Error('network interrupted'))
+
+    expect(win.webContents.send).toHaveBeenCalledTimes(beforeFailure + 2)
+    expect(win.webContents.send).toHaveBeenNthCalledWith(beforeFailure + 1, 'updater::event', {
+      event: 'download-progress',
+      snapshot: INITIAL,
+    })
+    expect(win.webContents.send).toHaveBeenNthCalledWith(beforeFailure + 2, 'updater::event', {
+      event: 'error',
+      message: 'network interrupted',
+    })
+    expect(win.setProgressBar).toHaveBeenLastCalledWith(-1)
+
+    // The queued throttle must not put the interrupted progress back.
+    vi.advanceTimersByTime(1500)
+    expect(win.setProgressBar).toHaveBeenLastCalledWith(-1)
+
+    // A reloaded renderer reads the cleared snapshot.
+    const reloaded = createWindow()
+    setMainWindow(reloaded)
+    expect(mocks.handlers.get('updater::get-snapshot')?.(eventFrom(reloaded))).toEqual(INITIAL)
+
+    // A retry reports its own progress and then completes.
+    await startDownload?.(eventFrom(reloaded))
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 8192,
+      percent: 60,
+      total: 100,
+      transferred: 60,
+    })
+    expect(reloaded.webContents.send).toHaveBeenLastCalledWith('updater::event', {
+      event: 'download-progress',
+      snapshot: {
+        bytesPerSecond: 8192,
+        percent: 60,
+        total: 100,
+        transferred: 60,
+        downloaded: false,
+      },
+    })
+    expect(reloaded.setProgressBar).toHaveBeenLastCalledWith(0.6)
+
+    emitUpdaterEvent('download-progress', {
+      bytesPerSecond: 8192,
+      percent: 100,
+      total: 100,
+      transferred: 100,
+    })
+    emitUpdaterEvent('update-downloaded', { percent: 100 })
+
+    const completed = {
+      bytesPerSecond: 8192,
+      percent: 100,
+      total: 100,
+      transferred: 100,
+      downloaded: true,
+    }
+    expect(reloaded.webContents.send).toHaveBeenLastCalledWith('updater::event', {
+      event: 'update-downloaded',
+      snapshot: completed,
+    })
+    expect(mocks.handlers.get('updater::get-snapshot')?.(eventFrom(reloaded))).toEqual(completed)
+    expect(reloaded.setProgressBar).toHaveBeenLastCalledWith(-1)
+
+    // A later unrelated error keeps the downloaded update ready to install.
+    const beforeLateError = reloaded.webContents.send.mock.calls.length
+    emitUpdaterEvent('error', new Error('later check failed'))
+    expect(reloaded.webContents.send).toHaveBeenCalledTimes(beforeLateError + 1)
+    expect(reloaded.webContents.send).toHaveBeenLastCalledWith('updater::event', {
+      event: 'error',
+      message: 'later check failed',
+    })
+    expect(mocks.handlers.get('updater::get-snapshot')?.(eventFrom(reloaded))).toEqual(completed)
+  })
+
   it('serves the current snapshot and events to a reloaded main window', async () => {
     setPlatform('win32')
     const { registerUpdaterIPC } = await import('../updater-ipc')

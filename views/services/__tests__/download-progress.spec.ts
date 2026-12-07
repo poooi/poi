@@ -139,6 +139,42 @@ describe('download progress service', () => {
     expect(service.getDownloadProgress()).toEqual(active)
   })
 
+  it('lets a clear event win over a late snapshot from before the failure', async () => {
+    let resolveSnapshot: (value: unknown) => void = () => undefined
+    mocks.invoke.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSnapshot = resolve
+      }),
+    )
+
+    const service = await import('../download-progress')
+    service.resetDownloadProgressForTests()
+    const subscriber = vi.fn()
+    service.subscribeDownloadProgress(subscriber)
+
+    // A reloaded renderer starts empty with its initial query still pending.
+    service.startDownloadProgressService('win32')
+    expect(service.getDownloadProgress()).toEqual(INITIAL)
+
+    // The failure reaches the reloaded renderer first; no active progress was
+    // replayed to it before this clear event.
+    eventListener()({}, { event: 'download-progress', snapshot: INITIAL })
+    expect(service.getDownloadProgress()).toEqual(INITIAL)
+    expect(subscriber).toHaveBeenCalledTimes(1)
+
+    // The pending query still carries the progress captured before the failure.
+    resolveSnapshot({
+      bytesPerSecond: 4096,
+      percent: 60,
+      total: 10 * 1048576,
+      transferred: 6 * 1048576,
+      downloaded: false,
+    })
+    await flush()
+
+    expect(service.getDownloadProgress()).toEqual(INITIAL)
+  })
+
   it('notifies subscribers when progress changes', async () => {
     const service = await import('../download-progress')
     service.resetDownloadProgressForTests()
