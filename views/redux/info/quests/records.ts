@@ -114,13 +114,16 @@ export function outdateRecords(
   return filterObjectValue(records)
 }
 
-function filterActiveQuestFactory(now: number) {
+function filterActiveQuestFactory(now: number, questGoals: Record<string | number, QuestGoal>) {
   return (activeQuest: Partial<ActiveQuest> = {}): boolean => {
     const { time, detail: { api_type, api_no, api_label_type } = {} } = activeQuest
     if (!time || !api_type) return false
     if (!isDifferentDay(now, time)) return true
     // Daily
     if (api_type === 1 || api_no === 211 || api_no === 212) return false
+    // A quest of a longer period whose progress resets daily (`resetInterval: 1`) is also
+    // taken off the active list by the game at the daily reset, not only zeroed.
+    if (api_no != null && questGoals[api_no]?.resetInterval === 1) return false
     // Weekly
     if (isDifferentWeek(now, time) && api_type === 2) return false
     // Monthly
@@ -142,8 +145,9 @@ function filterActiveQuestFactory(now: number) {
 export function outdateActiveQuests(
   activeQuests: Record<string | number, ActiveQuest>,
   now: number,
+  questGoals: Record<string | number, QuestGoal> = {},
 ): Record<number, ActiveQuest> {
-  const activeQuestList = values(activeQuests).filter(filterActiveQuestFactory(now))
+  const activeQuestList = values(activeQuests).filter(filterActiveQuestFactory(now, questGoals))
   if (activeQuestList.length === Object.keys(activeQuests).length) return activeQuests
   return formActiveQuests(activeQuestList)
 }

@@ -18,7 +18,14 @@ import Scheduler from 'views/services/scheduler'
 import { shipRemodelSources, type RemodelRoster } from 'views/utils/selectors'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-import type { ActiveQuest, GoalKey, QuestRecord, SubgoalRecord, QuestsState } from '../quests'
+import type {
+  ActiveQuest,
+  GoalKey,
+  QuestGoal,
+  QuestRecord,
+  SubgoalRecord,
+  QuestsState,
+} from '../quests'
 
 import {
   getTanakalendarQuarterMonth,
@@ -799,6 +806,26 @@ describe('outdateActiveQuests', () => {
   spec('drops a monthly next month and a yearly after its reset month', () => {
     expect(outdateActiveQuests(quests, at('2026-10-12'))[249]).toBeUndefined()
     expect(outdateActiveQuests(quests, at('2027-09-12'))[1050]).toBeUndefined()
+  })
+
+  spec('drops a longer-period quest whose progress resets daily on the next day', () => {
+    // weekly 242 here stands in for a weekly/monthly/one-time goal with `resetInterval: 1`
+    const questGoals: Record<number, QuestGoal> = {
+      242: { type: 2, resetInterval: 1 },
+      249: { type: 3 },
+      1052: { resetInterval: 1 },
+    }
+    const sameDay = outdateActiveQuests(
+      quests,
+      +moment.tz('2026-09-12 23:00', 'Asia/Tokyo'),
+      questGoals,
+    )
+    expect(sameDay[242]).toEqual(quests[242])
+
+    const nextDay = outdateActiveQuests(quests, at('2026-09-13'), questGoals)
+    expect(nextDay[242]).toBeUndefined()
+    expect(nextDay[1052]).toBeUndefined()
+    expect(nextDay[249]).toEqual(quests[249])
   })
 })
 

@@ -118,7 +118,9 @@ What that means at a date change, for a type-less goal:
   resets). With `resetInterval: 1` only the counts go back to `init`, the record stays;
 - **its active-quest entry** survives too, because `outdateActiveQuests` keys off the _game's_
   `api_type` in the quest detail (not the cson `type`), and one-time quests report `api_type 4`,
-  which matches none of its expiry branches;
+  which matches none of its expiry branches — **unless** the goal has `resetInterval: 1`: a
+  quest of any period whose progress resets daily is also taken off the active list at the
+  daily reset (the game un-accepts it), not just zeroed;
 - the record is removed when the quest is **cleared** (`api_req_quest/clearitemget` drops both
   the record and the active entry).
 

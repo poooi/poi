@@ -89,7 +89,7 @@ const questsSlice = createSlice({
 
         state.records = records
         state.questGoals = questGoals
-        state.activeQuests = outdateActiveQuests(state.activeQuests, Date.now())
+        state.activeQuests = outdateActiveQuests(state.activeQuests, Date.now(), state.questGoals)
       })
       .addCase(createInfoQuestsDailyRefreshAction, (state, action) => {
         const now = action.payload.now
@@ -100,7 +100,11 @@ const questsSlice = createSlice({
           now - halfHour,
           now + halfHour,
         )
-        state.activeQuests = outdateActiveQuests(state.activeQuests, now + halfHour)
+        state.activeQuests = outdateActiveQuests(
+          state.activeQuests,
+          now + halfHour,
+          state.questGoals,
+        )
       })
       .addCase(createAPIPortPortResponseAction, (state, action) => {
         const activeCapacity = Number(action.payload.body.api_parallel_quest_count)
