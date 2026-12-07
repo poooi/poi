@@ -27,7 +27,9 @@ export const GET_SNAPSHOT_CHANNEL = 'updater::get-snapshot'
 /**
  * Only data the renderer actually consumes is sent: progress and completion
  * both carry the full authoritative snapshot, while the status-only events
- * carry no payload.
+ * carry no payload. A failed transfer sends a cleared progress snapshot before
+ * `error`, so the renderer leaves the in-progress state but still shows the
+ * failure.
  */
 export type UpdaterEvent =
   | { event: 'download-progress'; snapshot: DownloadProgressState }

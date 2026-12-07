@@ -36,6 +36,15 @@ const setWindowProgressBar = (value: number): void => {
 
 const setProgressBarThrottled = throttle(setWindowProgressBar, 1500)
 
+const clearDownloadProgress = (): void => {
+  setProgressBarThrottled.cancel()
+  snapshot = { ...INITIAL_DOWNLOAD_PROGRESS }
+  setWindowProgressBar(-1)
+  // Reuse the progress snapshot event so the renderer drops the last progress
+  // immediately, and a reload reads the same cleared state from get-snapshot.
+  sendToMainWindow({ event: 'download-progress', snapshot })
+}
+
 const bindUpdaterEvents = (updater: AppUpdater): void => {
   if (eventsBound) return
   eventsBound = true
@@ -64,6 +73,10 @@ const bindUpdaterEvents = (updater: AppUpdater): void => {
   })
 
   updater.on('error', (error: Error) => {
+    // A failed transfer must not leave its last progress in About or on the
+    // taskbar. An update that is already downloaded stays ready to install
+    // when a later, unrelated error arrives.
+    if (!snapshot.downloaded) clearDownloadProgress()
     sendToMainWindow({
       event: 'error',
       message: error instanceof Error ? error.message : String(error),
