@@ -3,9 +3,8 @@
 // are pushed into the page's main world via `contextBridge.executeInMainWorld`. The two
 // worlds communicate through the `poiPreloadBridge` exposed below.
 const remote = require('@electron/remote')
-const { contextBridge } = require('electron')
+const { contextBridge, ipcRenderer } = require('electron')
 
-const gameAPIBroadcaster = remote.require('./lib/game-api-broadcaster')
 const config = remote.require('./lib/config')
 
 const { installCapturePage } = require('./capture-page')
@@ -16,7 +15,16 @@ const { installPageAlign } = require('./page-align')
 const { createResourceResolver, installResourceHack } = require('./resource-hack')
 const { installXhrHack } = require('./xhr-hack')
 
-const toRequestInfo = (pathname, responseURL) => [undefined, pathname, responseURL]
+// Game traffic goes to lib/game-api-broadcaster.ts over fire-and-forget IPC. A synchronous
+// `@electron/remote` call here would block the game page on the main process for every XHR.
+// Keep the channel names in sync with the broadcaster.
+const GAME_API_REQUEST_CHANNEL = 'game-api::request'
+const GAME_API_RESPONSE_CHANNEL = 'game-api::response'
+const GAME_API_ERROR_CHANNEL = 'game-api::error'
+
+// IPC arguments are structured-cloned; the game only sends string bodies, so drop anything
+// else (e.g. FormData) rather than throw.
+const toBody = (body) => (typeof body === 'string' ? body : '')
 
 // The bridge is reachable by any script on the (untrusted) game page, so validate inputs
 // before handing them to the broadcaster. This bounds the surface to game-shaped traffic;
@@ -36,26 +44,33 @@ contextBridge.exposeInMainWorld('poiPreloadBridge', {
     if (!isAllowedMethod(method) || !isGamePath(pathname) || typeof responseURL !== 'string') {
       return
     }
-    gameAPIBroadcaster.sendRequest(method, toRequestInfo(pathname, responseURL), request)
+    ipcRenderer.send(GAME_API_REQUEST_CHANNEL, method, pathname, responseURL, toBody(request))
   },
   sendResponse: (method, pathname, responseURL, request, response, responseType, status) => {
     if (!isAllowedMethod(method) || !isGamePath(pathname) || typeof responseURL !== 'string') {
       return
     }
-    gameAPIBroadcaster.sendResponse(
-      method,
-      toRequestInfo(pathname, responseURL),
-      request,
-      response,
-      responseType,
-      status,
-    )
+    try {
+      ipcRenderer.send(
+        GAME_API_RESPONSE_CHANNEL,
+        method,
+        pathname,
+        responseURL,
+        toBody(request),
+        response,
+        responseType,
+        status,
+      )
+    } catch (e) {
+      // A `json` response that cannot be structured-cloned; nothing downstream can use it.
+      console.warn('[poi] failed to report game response', pathname, e)
+    }
   },
   sendError: (pathname, responseURL, status) => {
     if (typeof responseURL !== 'string') {
       return
     }
-    gameAPIBroadcaster.sendError(toRequestInfo(pathname, responseURL), status)
+    ipcRenderer.send(GAME_API_ERROR_CHANNEL, pathname, responseURL, status)
   },
   resolveHackedResource: createResourceResolver(remote),
   isNetworkAlertDisabled: () => config.get('poi.misc.disablenetworkalert', false),

@@ -4,7 +4,8 @@ import path from 'path'
 import querystring from 'querystring'
 import { URL } from 'url'
 
-type RequestOrigin = string
+// Always undefined for traffic reported by the game webview.
+type RequestOrigin = string | undefined
 type PathName = string
 type Url = string
 type RequestInfo = [RequestOrigin, PathName, Url]
@@ -45,7 +46,7 @@ class GameAPIBroadcaster extends EventEmitter<GameAPIBroadcasterEventMap> {
     method: string,
     requestInfo: RequestInfo,
     rawReqBody: string,
-    rawResBody: string,
+    rawResBody: unknown,
     resType: XMLHttpRequestResponseType,
     statusCode?: number,
   ) => {
@@ -83,17 +84,13 @@ class GameAPIBroadcaster extends EventEmitter<GameAPIBroadcasterEventMap> {
       }
       case 'text':
       default: {
-        try {
-          if (typeof rawResBody !== 'string') {
-            return undefined
-          }
-          const bodyStr = rawResBody || undefined
-          const parsed = bodyStr?.startsWith('svdata=') ? bodyStr.substring(7) : bodyStr
-          JSON.parse(parsed || '')
-          return parsed
-        } catch (_e) {
+        // Only strip the `svdata=` prefix: validating JSON here would parse multi-MB bodies
+        // (api_start2, port) a second time. The renderer parses the body once and drops
+        // anything that is not valid JSON.
+        if (typeof rawResBody !== 'string' || !rawResBody) {
           return undefined
         }
+        return rawResBody.startsWith('svdata=') ? rawResBody.substring(7) : rawResBody
       }
     }
   }
@@ -123,6 +120,10 @@ class GameAPIBroadcaster extends EventEmitter<GameAPIBroadcasterEventMap> {
   private isKancolleGameApi = (pathname: PathName = ''): boolean => pathname?.startsWith('/kcsapi')
 }
 
+// Keep this module default-only (plus type exports): babel-plugin-add-module-exports only
+// sets `module.exports = exports.default` when there are no value named exports, and
+// `remote.require('./lib/game-api-broadcaster')` callers rely on getting the instance.
+// The webview IPC wiring lives in ./game-api-ipc.
 export default new GameAPIBroadcaster()
 
 export type { GameAPIBroadcaster }

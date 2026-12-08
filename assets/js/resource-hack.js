@@ -7,15 +7,37 @@ const createResourceResolver = (remote) => {
 
   const config = remote.require('./lib/config')
 
+  // Every game `new Image()` resolves through here. Reading the cache dir is two synchronous
+  // `@electron/remote` calls and each lookup two `fs.accessSync`, so both are cached for a short
+  // window: image loads come in bursts, and a changed cache path or a newly dropped `.hack.*`
+  // file is still picked up within a few seconds.
+  const LOOKUP_TTL_MS = 5000
+  let cacheDir = ''
+  let lookups = new Map()
+  let expiresAt = 0
+
+  const getLookups = () => {
+    const now = Date.now()
+    if (now >= expiresAt) {
+      cacheDir = config.get('poi.misc.cache.path', remote.getGlobal('DEFAULT_CACHE_PATH'))
+      lookups = new Map()
+      expiresAt = now + LOOKUP_TTL_MS
+    }
+    return lookups
+  }
+
   return (absoluteUrl = '') => {
     try {
       const { pathname } = new URL(absoluteUrl)
       if (!isStaticResource(pathname)) {
         return undefined
       }
-      const cacheDir = config.get('poi.misc.cache.path', remote.getGlobal('DEFAULT_CACHE_PATH'))
-      const filePath = findHackFilePath(cacheDir, decodeURIComponent(pathname))
-      return filePath ? `poi-cache://resource${pathname}` : undefined
+      const cached = getLookups()
+      if (!cached.has(pathname)) {
+        const filePath = findHackFilePath(cacheDir, decodeURIComponent(pathname))
+        cached.set(pathname, filePath ? `poi-cache://resource${pathname}` : undefined)
+      }
+      return cached.get(pathname)
     } catch (_e) {
       return undefined
     }
