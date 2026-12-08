@@ -1,37 +1,26 @@
-import { FormGroup, Switch } from '@blueprintjs/core'
-import { get } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import { IntegerConfig } from 'views/components/settings/components/integer'
-import { Wrapper } from 'views/components/settings/components/section'
+import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
+import { useConfig } from 'views/components/settings/components/use-config'
 
 interface Props {
   type: 'ship' | 'item'
 }
 
-type ConfigState = { config: Record<string, unknown> }
-
+/** Warn before sortie when free ship / equipment slots drop to the threshold. */
 export const SlotCheckConfig = ({ type }: Props) => {
   const { t } = useTranslation('setting')
-  const enable = Boolean(
-    useSelector((state: ConfigState) =>
-      get(state.config, `poi.mapStartCheck.${type}.enable`, false),
-    ),
-  )
-
-  const handleChange = () => {
-    config.set(`poi.mapStartCheck.${type}.enable`, !enable)
-  }
+  const enable = useConfig(`poi.mapStartCheck.${type}.enable`, false)
 
   return (
-    <Wrapper>
-      <FormGroup inline>
-        <Switch checked={enable} onChange={handleChange}>
-          {t(`setting:${type} slots`)}
-        </Switch>
-      </FormGroup>
-      <FormGroup inline label={t('Threshold')}>
+    <>
+      <SwitchRow
+        label={t(`setting:${type} slots`)}
+        configName={`poi.mapStartCheck.${type}.enable`}
+        defaultValue={false}
+      />
+      <SettingRow label={t('Threshold')} indent>
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -40,7 +29,7 @@ export const SlotCheckConfig = ({ type }: Props) => {
           defaultValue={0}
           disabled={!enable}
         />
-      </FormGroup>
-    </Wrapper>
+      </SettingRow>
+    </>
   )
 }

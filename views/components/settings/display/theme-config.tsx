@@ -1,29 +1,22 @@
-import {
-  HTMLSelect,
-  Button,
-  ControlGroup,
-  FormGroup,
-  Intent,
-  Position,
-  Tooltip,
-  Label,
-} from '@blueprintjs/core'
+import { HTMLSelect, Button, Intent, Position, Tooltip } from '@blueprintjs/core'
 import themes from 'assets/data/theme.json'
 import { shell } from 'electron'
 import fs from 'fs-extra'
-import { get, map } from 'lodash'
+import { isIconSet } from 'lib/icon-set'
 import { join } from 'path'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { FolderPickerConfig } from 'views/components/settings/components/folder-picker'
-import { RadioConfig } from 'views/components/settings/components/radio'
-import { Section, Wrapper, FillAvailable } from 'views/components/settings/components/section'
-import { SwitchConfig } from 'views/components/settings/components/switch'
+import { Section } from 'views/components/settings/components/section'
+import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
+import { useConfig } from 'views/components/settings/components/use-config'
 import { EXROOT } from 'views/env'
 import { toggleModal } from 'views/env-parts/modal'
 import { fileUrl } from 'views/utils/tools'
+
+import { TabAreaRow } from './layout-config'
+import { ZoomRow } from './zooming-config'
 
 const { openPath } = shell
 
@@ -32,20 +25,7 @@ const PreviewImage = styled.img`
   max-height: 15em;
 `
 
-const WrappedLabel = styled(Label)`
-  margin-bottom: 0;
-  margin-right: 10px;
-`
-
-const SWITCHES = [
-  { label: 'Enable Smooth Transition', configName: 'poi.transition.enable', defaultValue: true },
-  {
-    label: 'Display detailed fleet info in main panel',
-    configName: 'poi.appearance.enableOverviewFleetDetail',
-    defaultValue: false,
-  },
-  { label: 'Show shipgirl avatar', configName: 'poi.appearance.avatar', defaultValue: false },
-]
+const supportsVibrancy = ['darwin', 'win32'].includes(process.platform)
 
 const avatarType = [
   { name: 'setting:none', value: 'none' },
@@ -56,27 +36,11 @@ const avatarType = [
   { name: 'setting:Rarity', value: 'rarity' },
 ]
 
-type ConfigState = { config: Record<string, unknown> }
-
-export const ThemeConfig = () => {
+export const AppearanceConfig = () => {
   const { t } = useTranslation('setting')
-  const theme = String(
-    useSelector((state: ConfigState) => get(state.config, 'poi.appearance.theme', 'dark')),
-  )
-  const vibrant = Number(
-    useSelector((state: ConfigState) => get(state.config, 'poi.appearance.vibrant', 0)),
-  )
-  const rawBackground = useSelector((state: ConfigState) =>
-    get(state.config, 'poi.appearance.background'),
-  )
-  const background = typeof rawBackground === 'string' ? rawBackground : undefined
-  const enableAvatar = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.appearance.avatar')),
-  )
-  const rawAvatarType = useSelector((state: ConfigState) =>
-    get(state.config, 'poi.appearance.avatarType'),
-  )
-  const selectedAvatarType = typeof rawAvatarType === 'string' ? rawAvatarType : undefined
+  const theme = useConfig('poi.appearance.theme', 'dark')
+  const vibrant = useConfig('poi.appearance.vibrant', 0)
+  const background = useConfig('poi.appearance.background', '')
 
   const handleSetTheme = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedTheme = e.target.value
@@ -99,105 +63,129 @@ export const ThemeConfig = () => {
     config.set('poi.appearance.vibrant', parseInt(e.target.value))
   }
 
+  return (
+    <Section title={t('Appearance')}>
+      <SettingRow label={t('Themes')} labelFor="setting-theme">
+        <HTMLSelect id="setting-theme" value={theme} onChange={handleSetTheme}>
+          {themes.map((name) => (
+            <option key={name} value={name}>
+              {name[0].toUpperCase() + name.slice(1)}
+            </option>
+          ))}
+        </HTMLSelect>
+      </SettingRow>
+
+      <SettingRow label={t('Background')} labelFor="setting-background">
+        <HTMLSelect id="setting-background" value={vibrant} onChange={handleSetVibrancy}>
+          <option value={0}>{t('Default')}</option>
+          {supportsVibrancy && <option value={1}>{t('Vibrance')}</option>}
+          <option value={2}>{t('Custom background')}</option>
+        </HTMLSelect>
+      </SettingRow>
+
+      {vibrant === 2 && (
+        <SettingRow label={t('Custom background')} indent stacked>
+          <FolderPickerConfig
+            label={t('Custom background')}
+            configName="poi.appearance.background"
+            defaultValue={''}
+            isFolder={false}
+            placeholder={t('No background image selected')}
+            extraControl={
+              <Tooltip
+                disabled={!background}
+                position={Position.BOTTOM_RIGHT}
+                content={<PreviewImage src={encodeURI(fileUrl(background))} alt="" />}
+              >
+                <Button intent={Intent.PRIMARY} variant="minimal">
+                  {t('Preview')}
+                </Button>
+              </Tooltip>
+            }
+          />
+        </SettingRow>
+      )}
+
+      <SettingRow label={t('Custom CSS')} description={t('custom-css-description')}>
+        <Button variant="minimal" intent={Intent.PRIMARY} onClick={handleOpenCustomCss}>
+          {t('Edit custom CSS')}
+        </Button>
+      </SettingRow>
+
+      <ZoomRow />
+    </Section>
+  )
+}
+
+export const PanelsConfig = () => {
+  const { t } = useTranslation('setting')
+  const enableAvatar = useConfig('poi.appearance.avatar', false)
+  const selectedAvatarType = useConfig('poi.appearance.avatarType', 'rarity')
+
   const handleSetAvatarType = (e: React.ChangeEvent<HTMLSelectElement>) => {
     config.set('poi.appearance.avatarType', e.target.value)
   }
 
   return (
-    <Section title={t('Themes')}>
-      <Wrapper>
-        <FormGroup inline>
-          <Wrapper>
-            <ControlGroup>
-              <HTMLSelect value={theme} onChange={handleSetTheme}>
-                {themes.map((t, index) => (
-                  <option key={index} value={t}>
-                    {t[0].toUpperCase() + t.slice(1)}
-                  </option>
-                ))}
-              </HTMLSelect>
-              <HTMLSelect value={vibrant} onChange={handleSetVibrancy}>
-                <option key={0} value={0}>
-                  {t('Default')}
-                </option>
-                {['darwin', 'win32'].includes(process.platform) && (
-                  <option key={1} value={1}>
-                    {t('Vibrance')}
-                  </option>
-                )}
-                <option key={2} value={2}>
-                  {t('Custom background')}
-                </option>
-              </HTMLSelect>
-            </ControlGroup>
-            <Button minimal intent={Intent.PRIMARY} onClick={handleOpenCustomCss}>
-              {t('Edit custom CSS')}
-            </Button>
-          </Wrapper>
-        </FormGroup>
+    <Section title={t('Panels')}>
+      <TabAreaRow />
+      <SwitchRow
+        label={t('Enable Smooth Transition')}
+        configName="poi.transition.enable"
+        defaultValue
+      />
+      <SwitchRow
+        label={t('Display detailed fleet info in main panel')}
+        configName="poi.appearance.enableOverviewFleetDetail"
+      />
+      <SwitchRow label={t('Show shipgirl avatar')} configName="poi.appearance.avatar" />
+      <SettingRow label={t('AvatarBackground')} labelFor="setting-avatar-type" indent>
+        <HTMLSelect
+          id="setting-avatar-type"
+          value={selectedAvatarType}
+          onChange={handleSetAvatarType}
+          disabled={!enableAvatar}
+        >
+          {avatarType.map(({ name, value }) => (
+            <option key={value} value={value}>
+              {t(name)}
+            </option>
+          ))}
+        </HTMLSelect>
+      </SettingRow>
+    </Section>
+  )
+}
 
-        {vibrant === 2 && (
-          <FillAvailable>
-            <FormGroup inline label={t('Background')}>
-              <FolderPickerConfig
-                label={t('Custom background')}
-                configName="poi.appearance.background"
-                defaultValue={''}
-                isFolder={false}
-                placeholder={t('No background image selected')}
-                extraControl={
-                  <Tooltip
-                    disabled={!background}
-                    position={Position.BOTTOM_RIGHT}
-                    content={<PreviewImage src={encodeURI(fileUrl(background ?? ''))} alt="" />}
-                  >
-                    <Button intent={Intent.PRIMARY} minimal>
-                      {t('Preview')}
-                    </Button>
-                  </Tooltip>
-                }
-              />
-            </FormGroup>
-          </FillAvailable>
-        )}
+const ICON_SETS = [
+  { key: 'equipmentIcons', label: 'Equipment icons' },
+  { key: 'resourceIcons', label: 'Resource icons' },
+] as const
 
-        {(['equipmentIcons', 'resourceIcons'] as const).map((key) => (
-          <FillAvailable key={key}>
-            <FormGroup label={t(key === 'equipmentIcons' ? 'Equipment icons' : 'Resource icons')}>
-              <RadioConfig
-                configName={`poi.appearance.${key}`}
-                defaultValue="reconstructed"
-                availableVal={[
-                  { name: t('Original game icons'), value: 'game' },
-                  { name: t('Simplified icons'), value: 'classic' },
-                  { name: t('HD game-style icons'), value: 'reconstructed' },
-                ]}
-              />
-            </FormGroup>
-          </FillAvailable>
-        ))}
+export const IconsConfig = () => {
+  const { t } = useTranslation('setting')
+  const equipmentIcons = useConfig('poi.appearance.equipmentIcons', 'reconstructed')
+  const resourceIcons = useConfig('poi.appearance.resourceIcons', 'reconstructed')
+  const values = { equipmentIcons, resourceIcons }
 
-        {map(SWITCHES, ({ label, configName, defaultValue }) => (
-          <FillAvailable key={configName}>
-            <FormGroup inline>
-              <SwitchConfig label={t(label)} configName={configName} defaultValue={defaultValue} />
-            </FormGroup>
-          </FillAvailable>
-        ))}
-
-        {enableAvatar && (
-          <>
-            <WrappedLabel>{t('AvatarBackground')}</WrappedLabel>
-            <HTMLSelect value={selectedAvatarType} onChange={handleSetAvatarType}>
-              {avatarType.map(({ name, value }, index) => (
-                <option key={index} value={value}>
-                  {t(name)}
-                </option>
-              ))}
-            </HTMLSelect>
-          </>
-        )}
-      </Wrapper>
+  return (
+    <Section title={t('Icons')}>
+      {ICON_SETS.map(({ key, label }) => (
+        <SettingRow key={key} label={t(label)} labelFor={`setting-${key}`}>
+          <HTMLSelect
+            id={`setting-${key}`}
+            value={values[key]}
+            onChange={(e) => {
+              const next = e.currentTarget.value
+              if (isIconSet(next)) config.set(`poi.appearance.${key}`, next)
+            }}
+          >
+            <option value="reconstructed">{t('HD game-style icons')}</option>
+            <option value="game">{t('Original game icons')}</option>
+            <option value="classic">{t('Simplified icons')}</option>
+          </HTMLSelect>
+        </SettingRow>
+      ))}
     </Section>
   )
 }

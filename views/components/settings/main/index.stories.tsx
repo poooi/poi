@@ -1,15 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import React from 'react'
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
-import { AdvancedConfig } from './advanced-config'
-import { LimitFps } from './advanced-config/limit-fps'
 import { PoiConfig } from './index'
+import { KeyboardConfig } from './keyboard-config'
 
 const Frame = styled.div`
   width: 820px;
@@ -86,14 +85,7 @@ export const SettingsPage = {
       expect(getStore('config.poi.appearance.colorblindFilter')).toBe('deuteranopia'),
     )
 
-    // Advanced toggles and clearing the search shortcut.
-    const hardwareAcceleration = canvas.getByRole('checkbox', {
-      name: i18next.t('setting:Disable Hardware Acceleration'),
-    })
-    expect(hardwareAcceleration).not.toBeChecked()
-    await userEvent.click(hardwareAcceleration)
-    await waitFor(() => expect(getStore('config.poi.misc.disablehwaccel')).toBe(true))
-
+    // Clearing the search shortcut.
     const searchShortcut = canvas.getByRole('button', { name: i18next.t('setting:Remove') })
     await userEvent.click(searchShortcut)
     await waitFor(() => expect(getStore('config.poi.shortcut.search')).toBe(''))
@@ -119,7 +111,6 @@ export const CustomizedSettings = {
             colorblindFilter: 'protanopia',
           },
           misc: {
-            disablehwaccel: true,
             language: 'ja-JP',
             screenshot: {
               format: 'jpg',
@@ -140,11 +131,6 @@ export const CustomizedSettings = {
         name: i18next.t('setting:Capture screenshot using canvas directly'),
       }),
     ).toBeChecked()
-    expect(
-      canvas.getByRole('checkbox', {
-        name: i18next.t('setting:Disable Hardware Acceleration'),
-      }),
-    ).toBeChecked()
   },
   render: () => (
     <Frame>
@@ -154,8 +140,8 @@ export const CustomizedSettings = {
 } satisfies Story
 
 /**
- * The comprehensive Common settings page state: browser, language, storage,
- * screenshot, plugin, accessibility and advanced sections all stay mounted.
+ * The comprehensive General settings page state: browser, language & accessibility,
+ * keyboard & window and screenshot sections all stay mounted.
  */
 export const FullMainSettingsPage = {
   ...SettingsPage,
@@ -232,59 +218,7 @@ export const ShortcutConfigRecording = {
   },
   render: () => (
     <Frame>
-      <AdvancedConfig />
-    </Frame>
-  ),
-} satisfies Story
-
-/**
- * `LimitFps` is a production sub-panel but `AdvancedConfig` does not currently
- * mount it, so render the component directly to keep the state selectable.
- */
-export const LimitFpsEnabled = {
-  parameters: {
-    portState: createPresetPortState({
-      config: {
-        poi: {
-          misc: {
-            limitFps: {
-              enabled: true,
-              value: 60,
-            },
-          },
-        },
-      },
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const limitSwitch = canvas.getByRole('checkbox', {
-      name: i18next.t('setting:Limit max FPS'),
-    })
-    const slider = canvas.getByRole('slider')
-
-    expect(limitSwitch).toBeChecked()
-    expect(slider).toHaveAttribute('aria-valuenow', '60')
-    expect(slider).not.toHaveAttribute('aria-disabled', 'true')
-
-    slider.focus()
-    fireEvent.keyDown(slider, { key: 'ArrowRight' })
-    await waitFor(() => expect(slider).toHaveAttribute('aria-valuenow', '65'))
-    fireEvent.keyUp(slider, { key: 'ArrowRight' })
-    await waitFor(() => expect(getStore('config.poi.misc.limitFps.value')).toBe(65))
-
-    await userEvent.click(limitSwitch)
-    await waitFor(() => expect(getStore('config.poi.misc.limitFps.enabled')).toBe(false))
-    expect(slider).toHaveAttribute('aria-disabled', 'true')
-
-    // Restore the advertised enabled state for the final canvas.
-    await userEvent.click(limitSwitch)
-    await waitFor(() => expect(getStore('config.poi.misc.limitFps.enabled')).toBe(true))
-    expect(slider).not.toHaveAttribute('aria-disabled', 'true')
-  },
-  render: () => (
-    <Frame>
-      <LimitFps />
+      <KeyboardConfig />
     </Frame>
   ),
 } satisfies Story

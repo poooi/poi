@@ -67,6 +67,7 @@ import { faRocket } from '@fortawesome/free-solid-svg-icons/faRocket'
 import { faRotate } from '@fortawesome/free-solid-svg-icons/faRotate'
 import { faShip } from '@fortawesome/free-solid-svg-icons/faShip'
 import { faSitemap } from '@fortawesome/free-solid-svg-icons/faSitemap'
+import { faSliders } from '@fortawesome/free-solid-svg-icons/faSliders'
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner'
 import { faStar } from '@fortawesome/free-solid-svg-icons/faStar'
 import { faTableCellsLarge } from '@fortawesome/free-solid-svg-icons/faTableCellsLarge'
@@ -126,6 +127,7 @@ const CORE_ICONS: IconDefinition[] = [
   faRightLeft,
   faRotate,
   faSitemap,
+  faSliders,
   faSpinner,
   faStar,
   faTag,

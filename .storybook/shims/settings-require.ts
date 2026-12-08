@@ -13,6 +13,7 @@
  */
 import * as settingsEntry from '../../views/components/settings'
 import * as settingsAbout from '../../views/components/settings/about'
+import * as settingsAdvanced from '../../views/components/settings/advanced'
 import * as settingsDisplay from '../../views/components/settings/display'
 import * as settingsGaming from '../../views/components/settings/gaming'
 import * as settingsMain from '../../views/components/settings/main'
@@ -23,6 +24,7 @@ import { registerStoryRequireModules } from './globals'
 registerStoryRequireModules({
   '../settings': settingsEntry,
   './about': settingsAbout,
+  './advanced': settingsAdvanced,
   './display': settingsDisplay,
   './gaming': settingsGaming,
   './main': settingsMain,

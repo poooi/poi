@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { styled } from 'styled-components'
 
+import { SettingsPage } from '../components/section'
 import { AppMetrics } from './app-metrics'
 import { Contributors } from './contributors'
 import { GPUStatus } from './gpu-status'
@@ -36,7 +37,7 @@ export const About = () => {
   }, [handleIntersection])
 
   return (
-    <div>
+    <SettingsPage columns={false}>
       <TopSentinel ref={sentinel} />
       <VersionInfo />
       <Update />
@@ -45,6 +46,6 @@ export const About = () => {
       <OpenCollective ready={ready} />
       <Contributors ready={ready} />
       <ThanksTo ready={ready} />
-    </div>
+    </SettingsPage>
   )
 }

@@ -1,10 +1,11 @@
-import { Button, ButtonGroup, Intent, FormGroup } from '@blueprintjs/core'
-import { get, compact } from 'lodash'
+import { Intent } from '@blueprintjs/core'
+import { compact } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
-import { Section, Wrapper } from 'views/components/settings/components/section'
+import { Section } from 'views/components/settings/components/section'
+import { OptionTiles, SettingRow } from 'views/components/settings/components/setting-row'
+import { useConfig } from 'views/components/settings/components/use-config'
 import { toggleModal } from 'views/env-parts/modal'
 
 const SVG = {
@@ -61,33 +62,19 @@ const Icon = styled.span<IconProps>`
     compact([props.$invertX && 'scaleX(-1)', props.$invertY && 'scaleY(-1)']).join(' ')};
 `
 
-type ConfigState = { config: Record<string, unknown> }
-
 export const LayoutConfig = () => {
   const { t } = useTranslation('setting')
-  const layout = String(
-    useSelector((state: ConfigState) => get(state.config, 'poi.layout.mode', 'horizontal')),
-  )
-  const enableDoubleTabbed = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.tabarea.double', false)),
-  )
-  const verticalDoubleTabbed = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.tabarea.vertical', false)),
-  )
-  const reversed = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.layout.reverse', false)),
-  )
-  const isolateGameWindow = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.layout.isolate', false)),
-  )
-  const overlayPanel = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.layout.overlay', false)),
-  )
+  const layout = useConfig('poi.layout.mode', 'horizontal')
+  const reversed = useConfig('poi.layout.reverse', false)
+  const isolateGameWindow = useConfig('poi.layout.isolate', false)
+  const overlayPanel = useConfig('poi.layout.overlay', false)
 
   const createConfirmModal = (callback: () => void) => {
     const title = t('Apply changes')
     const content = t('Game page will be refreshed')
-    toggleModal(title, content, [{ name: t('others:Confirm'), func: callback, style: 'warning' }])
+    toggleModal(title, content, [
+      { name: t('others:Confirm'), func: callback, intent: Intent.WARNING },
+    ])
   }
 
   const setLayout = (newLayout: string, rev: boolean) => {
@@ -130,8 +117,100 @@ export const LayoutConfig = () => {
       })
       return
     }
-    setOverlayPanel(!overlayPanel)
+    setOverlayPanel(true)
   }
+
+  const handleSetDocked = () => {
+    if (isolateGameWindow) {
+      createConfirmModal(() => {
+        setIsolateGameWindow(false)
+        setOverlayPanel(false)
+      })
+      return
+    }
+    setOverlayPanel(false)
+  }
+
+  const docked = !overlayPanel && !isolateGameWindow
+  const position = (mode: string, rev: boolean) => docked && layout === mode && reversed === rev
+
+  return (
+    <Section title={t('Layout')}>
+      <SettingRow label={t('Game position')} stacked>
+        <OptionTiles
+          options={[
+            {
+              key: 'left',
+              label: t('Game on the left'),
+              icon: <Icon>{SVG.horizontal}</Icon>,
+              active: position('horizontal', false),
+              onClick: () => handleSetLayout('horizontal', false),
+            },
+            {
+              key: 'top',
+              label: t('Game on top'),
+              icon: <Icon>{SVG.vertical}</Icon>,
+              active: position('vertical', false),
+              onClick: () => handleSetLayout('vertical', false),
+            },
+            {
+              key: 'bottom',
+              label: t('Game at the bottom'),
+              icon: <Icon $invertY>{SVG.vertical}</Icon>,
+              active: position('vertical', true),
+              onClick: () => handleSetLayout('vertical', true),
+            },
+            {
+              key: 'right',
+              label: t('Game on the right'),
+              icon: <Icon $invertX>{SVG.horizontal}</Icon>,
+              active: position('horizontal', true),
+              onClick: () => handleSetLayout('horizontal', true),
+            },
+          ]}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label={t('Window mode')}
+        description={t('Game page will be refreshed when switching to or from a separate window')}
+        stacked
+      >
+        <OptionTiles
+          options={[
+            {
+              key: 'docked',
+              label: t('Docked'),
+              icon: <Icon>{SVG.horizontal}</Icon>,
+              active: docked,
+              onClick: handleSetDocked,
+            },
+            {
+              key: 'separate',
+              label: t('Separate window'),
+              icon: <Icon>{SVG.separate}</Icon>,
+              active: isolateGameWindow,
+              onClick: handleSetIsolateGameWindow,
+            },
+            {
+              key: 'overlay',
+              label: t('Overlay panel'),
+              icon: <Icon>{SVG.panel}</Icon>,
+              active: overlayPanel && !isolateGameWindow,
+              onClick: handleSetOverlayPanel,
+            },
+          ]}
+        />
+      </SettingRow>
+    </Section>
+  )
+}
+
+/** Single or split tab area; lives in the Panels section of the Display tab. */
+export const TabAreaRow = () => {
+  const { t } = useTranslation('setting')
+  const enableDoubleTabbed = useConfig('poi.tabarea.double', false)
+  const verticalDoubleTabbed = useConfig('poi.tabarea.vertical', false)
 
   const handleSetDoubleTabbed = (doubleTabbed: boolean, vertical?: boolean) => {
     config.set('poi.tabarea.double', doubleTabbed)
@@ -140,104 +219,33 @@ export const LayoutConfig = () => {
     }
   }
 
-  const leftActive = !overlayPanel && !isolateGameWindow && layout === 'horizontal' && reversed
-  const downActive = !overlayPanel && !isolateGameWindow && layout !== 'horizontal' && !reversed
-  const upActive = !overlayPanel && !isolateGameWindow && layout !== 'horizontal' && reversed
-  const rightActive =
-    !overlayPanel && !isolateGameWindow && layout === 'horizontal' && !reversed && !overlayPanel
-
   return (
-    <Section title={t('Layout')}>
-      <Wrapper>
-        <Wrapper>
-          <FormGroup inline>
-            <ButtonGroup style={{ marginRight: '2em' }}>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={rightActive}
-                onClick={() => handleSetLayout('horizontal', false)}
-              >
-                <Icon>{SVG.horizontal}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={downActive}
-                onClick={() => handleSetLayout('vertical', false)}
-              >
-                <Icon>{SVG.vertical}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={upActive}
-                onClick={() => handleSetLayout('vertical', true)}
-              >
-                <Icon $invertY>{SVG.vertical}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={leftActive}
-                onClick={() => handleSetLayout('horizontal', true)}
-              >
-                <Icon $invertX>{SVG.horizontal}</Icon>
-              </Button>
-            </ButtonGroup>
-
-            <ButtonGroup>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={isolateGameWindow}
-                onClick={handleSetIsolateGameWindow}
-              >
-                <Icon>{SVG.separate}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={overlayPanel && !isolateGameWindow}
-                onClick={handleSetOverlayPanel}
-              >
-                <Icon>{SVG.panel}</Icon>
-              </Button>
-            </ButtonGroup>
-          </FormGroup>
-        </Wrapper>
-
-        <Wrapper>
-          <FormGroup inline>
-            <ButtonGroup>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={!enableDoubleTabbed}
-                onClick={() => handleSetDoubleTabbed(false)}
-              >
-                <Icon $invertX>{SVG.singleTab}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={enableDoubleTabbed && !verticalDoubleTabbed}
-                onClick={() => handleSetDoubleTabbed(true, false)}
-              >
-                <Icon>{SVG.doubleTabHorizontal}</Icon>
-              </Button>
-              <Button
-                minimal
-                intent={Intent.PRIMARY}
-                active={enableDoubleTabbed && verticalDoubleTabbed}
-                onClick={() => handleSetDoubleTabbed(true, true)}
-              >
-                <Icon $invertY>{SVG.doubleTabVertical}</Icon>
-              </Button>
-            </ButtonGroup>
-          </FormGroup>
-        </Wrapper>
-      </Wrapper>
-    </Section>
+    <SettingRow label={t('Tab area')} stacked>
+      <OptionTiles
+        options={[
+          {
+            key: 'single',
+            label: t('Single'),
+            icon: <Icon $invertX>{SVG.singleTab}</Icon>,
+            active: !enableDoubleTabbed,
+            onClick: () => handleSetDoubleTabbed(false),
+          },
+          {
+            key: 'side-by-side',
+            label: t('Side by side'),
+            icon: <Icon>{SVG.doubleTabHorizontal}</Icon>,
+            active: enableDoubleTabbed && !verticalDoubleTabbed,
+            onClick: () => handleSetDoubleTabbed(true, false),
+          },
+          {
+            key: 'stacked',
+            label: t('Stacked'),
+            icon: <Icon $invertY>{SVG.doubleTabVertical}</Icon>,
+            active: enableDoubleTabbed && verticalDoubleTabbed,
+            onClick: () => handleSetDoubleTabbed(true, true),
+          },
+        ]}
+      />
+    </SettingRow>
   )
 }

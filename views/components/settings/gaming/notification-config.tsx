@@ -1,179 +1,129 @@
-import { Switch, Slider, FormGroup, Callout } from '@blueprintjs/core'
-import { get, map, capitalize } from 'lodash'
+import { Classes, Slider } from '@blueprintjs/core'
+import { capitalize } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { IntegerConfig } from 'views/components/settings/components/integer'
-import { Section, Wrapper, HalfWrapper } from 'views/components/settings/components/section'
-import { SwitchConfig } from 'views/components/settings/components/switch'
+import { Section } from 'views/components/settings/components/section'
+import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
+import { useConfig } from 'views/components/settings/components/use-config'
 import { config } from 'views/env'
 import notifCenter from 'views/env-parts/notif-center'
 
-const InlineFormGroup = styled(FormGroup)`
-  .bp6-form-content {
-    display: flex;
-    align-items: center;
-  }
-`
-const EndLabel = styled.div`
-  margin-left: 8px;
-`
-const SwitchWithMargin = styled(Switch)`
-  margin-right: 8px;
+/* the value is read out in the description, so the slider needs no tick labels and fits 360px */
+const VolumeSlider = styled(Slider)`
+  width: 150px;
+  min-width: 0;
+  margin: 0 8px;
 `
 
-type ConfigState = { config: Record<string, unknown> }
+const formatVolume = (value: number) => `${Math.round(value * 100)}%`
 
-const NOTIFY_TYPES = [
-  'construction',
-  'expedition',
-  'repair',
-  'morale',
-  'battleEnd',
-  'others',
-] as const
-type NotifyType = (typeof NOTIFY_TYPES)[number]
+type NotifyType = 'construction' | 'expedition' | 'repair' | 'morale' | 'battleEnd' | 'others'
 
+const TypeSwitch = ({ type, disabled }: { type: NotifyType; disabled: boolean }) => {
+  const { t } = useTranslation('setting')
+  return (
+    <SwitchRow
+      label={t(capitalize(type))}
+      configName={`poi.notify.${type}.enabled`}
+      defaultValue={true}
+      disabled={disabled}
+    />
+  )
+}
+
+/**
+ * One switch per kind of notification, each followed (indented) by the options that only
+ * matter while it is on: expedition lead time, the morale threshold, battle-end conditions.
+ */
 export const NotificationConfig = () => {
   const { t } = useTranslation('setting')
-  const enabled = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.enabled', true)),
-  )
-  const expedition = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.expedition.enabled', true)),
-  )
-  const construction = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.construction.enabled', true)),
-  )
-  const battleEnd = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.battleEnd.enabled', true)),
-  )
-  const repair = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.repair.enabled', true)),
-  )
-  const morale = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.morale.enabled', true)),
-  )
-  const others = Boolean(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.others.enabled', true)),
-  )
-  const volume = Number(
-    useSelector((state: ConfigState) => get(state.config, 'poi.notify.volume', 0.8)),
-  )
+  const enabled = useConfig('poi.notify.enabled', true)
+  const expedition = useConfig('poi.notify.expedition.enabled', true)
+  const morale = useConfig('poi.notify.morale.enabled', true)
+  const battleEnd = useConfig('poi.notify.battleEnd.enabled', true)
+  const volume = useConfig('poi.notify.volume', 0.8)
 
-  const notifyValues: Record<NotifyType, boolean> = {
-    construction,
-    expedition,
-    repair,
-    morale,
-    battleEnd,
-    others,
+  const handleChangeVolume = (value: number) => {
+    config.set('poi.notify.volume', value)
   }
 
-  const handleSetNotify = (notifyPath: NotifyType | null) => () => {
-    if (!notifyPath) {
-      config.set('poi.notify.enabled', !enabled)
-    } else {
-      config.set(`poi.notify.${notifyPath}.enabled`, !notifyValues[notifyPath])
-    }
-  }
-
-  const handleChangeNotifyVolume = (vol: number) => {
-    config.set('poi.notify.volume', vol)
-  }
-
-  const handleEndChangeNotifyVolume = () => {
+  // play a sample at the new volume once the handle is let go
+  const handleReleaseVolume = () => {
     notifCenter.notify({ message: '' })
   }
 
   return (
     <Section title={t('Notification')}>
-      <Wrapper>
-        <HalfWrapper>
-          <FormGroup inline>
-            <Switch checked={enabled} onChange={handleSetNotify(null)}>
-              {t('Enable notification')}
-            </Switch>
-          </FormGroup>
-        </HalfWrapper>
+      <SwitchRow
+        label={t('Enable notification')}
+        configName="poi.notify.enabled"
+        defaultValue={true}
+        description={
+          enabled ? t('Heavily damaged notification is managed by Prophet plugin') : undefined
+        }
+      />
 
-        <HalfWrapper>
-          <FormGroup inline label={t('Volume')}>
-            <Slider
-              disabled={!enabled}
-              onChange={handleChangeNotifyVolume}
-              onRelease={handleEndChangeNotifyVolume}
-              min={0.0}
-              max={1.0}
-              stepSize={0.05}
-              labelRenderer={(value) => `${Math.round(value * 100)}%`}
-              value={volume}
-            />
-          </FormGroup>
-        </HalfWrapper>
+      <SettingRow label={t('Volume')} description={formatVolume(volume)}>
+        <VolumeSlider
+          disabled={!enabled}
+          onChange={handleChangeVolume}
+          onRelease={handleReleaseVolume}
+          min={0.0}
+          max={1.0}
+          stepSize={0.05}
+          labelRenderer={false}
+          value={volume}
+        />
+      </SettingRow>
 
-        <FormGroup inline label={t('Type')}>
-          <Wrapper>
-            {map(NOTIFY_TYPES, (type) => (
-              <SwitchWithMargin
-                key={type}
-                disabled={!enabled}
-                checked={notifyValues[type]}
-                onChange={handleSetNotify(type)}
-              >
-                {t(capitalize(type))}
-              </SwitchWithMargin>
-            ))}
-          </Wrapper>
-          {enabled && (
-            <Callout>{t('Heavily damaged notification is managed by Prophet plugin')}</Callout>
-          )}
-        </FormGroup>
+      <TypeSwitch type="construction" disabled={!enabled} />
 
-        <Wrapper>
-          <InlineFormGroup inline label={t('Notify when expedition returns in')}>
-            <IntegerConfig
-              clampValueOnBlur
-              min={0}
-              max={7200}
-              configName="poi.notify.expedition.value"
-              defaultValue={60}
-              disabled={!enabled || !expedition}
-            />
-            <EndLabel>{t('main:s')}</EndLabel>
-          </InlineFormGroup>
-        </Wrapper>
+      <TypeSwitch type="expedition" disabled={!enabled} />
+      <SettingRow label={t('Notify when expedition returns in')} indent>
+        <IntegerConfig
+          clampValueOnBlur
+          min={0}
+          max={7200}
+          configName="poi.notify.expedition.value"
+          defaultValue={60}
+          disabled={!enabled || !expedition}
+        />
+        <span className={Classes.TEXT_MUTED}>{t('main:s')}</span>
+      </SettingRow>
 
-        <Wrapper>
-          <FormGroup inline label={t('Notify when morale is greater than')}>
-            <IntegerConfig
-              clampValueOnBlur
-              min={0}
-              max={49}
-              configName="poi.notify.morale.value"
-              defaultValue={49}
-              disabled={!enabled || !morale}
-            />
-          </FormGroup>
-        </Wrapper>
-      </Wrapper>
-      <FormGroup inline label={t('Battleend')}>
-        <Wrapper>
-          <SwitchConfig
-            label={t('Notify only when not focused')}
-            configName="poi.notify.battleEnd.onlyBackground"
-            defaultValue={true}
-            disabled={!battleEnd}
-          />
-          <SwitchConfig
-            label={t('Notify only when muted')}
-            configName="poi.notify.battleEnd.onlyMuted"
-            defaultValue={true}
-            disabled={!battleEnd}
-          />
-        </Wrapper>
-      </FormGroup>
+      <TypeSwitch type="repair" disabled={!enabled} />
+
+      <TypeSwitch type="morale" disabled={!enabled} />
+      <SettingRow label={t('Notify when morale is greater than')} indent>
+        <IntegerConfig
+          clampValueOnBlur
+          min={0}
+          max={49}
+          configName="poi.notify.morale.value"
+          defaultValue={49}
+          disabled={!enabled || !morale}
+        />
+      </SettingRow>
+
+      <TypeSwitch type="battleEnd" disabled={!enabled} />
+      <SwitchRow
+        label={t('Notify only when not focused')}
+        configName="poi.notify.battleEnd.onlyBackground"
+        defaultValue={true}
+        disabled={!battleEnd}
+        indent
+      />
+      <SwitchRow
+        label={t('Notify only when muted')}
+        configName="poi.notify.battleEnd.onlyMuted"
+        defaultValue={true}
+        disabled={!battleEnd}
+        indent
+      />
+
+      <TypeSwitch type="others" disabled={!enabled} />
     </Section>
   )
 }
