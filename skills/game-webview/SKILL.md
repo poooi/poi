@@ -73,7 +73,11 @@ are excluded because login evaluates XHR bodies.
   `views/env-parts/data-resolver.ts`, filtered to `/kcsapi` plus the `/kcs2/js/main.js`
   game-start marker — so the bridge's input validation allows the `/kcs` prefix.
 - The preload reports traffic to the broadcaster over async `ipcRenderer.send` on the
-  `game-api::*` channels (registered in `lib/game-api-broadcaster.ts`, webview senders only).
+  `game-api::*` channels (registered in `lib/game-api-ipc.ts`, loaded by `lib/proxy.ts`;
+  webview senders only). Keep `lib/game-api-broadcaster.ts` default-export-only: with any value
+  named export, `babel-plugin-add-module-exports` stops setting `module.exports`, so
+  `remote.require` returns the namespace and `addListener` is undefined (packaged smoke tests
+  catch it; Vitest does not, hence the Babel-transform check in `game-api-ipc.spec.ts`).
   Do not go back to calling the broadcaster through `@electron/remote`: that is a synchronous
   IPC per XHR (assets included) that blocks the game page. The main process only strips
   `svdata=`; JSON validation happens once, in the renderer. Likewise the image resolver in

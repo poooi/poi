@@ -1,6 +1,7 @@
 import { app, session } from 'electron'
 
 import config from './config'
+import './game-api-ipc'
 import { log } from './utils'
 
 const getProxyUri = () => {

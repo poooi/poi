@@ -1,6 +1,8 @@
+import path from 'path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type * as BroadcasterModule from '../game-api-broadcaster'
+import type { GameAPIBroadcaster } from '../game-api-broadcaster'
+import type * as IPCModule from '../game-api-ipc'
 
 const mocks = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
@@ -19,10 +21,25 @@ const fromWindow = { sender: { getType: () => 'window' } }
 
 const API_URL = 'http://203.104.209.71/kcsapi/api_port/port'
 
-let broadcasterModule: typeof BroadcasterModule
+let broadcasterModule: typeof IPCModule & { default: GameAPIBroadcaster }
 
 beforeAll(async () => {
-  broadcasterModule = await import('../game-api-broadcaster')
+  const ipcModule = await import('../game-api-ipc')
+  const { default: broadcaster } = await import('../game-api-broadcaster')
+  broadcasterModule = { ...ipcModule, default: broadcaster }
+})
+
+describe('game-api-broadcaster module shape', () => {
+  // babel-plugin-add-module-exports only sets `module.exports = exports.default` when a module
+  // has no value named exports; `remote.require('./lib/game-api-broadcaster')` callers need the
+  // instance itself. Vitest does not use that Babel pipeline, so assert it directly.
+  it('compiles to module.exports = the broadcaster instance', async () => {
+    const { transformFileAsync } = await import('@babel/core')
+    const result = await transformFileAsync(path.join(__dirname, '..', 'game-api-broadcaster.ts'), {
+      configFile: path.join(__dirname, '..', '..', 'babel.config.js'),
+    })
+    expect(result?.code).toMatch(/module\.exports = exports\.default/)
+  }, 60_000)
 })
 
 const send = (channel: string, event: unknown, ...args: unknown[]) => {
