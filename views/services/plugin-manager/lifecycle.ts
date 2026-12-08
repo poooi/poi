@@ -2,8 +2,9 @@ import type { BrowserWindow } from 'electron'
 import type { PoiWindowOptions, default as WindowManager } from 'lib/window'
 
 import * as remote from '@electron/remote'
+import { readJson } from 'fs-extra'
 import { Module } from 'module'
-import { join, sep } from 'path'
+import { join, resolve, sep } from 'path'
 import { pathToFileURL } from 'url'
 import { extendReducer } from 'views/create-store'
 import { APPDATA_PATH, config, ROOT } from 'views/env'
@@ -39,6 +40,33 @@ function ensureBabelHook(): void {
 
 const clearReducer = undefined
 
+/**
+ * Resolve a plugin's entry file from its package.json as it is on disk now.
+ *
+ * `require.resolve(pluginPath)` would let Node read package.json, but Node caches that read
+ * for the life of the process and nothing can clear it. After an in-place update that changes
+ * `main` (e.g. `src/index.ts` -> `dist/index.js`), Node would keep resolving the old, deleted
+ * entry until poi restarts. Resolving the entry as a file path skips that cache while keeping
+ * Node's rules: extension probing, a directory `main`, and the `index` fallback.
+ */
+async function resolvePluginEntry(pluginPath: string): Promise<string> {
+  let main: unknown
+  try {
+    const packageData: unknown = await readJson(join(pluginPath, 'package.json'))
+    main = isRecord(packageData) ? packageData['main'] : undefined
+  } catch {
+    // No readable package.json: Node would fall back to index as well.
+  }
+  if (typeof main === 'string' && main.trim()) {
+    try {
+      return require.resolve(resolve(pluginPath, main))
+    } catch {
+      // A main that points nowhere falls back to index, as Node does.
+    }
+  }
+  return require.resolve(join(pluginPath, 'index'))
+}
+
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
   if (plugin.state === 'incompatible') return plugin
   let pluginMain: Partial<Plugin>
@@ -47,7 +75,7 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
     // Resolve and load external plugin entries only after the source hook is
     // registered: a legacy plugin may use .es as its main or import one.
     ensureBabelHook()
-    const resolved = require.resolve(plugin.pluginPath)
+    const resolved = await resolvePluginEntry(plugin.pluginPath)
     let imported: unknown
     try {
       if (
