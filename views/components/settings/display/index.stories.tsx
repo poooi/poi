@@ -29,12 +29,15 @@ const getResolutionSelect = (canvasElement: HTMLElement): HTMLSelectElement => {
   return select
 }
 
-const getButtonGroup = (canvasElement: HTMLElement, index: number): HTMLElement => {
-  const group = canvasElement.querySelectorAll('.bp6-button-group')[index]
-  expect(group).toBeInstanceOf(HTMLElement)
-  if (!(group instanceof HTMLElement)) throw new Error(`button group ${index} was not rendered`)
-  return group
+const getLabelledSelect = (canvasElement: HTMLElement, label: string): HTMLSelectElement => {
+  const select = within(canvasElement).getByLabelText(label)
+  expect(select).toBeInstanceOf(HTMLSelectElement)
+  if (!(select instanceof HTMLSelectElement)) throw new Error(`${label} select was not rendered`)
+  return select
 }
+
+const tile = (canvasElement: HTMLElement, key: string) =>
+  within(canvasElement).getByRole('button', { name: i18next.t(`setting:${key}`) })
 
 const meta = {
   component: DisplayConfig,
@@ -85,14 +88,17 @@ export const GeneralSettings = {
       name: i18next.t('setting:Show shipgirl avatar'),
     })
     expect(avatarSwitch).not.toBeChecked()
+    // The portrait background select stays visible but only applies with portraits on.
+    const avatarType = getLabelledSelect(canvasElement, i18next.t('setting:AvatarBackground'))
+    expect(avatarType).toBeDisabled()
     await userEvent.click(avatarSwitch)
     await waitFor(() => expect(getStore('config.poi.appearance.avatar')).toBe(true))
-    expect(canvas.getByText(i18next.t('setting:AvatarBackground'))).toBeVisible()
+    expect(avatarType).toBeEnabled()
 
-    const iconRadio = canvas.getAllByRole('radio', {
-      name: i18next.t('setting:Simplified icons'),
-    })[0]
-    await userEvent.click(iconRadio)
+    await userEvent.selectOptions(
+      getLabelledSelect(canvasElement, i18next.t('setting:Equipment icons')),
+      'classic',
+    )
     await waitFor(() => expect(getStore('config.poi.appearance.equipmentIcons')).toBe('classic'))
 
     const resolutionSwitch = canvas.getByRole('checkbox', {
@@ -143,21 +149,20 @@ export const CustomBackground = {
     const canvas = within(canvasElement)
     expect(canvas.queryByText(i18next.t('setting:No background image selected'))).toBeNull()
     expect(canvas.getByRole('button', { name: i18next.t('setting:Preview') })).toBeVisible()
-    expect(canvas.getByText(i18next.t('setting:AvatarBackground'))).toBeVisible()
-
-    // The avatar type select is the third one: theme, vibrancy, avatar type.
-    const avatarType = getSelect(canvasElement, 2)
+    const avatarType = getLabelledSelect(canvasElement, i18next.t('setting:AvatarBackground'))
+    expect(avatarType).toBeEnabled()
     await userEvent.selectOptions(avatarType, 'tag')
     await waitFor(() => expect(getStore('config.poi.appearance.avatarType')).toBe('tag'))
     expect(avatarType.value).toBe('tag')
 
     // Leaving custom background mode hides the background picker again.
-    await userEvent.selectOptions(getSelect(canvasElement, 1), '0')
+    const background = getLabelledSelect(canvasElement, i18next.t('setting:Background'))
+    await userEvent.selectOptions(background, '0')
     await waitFor(() => expect(getStore('config.poi.appearance.vibrant')).toBe(0))
     expect(canvas.queryByRole('button', { name: i18next.t('setting:Preview') })).toBeNull()
 
     // Restore the advertised custom-background state for the final canvas.
-    await userEvent.selectOptions(getSelect(canvasElement, 1), '2')
+    await userEvent.selectOptions(background, '2')
     await waitFor(() => expect(getStore('config.poi.appearance.vibrant')).toBe(2))
     expect(canvas.getByRole('button', { name: i18next.t('setting:Preview') })).toBeVisible()
   },
@@ -169,8 +174,8 @@ export const CustomBackground = {
 } satisfies Story
 
 /**
- * The comprehensive display page state: every section is mounted and the
- * theme, avatar, icon set and fixed-resolution controls write to config.
+ * The comprehensive display page state: layout, appearance, panels, icons and
+ * resolution sections are mounted and their controls write to config.
  */
 export const FullDisplayPage = {
   ...GeneralSettings,
@@ -198,41 +203,44 @@ export const VerticalReversedLayout = {
     }),
   },
   play: async ({ canvasElement }) => {
-    const layoutButtons = getButtonGroup(canvasElement, 0).querySelectorAll('button')
-    expect(layoutButtons).toHaveLength(4)
+    const pressed = (key: string) => tile(canvasElement, key).getAttribute('aria-pressed')
 
-    // The third layout button is the vertical, reversed layout.
-    expect(layoutButtons[2].className).toContain('bp6-active')
+    expect(pressed('Game at the bottom')).toBe('true')
+    expect(pressed('Docked')).toBe('true')
 
-    await userEvent.click(layoutButtons[0])
+    await userEvent.click(tile(canvasElement, 'Game on the left'))
     await waitFor(() => expect(getStore('config.poi.layout.mode')).toBe('horizontal'))
     await waitFor(() => expect(getStore('config.poi.layout.reverse')).toBe(false))
-    expect(layoutButtons[0].className).toContain('bp6-active')
+    expect(pressed('Game on the left')).toBe('true')
 
-    await userEvent.click(layoutButtons[3])
-    await waitFor(() => expect(getStore('config.poi.layout.mode')).toBe('horizontal'))
+    await userEvent.click(tile(canvasElement, 'Game on the right'))
     await waitFor(() => expect(getStore('config.poi.layout.reverse')).toBe(true))
-    expect(layoutButtons[3].className).toContain('bp6-active')
+    expect(pressed('Game on the right')).toBe('true')
 
-    const tabButtons = getButtonGroup(canvasElement, 2).querySelectorAll('button')
-    expect(tabButtons).toHaveLength(3)
+    // Overlay mode is not a game position, so no position tile stays pressed.
+    await userEvent.click(tile(canvasElement, 'Overlay panel'))
+    await waitFor(() => expect(getStore('config.poi.layout.overlay')).toBe(true))
+    expect(pressed('Game on the right')).toBe('false')
+    await userEvent.click(tile(canvasElement, 'Overlay panel'))
+    expect(getStore('config.poi.layout.overlay')).toBe(true)
+    await userEvent.click(tile(canvasElement, 'Docked'))
+    await waitFor(() => expect(getStore('config.poi.layout.overlay')).toBe(false))
 
-    await userEvent.click(tabButtons[1])
+    await userEvent.click(tile(canvasElement, 'Side by side'))
     await waitFor(() => expect(getStore('config.poi.tabarea.double')).toBe(true))
     await waitFor(() => expect(getStore('config.poi.tabarea.vertical')).toBe(false))
 
-    await userEvent.click(tabButtons[2])
-    await waitFor(() => expect(getStore('config.poi.tabarea.double')).toBe(true))
+    await userEvent.click(tile(canvasElement, 'Stacked'))
     await waitFor(() => expect(getStore('config.poi.tabarea.vertical')).toBe(true))
 
-    await userEvent.click(tabButtons[0])
+    await userEvent.click(tile(canvasElement, 'Single'))
     await waitFor(() => expect(getStore('config.poi.tabarea.double')).toBe(false))
 
     // Restore the advertised vertical, reversed layout for the final canvas.
-    await userEvent.click(layoutButtons[2])
+    await userEvent.click(tile(canvasElement, 'Game at the bottom'))
     await waitFor(() => expect(getStore('config.poi.layout.mode')).toBe('vertical'))
     await waitFor(() => expect(getStore('config.poi.layout.reverse')).toBe(true))
-    expect(layoutButtons[2].className).toContain('bp6-active')
+    expect(pressed('Game at the bottom')).toBe('true')
   },
   render: () => (
     <Frame>

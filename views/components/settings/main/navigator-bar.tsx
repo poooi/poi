@@ -1,14 +1,6 @@
 import type { ExtendedWebviewTag } from 'views/components/etc/webview'
 
-import {
-  Button,
-  ButtonGroup,
-  InputGroup,
-  Tooltip,
-  Intent,
-  Position,
-  FormGroup,
-} from '@blueprintjs/core'
+import { Button, ButtonGroup, InputGroup, Tooltip, Intent, Position } from '@blueprintjs/core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -47,7 +39,9 @@ const URL = styled.div`
 `
 
 const Control = styled.div`
-  margin-left: 1em;
+  display: flex;
+  gap: 6px;
+  margin-left: 8px;
 `
 
 export const NavigatorBar = () => {
@@ -160,17 +154,15 @@ export const NavigatorBar = () => {
     <Section className="navigator" title={t('Browser')}>
       <Wrapper>
         <URL className="navigator-url">
-          <FormGroup>
-            <InputGroup
-              type="text"
-              placeholder={t('Input address')}
-              className={statusIcon ? 'navigator-with-status' : 'navigator-without-status'}
-              value={url}
-              onChange={onChangeUrl}
-              onKeyDown={onKeydown}
-              leftIcon={statusIcon}
-            />
-          </FormGroup>
+          <InputGroup
+            type="text"
+            placeholder={t('Input address')}
+            className={statusIcon ? 'navigator-with-status' : 'navigator-without-status'}
+            value={url}
+            onChange={onChangeUrl}
+            onKeyDown={onKeydown}
+            leftIcon={statusIcon}
+          />
         </URL>
         <Control className="navigator-control">
           <ButtonGroup>
@@ -197,7 +189,7 @@ export const NavigatorBar = () => {
               <ContextButtonTooltip left={t('Set as homepage')} right={t('Load homepage')} />
             }
           >
-            <ButtonGroup style={{ marginLeft: 5 }}>
+            <ButtonGroup>
               <Button onClick={onClickHomepage} onContextMenu={onRightClickHomepage}>
                 <FontAwesomeIcon icon={['fas', 'bookmark']} />
               </Button>

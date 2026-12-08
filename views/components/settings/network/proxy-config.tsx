@@ -1,12 +1,10 @@
-import { FormGroup } from '@blueprintjs/core'
 import { get } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import { IntegerConfig } from 'views/components/settings/components/integer'
-import { Wrapper, HalfWrapper } from 'views/components/settings/components/section'
-import { SwitchConfig } from 'views/components/settings/components/switch'
+import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
 import { TextConfig } from 'views/components/settings/components/text'
+import { useConfig } from 'views/components/settings/components/use-config'
 
 const DEFAULT = {
   http: {
@@ -29,70 +27,54 @@ interface Props {
   enablePassword?: boolean
 }
 
-type ConfigState = { config: Record<string, unknown> }
-
+/** Address and port rows for one proxy type, plus credentials for HTTP. */
 export const ProxyConfig = ({ type, enablePassword }: Props) => {
   const { t } = useTranslation('setting')
-  const requirePassword = Boolean(
-    useSelector((state: ConfigState) =>
-      get(state.config, ['proxy', type, 'requirePassword'], false),
-    ),
-  )
+  const requirePassword = useConfig(`proxy.${type}.requirePassword`, false)
 
   return (
     <>
-      <HalfWrapper>
-        <FormGroup inline label={t('Proxy server address')}>
-          <TextConfig
-            configName={`proxy.${type}.host`}
-            defaultValue={get(DEFAULT, [type, 'host'], '')}
-          />
-        </FormGroup>
-      </HalfWrapper>
+      <SettingRow label={t('Proxy server address')} labelFor={`setting-proxy-${type}-host`}>
+        <TextConfig
+          id={`setting-proxy-${type}-host`}
+          configName={`proxy.${type}.host`}
+          defaultValue={get(DEFAULT, [type, 'host'], '')}
+        />
+      </SettingRow>
 
-      <HalfWrapper>
-        <FormGroup inline label={t('Proxy server port')}>
-          <IntegerConfig
-            clampValueOnBlur
-            min={0}
-            max={65535}
-            configName={['proxy', type, 'port'].join('.')}
-            defaultValue={get(DEFAULT, [type, 'port'], 0)}
-          />
-        </FormGroup>
-      </HalfWrapper>
+      <SettingRow label={t('Proxy server port')}>
+        <IntegerConfig
+          clampValueOnBlur
+          min={0}
+          max={65535}
+          configName={`proxy.${type}.port`}
+          defaultValue={get(DEFAULT, [type, 'port'], 0)}
+        />
+      </SettingRow>
 
       {enablePassword && (
         <>
-          <Wrapper>
-            <FormGroup inline>
-              <SwitchConfig
-                label={t('Proxy server requires password')}
-                configName={['proxy', type, 'requirePassword'].join('.')}
-                defaultValue={false}
-              />
-            </FormGroup>
-          </Wrapper>
-
-          <HalfWrapper>
-            <FormGroup inline label={t('Username')}>
-              <TextConfig
-                disabled={!requirePassword}
-                configName={`proxy.${type}.username`}
-                defaultValue={get(DEFAULT, [type, 'username'], '')}
-              />
-            </FormGroup>
-          </HalfWrapper>
-
-          <HalfWrapper>
-            <FormGroup inline label={t('Password')}>
-              <TextConfig
-                disabled={!requirePassword}
-                configName={`proxy.${type}.password`}
-                defaultValue={get(DEFAULT, [type, 'password'], '')}
-              />
-            </FormGroup>
-          </HalfWrapper>
+          <SwitchRow
+            label={t('Proxy server requires password')}
+            configName={`proxy.${type}.requirePassword`}
+            defaultValue={false}
+          />
+          <SettingRow label={t('Username')} labelFor={`setting-proxy-${type}-username`} indent>
+            <TextConfig
+              id={`setting-proxy-${type}-username`}
+              disabled={!requirePassword}
+              configName={`proxy.${type}.username`}
+              defaultValue={get(DEFAULT, [type, 'username'], '')}
+            />
+          </SettingRow>
+          <SettingRow label={t('Password')} labelFor={`setting-proxy-${type}-password`} indent>
+            <TextConfig
+              id={`setting-proxy-${type}-password`}
+              disabled={!requirePassword}
+              configName={`proxy.${type}.password`}
+              defaultValue={get(DEFAULT, [type, 'password'], '')}
+            />
+          </SettingRow>
         </>
       )}
     </>

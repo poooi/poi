@@ -1,17 +1,24 @@
-import { Slider } from '@blueprintjs/core'
-import { get } from 'lodash'
+import { Button, Slider } from '@blueprintjs/core'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
-import { Section } from 'views/components/settings/components/section'
+import { styled } from 'styled-components'
+import { SettingRow } from 'views/components/settings/components/setting-row'
+import { useConfig } from 'views/components/settings/components/use-config'
 
-type ConfigState = { config: Record<string, unknown> }
+/* the value is read out in the description, so the slider needs no tick labels and fits 360px */
+const ZoomSlider = styled(Slider)`
+  width: 150px;
+  min-width: 0;
+  margin: 0 8px;
+`
 
-export const ZoomingConfig = () => {
+const DEFAULT_ZOOM = 1
+const formatZoom = (value: number) => `${Math.round(value * 100)}%`
+
+/** Interface zoom, saved when the slider is released; Reset returns to 100%. */
+export const ZoomRow = () => {
   const { t } = useTranslation('setting')
-  const storedZoom = Number(
-    useSelector((state: ConfigState) => get(state.config, 'poi.appearance.zoom', 1)),
-  )
+  const storedZoom = useConfig('poi.appearance.zoom', DEFAULT_ZOOM)
   const [zoomLevel, setZoomLevel] = useState(storedZoom)
 
   const handleChangeZoomLevel = (value: number) => {
@@ -22,17 +29,25 @@ export const ZoomingConfig = () => {
     config.set('poi.appearance.zoom', zoomLevel)
   }
 
+  const handleReset = () => {
+    setZoomLevel(DEFAULT_ZOOM)
+    config.set('poi.appearance.zoom', DEFAULT_ZOOM)
+  }
+
   return (
-    <Section title={t('Zoom')}>
-      <Slider
+    <SettingRow label={t('Zoom')} description={formatZoom(zoomLevel)}>
+      <ZoomSlider
         onChange={handleChangeZoomLevel}
         onRelease={handleSaveZoomLevel}
         min={0.5}
         max={4.0}
         stepSize={0.05}
-        labelRenderer={(value) => `${Math.round(value * 100)}%`}
+        labelRenderer={false}
         value={zoomLevel}
       />
-    </Section>
+      <Button variant="minimal" disabled={zoomLevel === DEFAULT_ZOOM} onClick={handleReset}>
+        {t('Reset')}
+      </Button>
+    </SettingRow>
   )
 }

@@ -1,15 +1,16 @@
 import React from 'react'
 
+import { SettingsPage } from '../components/section'
 import { LayoutConfig } from './layout-config'
 import { ResolutionConfig } from './resolution-config'
-import { ThemeConfig } from './theme-config'
-import { ZoomingConfig } from './zooming-config'
+import { AppearanceConfig, IconsConfig, PanelsConfig } from './theme-config'
 
 export const DisplayConfig = () => (
-  <div>
+  <SettingsPage>
     <LayoutConfig />
-    <ThemeConfig />
-    <ZoomingConfig />
+    <AppearanceConfig />
+    <PanelsConfig />
+    <IconsConfig />
     <ResolutionConfig />
-  </div>
+  </SettingsPage>
 )

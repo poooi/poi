@@ -3,7 +3,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { Card, H3 } from '@blueprintjs/core'
+import { Card, Classes } from '@blueprintjs/core'
 import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
@@ -13,21 +13,88 @@ interface SectionProps {
   className?: string
 }
 
-const SectionCard = styled(Card)`
-  & + & {
-    margin-top: 0.625em;
+const SectionFrame = styled.section`
+  margin: 0 0 12px;
+
+  /* keep a group in one piece when a wide page flows into two columns */
+  break-inside: avoid;
+`
+
+/** A small caption above the card instead of a heading inside it, so a group costs one line. */
+const SectionTitle = styled.h3.attrs({ className: Classes.TEXT_MUTED })`
+  margin: 0 2px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+`
+
+const SectionBody = styled(Card)`
+  padding: 4px 16px;
+
+  /* every block in a card gets a setting row's vertical padding, so a card holding a search
+     bar or a contributor list lines up with one holding rows */
+  > * {
+    padding-block: 8px;
+  }
+
+  .bp6-form-group {
+    margin: 0;
+  }
+
+  /* a trailing paragraph (plugin descriptions, credits) would add its margin to the padding */
+  p:last-child {
+    margin-bottom: 0;
   }
 `
 
-export const Section = forwardRef<HTMLDivElement, SectionProps>(
-  ({ title, children, ...props }, ref) => (
-    <SectionCard {...props} ref={ref}>
-      {title && <H3>{title}</H3>}
-      {children}
-    </SectionCard>
+export const Section = forwardRef<HTMLElement, SectionProps>(
+  ({ title, children, className }, ref) => (
+    <SectionFrame ref={ref} className={className}>
+      {title && <SectionTitle>{title}</SectionTitle>}
+      <SectionBody>{children}</SectionBody>
+    </SectionFrame>
   ),
 )
 Section.displayName = 'Section'
+
+/* no side inset: cards line up with the edges of the tab strip and its indicator */
+const PageFrame = styled.div`
+  container: settings-page / inline-size;
+  padding-top: 8px;
+`
+
+const PageFlow = styled.div<{ $columns: boolean }>`
+  /* a wide, short panel (vertical layout) reads better as two columns of groups, which also
+     keeps a switch from ending up a screen away from its label */
+  @container settings-page (min-width: 900px) {
+    columns: ${({ $columns }) => ($columns ? 2 : 'auto')};
+    column-gap: 12px;
+  }
+
+  /* anything that is not a group (banners, callouts) spans both columns */
+  > :not(section) {
+    column-span: all;
+  }
+`
+
+interface SettingsPageProps {
+  children: ReactNode
+  /** flow groups into two columns when the panel is wide enough */
+  columns?: boolean
+}
+
+/**
+ * Root of a settings tab. Groups fill the panel's width, and the controls below react to this
+ * element's width (container queries), not the window's: the panel can be narrow inside a wide
+ * window.
+ */
+export const SettingsPage = ({ children, columns = true }: SettingsPageProps) => (
+  <PageFrame>
+    <PageFlow $columns={columns}>{children}</PageFlow>
+  </PageFrame>
+)
 
 export const Wrapper = styled.div`
   display: flex;

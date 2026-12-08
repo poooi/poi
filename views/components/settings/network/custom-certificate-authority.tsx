@@ -1,7 +1,7 @@
 import type { FileFilter } from 'electron'
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Button, Callout, Intent } from '@blueprintjs/core'
+import { Button, Intent } from '@blueprintjs/core'
 import assert from 'assert'
 import { X509Certificate } from 'crypto'
 import fs from 'fs-extra'
@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 
 import { FolderPickerConfig } from '../components/folder-picker'
+import { SettingRow } from '../components/setting-row'
 
 const filters: FileFilter[] = [{ name: 'PEM', extensions: ['pem'] }]
 
@@ -43,7 +44,8 @@ export const CustomCertificateAuthority = () => {
   }, [value, t])
 
   return (
-    <div>
+    // the description already says it needs a restart, so no restart tag here
+    <SettingRow description={t('setting:custom-certificate-authority-description')} stacked>
       <FolderPickerConfig
         label={t('setting:Custom Certificate Authority')}
         configName="poi.network.customCertificateAuthority"
@@ -52,17 +54,16 @@ export const CustomCertificateAuthority = () => {
         extraControl={
           value && (
             <>
-              <Button intent={Intent.PRIMARY} minimal onClick={handleTest}>
+              <Button intent={Intent.PRIMARY} variant="minimal" onClick={handleTest}>
                 {t('setting:Test')}
               </Button>
-              <Button intent={Intent.DANGER} minimal onClick={handleDelete}>
+              <Button intent={Intent.DANGER} variant="minimal" onClick={handleDelete}>
                 {t('setting:Delete')}
               </Button>
             </>
           )
         }
       />
-      <Callout>{t('setting:custom-certificate-authority-description')}</Callout>
-    </div>
+    </SettingRow>
   )
 }

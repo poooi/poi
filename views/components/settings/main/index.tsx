@@ -4,25 +4,21 @@ import { get } from 'lodash'
 import React from 'react'
 import { useSelector } from 'react-redux'
 
-import { AccessibilityConfig } from './accessibility-config'
-import { AdvancedConfig } from './advanced-config'
+import { SettingsPage } from '../components/section'
+import { KeyboardConfig } from './keyboard-config'
 import { LanguageConfig } from './language-config'
 import { NavigatorBar } from './navigator-bar'
-import { PluginConfig } from './plugin-config'
 import { ScreenshotConfig } from './screenshot-config'
-import { StorageConfig } from './storage-config'
 
+/** The General tab. Storage, system and privacy options live in the Advanced tab. */
 export const PoiConfig = () => {
   const refts = Number(useSelector((state: RootState) => get(state, 'layout.webview.refts', 0)))
   return (
-    <div>
+    <SettingsPage>
       <NavigatorBar key={`isolate-game-window: ${refts}`} />
       <LanguageConfig />
-      <StorageConfig />
+      <KeyboardConfig />
       <ScreenshotConfig />
-      <PluginConfig />
-      <AccessibilityConfig />
-      <AdvancedConfig />
-    </div>
+    </SettingsPage>
   )
 }

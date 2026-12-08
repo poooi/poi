@@ -27,13 +27,10 @@ import pluginManager, { type Plugin } from 'views/services/plugin-manager'
 import { bundlePluginMetaToPlugin } from 'views/services/plugin-manager/utils'
 import { describeError, summarizeFailures } from 'views/services/plugin-update-errors'
 
-import { Section } from '../components/section'
+import { Section, SettingsPage } from '../components/section'
 import { NameInput } from './name-input'
 import { PluginItem } from './plugin-item'
-
-const Control = styled.div`
-  margin: 1em 0;
-`
+import { PluginOptions } from './plugin-options'
 
 const AdvancePopover = styled(Popover)`
   flex: 1 1 auto;
@@ -47,10 +44,6 @@ const SettingButton = styled(Button)`
 
 const AdvanceButton = styled(SettingButton)`
   width: 100%;
-`
-
-const PluginList = styled.div`
-  margin-top: 4em;
 `
 
 export const PluginConfig = (): React.ReactElement => {
@@ -295,14 +288,15 @@ export const PluginConfig = (): React.ReactElement => {
   }
 
   return (
-    <>
+    <SettingsPage columns={false}>
       {window.isSafeMode && (
         <Callout intent={Intent.WARNING}>
           {t('setting:poi is running in safe mode, plugins are not enabled automatically')}
         </Callout>
       )}
+      <PluginOptions />
       <Section>
-        <Control className="plugin-manage-control">
+        <div className="plugin-manage-control">
           <ButtonGroup fill>
             <SettingButton onClick={checkUpdate} disabled={checkingUpdateBusy}>
               <FontAwesome name="refresh" spin={checkingUpdateBusy} />
@@ -348,9 +342,9 @@ export const PluginConfig = (): React.ReactElement => {
               </AdvanceButton>
             </AdvancePopover>
           </ButtonGroup>
-        </Control>
+        </div>
 
-        <Control className="install-plugin-by-name">
+        <div className="install-plugin-by-name">
           {manuallyInstallStatus > 0 && (
             <Callout intent={installStatusIntent}>{installStatusText}</Callout>
           )}
@@ -359,10 +353,10 @@ export const PluginConfig = (): React.ReactElement => {
             status={manuallyInstallStatus}
             npmWorking={npmWorkingBusy}
           />
-        </Control>
+        </div>
       </Section>
 
-      <PluginList className="plugin-list">
+      <div className="plugin-list">
         {plugins.map((plugin) => (
           <PluginItem
             key={plugin.id}
@@ -403,7 +397,7 @@ export const PluginConfig = (): React.ReactElement => {
             />
           )
         })}
-      </PluginList>
-    </>
+      </div>
+    </SettingsPage>
   )
 }

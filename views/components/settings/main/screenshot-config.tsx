@@ -1,13 +1,12 @@
-import { FormGroup } from '@blueprintjs/core'
 import * as remote from '@electron/remote'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { ROOT } from 'views/env'
 
 import { FolderPickerConfig } from '../components/folder-picker'
-import { RadioConfig } from '../components/radio'
-import { Section, Wrapper, FillAvailable } from '../components/section'
-import { SwitchConfig } from '../components/switch'
+import { Section } from '../components/section'
+import { SegmentedConfig } from '../components/segmented'
+import { SettingRow, SwitchRow } from '../components/setting-row'
 
 const screenshotPathExclude = [ROOT]
 const _rawScreenshotPath = remote.getGlobal('DEFAULT_SCREENSHOT_PATH')
@@ -17,36 +16,31 @@ export const ScreenshotConfig = () => {
   const { t } = useTranslation('setting')
   return (
     <Section title={t('Screenshot')}>
-      <Wrapper>
-        <Wrapper>
-          <FormGroup inline label={t('Format')}>
-            <RadioConfig
-              configName="poi.misc.screenshot.format"
-              defaultValue="png"
-              availableVal={[
-                { name: 'PNG', value: 'png' },
-                { name: 'JPEG', value: 'jpg' },
-              ]}
-            />
-          </FormGroup>
-          <SwitchConfig
-            label={t('Capture screenshot using canvas directly')}
-            configName="poi.misc.screenshot.usecanvas"
-            defaultValue={false}
-          />
-        </Wrapper>
+      <SettingRow label={t('Format')}>
+        <SegmentedConfig
+          configName="poi.misc.screenshot.format"
+          defaultValue="png"
+          options={[
+            { label: 'PNG', value: 'png' },
+            { label: 'JPEG', value: 'jpg' },
+          ]}
+        />
+      </SettingRow>
 
-        <FillAvailable>
-          <FormGroup inline label={t('Save to')}>
-            <FolderPickerConfig
-              label={t('Screenshot Folder')}
-              configName="poi.misc.screenshot.path"
-              defaultValue={defaultScreenshotPath}
-              exclude={screenshotPathExclude}
-            />
-          </FormGroup>
-        </FillAvailable>
-      </Wrapper>
+      <SettingRow label={t('Save to')} stacked>
+        <FolderPickerConfig
+          label={t('Screenshot Folder')}
+          configName="poi.misc.screenshot.path"
+          defaultValue={defaultScreenshotPath}
+          exclude={screenshotPathExclude}
+        />
+      </SettingRow>
+
+      <SwitchRow
+        label={t('Capture screenshot using canvas directly')}
+        configName="poi.misc.screenshot.usecanvas"
+        defaultValue={false}
+      />
     </Section>
   )
 }

@@ -3,6 +3,7 @@ import type { FC } from 'react'
 import { Button, Intent } from '@blueprintjs/core'
 import React, { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SettingRow } from 'views/components/settings/components/setting-row'
 
 enum ErrorMessage {
   ConnectionError = 'could not connect',
@@ -52,11 +53,16 @@ export const ConnectionTest: FC = () => {
   }, [connect, t])
 
   return (
-    <div>
-      <div>{t('connection-test-description')}</div>
-      <Button intent={Intent.PRIMARY} minimal onClick={test} disabled={loading}>
+    <SettingRow description={t('connection-test-description')}>
+      <Button
+        intent={Intent.PRIMARY}
+        variant="outlined"
+        onClick={test}
+        loading={loading}
+        disabled={loading}
+      >
         {t('Start testing')}
       </Button>
-    </div>
+    </SettingRow>
   )
 }

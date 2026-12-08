@@ -1,20 +1,18 @@
-import { HTMLSelect, FormGroup, Callout } from '@blueprintjs/core'
-import { get } from 'lodash'
+import { HTMLSelect } from '@blueprintjs/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
-import { Section, Wrapper } from 'views/components/settings/components/section'
+import { Section, SettingsPage } from 'views/components/settings/components/section'
+import { SettingRow } from 'views/components/settings/components/setting-row'
 import { TextConfig } from 'views/components/settings/components/text'
+import { useConfig } from 'views/components/settings/components/use-config'
 
 import { ConnectionTest } from './connection-test'
 import { CustomCertificateAuthority } from './custom-certificate-authority'
 import { ProxyConfig } from './proxy-config'
 
-type ConfigState = { config: Record<string, unknown> }
-
 export const ProxiesConfig = () => {
   const { t } = useTranslation('setting')
-  const use = String(useSelector((state: ConfigState) => get(state, 'config.proxy.use', 'none')))
+  const use = useConfig('proxy.use', 'none')
 
   const handleChangeUse = (e: React.ChangeEvent<HTMLSelectElement>) => {
     config.set('proxy.use', e.currentTarget.value)
@@ -22,35 +20,28 @@ export const ProxiesConfig = () => {
 
   return (
     <Section title={t('Proxy')}>
-      <Wrapper>
-        <Wrapper>
-          <FormGroup inline label={t('Type')}>
-            <HTMLSelect value={use} onChange={handleChangeUse}>
-              <option key={0} value="http">
-                HTTP {t('proxy')}
-              </option>
-              <option key={1} value="socks5">
-                Socks5 {t('proxy')}
-              </option>
-              <option key={2} value="pac">
-                PAC {t('file')} ({t('Experimental')})
-              </option>
-              <option key={3} value="none">
-                {t('No proxy')}
-              </option>
-            </HTMLSelect>
-          </FormGroup>
-        </Wrapper>
+      <SettingRow
+        label={t('Type')}
+        labelFor="setting-proxy-type"
+        description={use === 'none' ? t('Will connect to server directly') : undefined}
+      >
+        <HTMLSelect id="setting-proxy-type" value={use} onChange={handleChangeUse}>
+          <option value="http">HTTP {t('proxy')}</option>
+          <option value="socks5">Socks5 {t('proxy')}</option>
+          <option value="pac">
+            PAC {t('file')} ({t('Experimental')})
+          </option>
+          <option value="none">{t('No proxy')}</option>
+        </HTMLSelect>
+      </SettingRow>
 
-        {use === 'http' && <ProxyConfig type="http" enablePassword />}
-        {use === 'socks5' && <ProxyConfig type="socks5" />}
-        {use === 'pac' && (
-          <FormGroup inline label={t('PAC address')}>
-            <TextConfig configName="proxy.pacAddr" defaultValue={''} />
-          </FormGroup>
-        )}
-        {use === 'none' && <Callout>{t('Will connect to server directly')}</Callout>}
-      </Wrapper>
+      {use === 'http' && <ProxyConfig type="http" enablePassword />}
+      {use === 'socks5' && <ProxyConfig type="socks5" />}
+      {use === 'pac' && (
+        <SettingRow label={t('PAC address')} labelFor="setting-proxy-pac" stacked>
+          <TextConfig id="setting-proxy-pac" configName="proxy.pacAddr" defaultValue="" fill />
+        </SettingRow>
+      )}
     </Section>
   )
 }
@@ -58,7 +49,7 @@ export const ProxiesConfig = () => {
 export const NetworkConfig = () => {
   const { t } = useTranslation('setting')
   return (
-    <div>
+    <SettingsPage>
       <ProxiesConfig />
       <Section title={t('Connection test')}>
         <ConnectionTest />
@@ -66,6 +57,6 @@ export const NetworkConfig = () => {
       <Section title={t('Custom Certificate Authority')}>
         <CustomCertificateAuthority />
       </Section>
-    </div>
+    </SettingsPage>
   )
 }

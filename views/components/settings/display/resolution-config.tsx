@@ -1,4 +1,4 @@
-import { Switch, HTMLSelect, NumericInput, FormGroup } from '@blueprintjs/core'
+import { Alignment, HTMLSelect, NumericInput, Switch } from '@blueprintjs/core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { ipcRenderer } from 'electron'
 import { debounce, get } from 'lodash'
@@ -6,11 +6,19 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Trans } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
-import { Section, Wrapper, FillAvailable } from 'views/components/settings/components/section'
+import { Section } from 'views/components/settings/components/section'
+import { SettingRow } from 'views/components/settings/components/setting-row'
 import { MIN_WEBVIEW_WIDTH } from 'views/services/utils'
 
 const Icon = styled.div`
-  margin: 0 1em;
+  margin: 0 8px;
+`
+
+const ResolutionControls = styled.div`
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
 `
 
 const NumericResolution = styled.div`
@@ -149,53 +157,55 @@ export const ResolutionConfig = () => {
 
   return (
     <Section title={<Trans>setting:Game resolution</Trans>}>
-      <Wrapper>
-        <FormGroup inline>
-          <Switch checked={Boolean(useFixedResolution)} onChange={handleSetFixedResolution}>
-            <Trans>setting:Use fixed resolution for game area</Trans>
-          </Switch>
-        </FormGroup>
+      <SettingRow
+        label={<Trans>setting:Use fixed resolution for game area</Trans>}
+        labelFor="setting-fixed-resolution"
+      >
+        <Switch
+          id="setting-fixed-resolution"
+          checked={Boolean(useFixedResolution)}
+          onChange={handleSetFixedResolution}
+          alignIndicator={Alignment.END}
+        />
+      </SettingRow>
 
-        <FillAvailable>
-          <FormGroup inline>
-            <Wrapper>
-              <HTMLSelect
-                value={width}
-                onChange={(e) => handleSetWebviewWidthWithDebounce(e.target.value, false)}
-                disabled={!useFixedResolution}
-              >
-                <option key={-1} value={width} hidden>
-                  {labelText}
-                </option>
-                {[0, 1, 2, 3].map((i) => (
-                  <option key={i} value={i * 400 + 400}>
-                    {Math.round(((i * 400 + 400) / 1200) * 100)}%
-                  </option>
-                ))}
-              </HTMLSelect>
-              <Icon>
-                <FontAwesomeIcon icon={['fas', 'exchange-alt']} />
-              </Icon>
-              <NumericResolution>
-                <NumericInput
-                  min={MIN_WEBVIEW_WIDTH}
-                  majorStepSize={20}
-                  stepSize={10}
-                  minorStepSize={5}
-                  value={width}
-                  onValueChange={(v) => handleSetWebviewWidthWithDebounce(v, true)}
-                  disabled={!useFixedResolution}
-                />
-                <Icon>
-                  <FontAwesomeIcon icon={['fas', 'times']} />
-                </Icon>
-                <NumericInput value={Math.round(height)} disabled />
-                <EndLabel>px</EndLabel>
-              </NumericResolution>
-            </Wrapper>
-          </FormGroup>
-        </FillAvailable>
-      </Wrapper>
+      <SettingRow indent stacked>
+        <ResolutionControls>
+          <HTMLSelect
+            value={width}
+            onChange={(e) => handleSetWebviewWidthWithDebounce(e.target.value, false)}
+            disabled={!useFixedResolution}
+          >
+            <option key={-1} value={width} hidden>
+              {labelText}
+            </option>
+            {[0, 1, 2, 3].map((i) => (
+              <option key={i} value={i * 400 + 400}>
+                {Math.round(((i * 400 + 400) / 1200) * 100)}%
+              </option>
+            ))}
+          </HTMLSelect>
+          <Icon>
+            <FontAwesomeIcon icon={['fas', 'exchange-alt']} />
+          </Icon>
+          <NumericResolution>
+            <NumericInput
+              min={MIN_WEBVIEW_WIDTH}
+              majorStepSize={20}
+              stepSize={10}
+              minorStepSize={5}
+              value={width}
+              onValueChange={(v) => handleSetWebviewWidthWithDebounce(v, true)}
+              disabled={!useFixedResolution}
+            />
+            <Icon>
+              <FontAwesomeIcon icon={['fas', 'times']} />
+            </Icon>
+            <NumericInput value={Math.round(height)} disabled />
+            <EndLabel>px</EndLabel>
+          </NumericResolution>
+        </ResolutionControls>
+      </SettingRow>
     </Section>
   )
 }
