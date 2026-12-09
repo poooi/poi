@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
+import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
 
 export { displayName, icon, name } from './metadata'
 
@@ -66,7 +67,7 @@ const TABS: Array<{
  * Every level keeps all tabs the same size, so selecting a tab never shifts the strip.
  */
 type Density = 'inline' | 'stacked' | 'icon'
-const DENSITIES: readonly Density[] = ['inline', 'stacked', 'icon']
+const DENSITIES: readonly [Density, ...Density[]] = ['inline', 'stacked', 'icon']
 
 const SettingsTabs = styled(Tabs as React.ComponentType<React.ComponentProps<typeof Tabs>>)`
   height: 100%;
@@ -180,48 +181,6 @@ const useSideRail = (frameRef: React.RefObject<HTMLDivElement | null>) => {
   return rail
 }
 
-/** Picks the roomiest density whose tab strip fits the current width. */
-const useTabDensity = (
-  frameRef: React.RefObject<HTMLDivElement | null>,
-  labelsKey: string,
-  rail: boolean,
-) => {
-  const [density, setDensity] = useState<Density>('inline')
-
-  useLayoutEffect(() => {
-    const list = frameRef.current?.querySelector<HTMLElement>('.bp6-tab-list')
-    if (!list) return
-
-    if (rail) {
-      // the rail lists tabs top to bottom, so every label fits beside its icon
-      list.dataset.density = 'inline'
-      return
-    }
-
-    const measure = () => {
-      // A hidden pane (content-visibility, display: none) reports no width; keep the last pick.
-      if (list.clientWidth === 0) return
-      let fitting: Density = 'icon'
-      for (const level of DENSITIES) {
-        list.dataset.density = level
-        if (list.scrollWidth <= list.clientWidth) {
-          fitting = level
-          break
-        }
-      }
-      list.dataset.density = fitting
-      setDensity(fitting)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(list)
-    return () => observer.disconnect()
-  }, [frameRef, labelsKey, rail])
-
-  return rail ? 'inline' : density
-}
-
 const SettingsComponent = () => {
   const { t, i18n } = useTranslation(['setting'])
   const [activeTab, setActiveTab] = useState(0)
@@ -229,8 +188,11 @@ const SettingsComponent = () => {
   // loaded once keeps its component (and state) when the user switches back.
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
   const frameRef = useRef<HTMLDivElement>(null)
+  const tabsRef = useRef<Tabs | null>(null)
   const rail = useSideRail(frameRef)
-  const density = useTabDensity(frameRef, i18n.language, rail)
+  // the rail lists tabs top to bottom, so every label fits beside its icon
+  const density = useFitDensity(frameRef, '.bp6-tab-list', DENSITIES, i18n.language, !rail)
+  useTabIndicatorSync(tabsRef, frameRef, `${i18n.language}:${rail}`)
 
   const panels = useMemo(() => {
     const loaded = new Map<number, React.ComponentType>()
@@ -253,6 +215,7 @@ const SettingsComponent = () => {
   return (
     <TabStripFrame ref={frameRef}>
       <SettingsTabs
+        ref={tabsRef}
         selectedTabId={activeTab}
         id="settings-view-tabs"
         vertical={rail}

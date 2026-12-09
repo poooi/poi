@@ -5,12 +5,18 @@ import { IconNames } from '@blueprintjs/icons'
 import { styled, css, keyframes } from 'styled-components'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
 
+/**
+ * Horizontal inset shared by every pane and by the headers above them, so a header's edges line
+ * up with its pane's cards in both the single and the double layout.
+ */
+export const PANE_INSET = 7
+
 export const PoiAppTabpane = styled.div`
   flex: 1;
   height: 100%;
   overflow-y: scroll;
   width: 100%;
-  padding: 1px 7px;
+  padding: 1px ${PANE_INSET}px;
 `
 
 export const ShipViewTabpanel = styled(PoiAppTabpane)`
@@ -52,10 +58,13 @@ export const PoiTabContainer = styled.div`
   overflow: hidden;
 `
 
-export const PluginDropdownButton = styled(Button).withConfig({
-  shouldForwardProp: (prop) => prop !== 'double',
-})<{ double?: boolean; $compact?: boolean }>`
-  width: 100%;
+/**
+ * Opens the plugin drawer. In the double layout it is the plugin panel's whole header; in the
+ * single layout (`$compact`) it is a chevron next to the plugin tab.
+ */
+export const PluginDropdownButton = styled(Button)<{ $compact?: boolean }>`
+  flex: none;
+  margin-inline: ${PANE_INSET}px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   background: transparent !important;
@@ -88,19 +97,11 @@ export const PluginDropdownButton = styled(Button).withConfig({
     }
   }
 
-  ${({ double: d }) =>
-    d &&
-    css`
-      width: calc(100% - 13.5px);
-      margin-left: 6.5px;
-      margin-right: 7px;
-    `}
-
-  /* Inside the tab list the button must shrink to its icon, not fill 100% of the row */
+  /* inside the tab list the button shrinks to its icon and the list provides the spacing */
   ${({ $compact }) =>
     $compact &&
     css`
-      width: auto;
+      margin-inline: 0;
     `}
 `
 
@@ -124,23 +125,36 @@ export const PluginDropdownMenu = styled(Menu)`
   }
 `
 
+/**
+ * Density levels of the main nav, roomiest first. The nav measures itself and steps down until
+ * it fits: full spacing, then tight spacing, then icons alone (tooltips carry the labels) with
+ * the plugin's name, the one label an icon cannot stand in for, cut short with an ellipsis.
+ */
+export type NavDensity = 'inline' | 'tight' | 'icon'
+export const NAV_DENSITIES: readonly [NavDensity, ...NavDensity[]] = ['inline', 'tight', 'icon']
+
 export const NavTabs = styled(Tabs as React.ComponentType<React.ComponentProps<typeof Tabs>>)`
-  width: 100%;
+  flex: none;
+  padding-inline: ${PANE_INSET}px;
 
   & > .${Classes.TAB_LIST} {
     gap: 20px;
 
+    &[data-density='tight'],
+    &[data-density='icon'] {
+      gap: 4px;
+    }
+
     & > .${Classes.TAB} {
-      flex: 2 0 0;
+      flex: 1 1 0;
+      min-width: max-content;
       margin-right: 0;
+      padding-inline: 4px;
       align-items: center;
       justify-content: center;
       display: flex;
       gap: 8px;
-
-      &.half-width {
-        flex: 1 0 0;
-      }
+      white-space: nowrap;
 
       svg {
         transform: rotate(0);
@@ -152,6 +166,25 @@ export const NavTabs = styled(Tabs as React.ComponentType<React.ComponentProps<t
           transform: rotate(360deg);
           transition: 0.75s;
         }
+      }
+    }
+
+    /* in the single layout settings is an icon slot at the trailing end */
+    & > .${Classes.TAB}.poi-nav-utility {
+      flex: none;
+      padding-inline: 10px;
+    }
+
+    &[data-density='icon'] .poi-nav-label {
+      display: none;
+    }
+
+    &[data-density='icon'] > .${Classes.TAB}.poi-nav-plugin {
+      min-width: 0;
+
+      .poi-nav-plugin-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
   }
