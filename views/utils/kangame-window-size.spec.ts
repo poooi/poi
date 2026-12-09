@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest'
+
 import { calculateCompensatedContentSize, calculateKangameContentSize } from './kangame-window-size'
 
 describe('kangame window sizing', () => {
