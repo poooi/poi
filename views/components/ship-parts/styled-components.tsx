@@ -96,11 +96,15 @@ export const ShipDeck = styled.div.withConfig({
   position: absolute;
   display: flex;
   flex-direction: column;
+
+  /* no paint containment: ShipDetails' negative margins draw 2px past the deck */
+  contain: layout style;
   transform: translateX(0);
   ${({ transition }) =>
     transition &&
     css`
-      transition: transform 0.3s 0.2s cubic-bezier(1, 0, 0, 1);
+      /* same timing as the main tab slide, with no start delay */
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     `}
   ${({ left, right }) =>
     left

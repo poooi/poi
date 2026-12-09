@@ -13,13 +13,13 @@ import { useSelector } from 'react-redux'
 import { css, keyframes, styled } from 'styled-components'
 
 const slideOutLeft = keyframes`
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-100%, 0, 0); }
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 `
 
 const slideOutRight = keyframes`
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(100%, 0, 0); }
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
 `
 
 const PoiTabContents = styled.div`
@@ -38,6 +38,7 @@ const PoiTabChildPositioner = styled.div<{
   $left?: boolean
   $right?: boolean
   $active?: boolean
+  $moving?: boolean
 }>`
   display: flex;
   flex: 1;
@@ -45,24 +46,32 @@ const PoiTabChildPositioner = styled.div<{
   position: absolute;
   width: 100%;
   height: 100%;
-  transform: translate3d(0, 0, 0);
+
+  /* keeps repaints of one pane from reaching its siblings; the transform already makes the
+     pane the containing block for fixed descendants, and the parent clips to the same box */
+  contain: content;
+
+  /* 2D at rest: a 3D transform would keep every hidden pane on its own GPU layer */
+  transform: translateX(0);
   ${({ $transition, $animating, $left, $right }) =>
     $transition && $animating
       ? $left
         ? css`
             animation: ${slideOutLeft} 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-            will-change: transform;
           `
         : $right &&
           css`
             animation: ${slideOutRight} 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-            will-change: transform;
           `
       : $transition &&
         css`
           transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-          will-change: transform;
         `}
+  ${({ $moving }) =>
+    $moving &&
+    css`
+      will-change: transform;
+    `}
   ${({ $left, $right, $animating }) =>
     $animating
       ? css`
@@ -70,12 +79,12 @@ const PoiTabChildPositioner = styled.div<{
         `
       : $left
         ? css`
-            transform: translate3d(-100%, 0, 0);
+            transform: translateX(-100%);
             pointer-events: none;
           `
         : $right &&
           css`
-            transform: translate3d(100%, 0, 0);
+            transform: translateX(100%);
             pointer-events: none;
           `}
   ${({ $active }) =>
@@ -130,7 +139,9 @@ const TabContentsUnionInner = forwardRef<TabContentsUnionHandle, Props>(
       }
     }, [activeTab, enableTransition])
 
-    const handleAnimationEnd = (key: string) => {
+    const handleAnimationEnd = (key: string, e: React.AnimationEvent<HTMLDivElement>) => {
+      // animationend bubbles: an animation inside the pane must not end its slide early
+      if (e.target !== e.currentTarget) return
       requestAnimationFrame(() => {
         setPrevTab((previous) => (previous === key ? null : previous))
       })
@@ -161,9 +172,10 @@ const TabContentsUnionInner = forwardRef<TabContentsUnionHandle, Props>(
           $transition={(key === activeKey || key === prevTab) && enableTransition}
           $animating={key === prevTab && enableTransition}
           $active={key === activeKey || key === prevTab}
+          $moving={enableTransition && prevTab != null && (key === activeKey || key === prevTab)}
           $left={key !== activeKey && onTheLeft}
           $right={key !== activeKey && !onTheLeft}
-          onAnimationEnd={() => handleAnimationEnd(key)}
+          onAnimationEnd={(e) => handleAnimationEnd(key, e)}
         >
           {child}
         </PoiTabChildPositioner>,
