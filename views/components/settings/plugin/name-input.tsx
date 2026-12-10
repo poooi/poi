@@ -48,6 +48,7 @@ export const NameInput = ({ onInstall, status, npmWorking }: Props): React.React
         disabled={status === 1 || npmWorking}
         placeholder={t('Input plugin package name') + '...'}
         aria-label={t('Install directly from npm')}
+        autoFocus
       />
       <Button
         className={Classes.FIXED}

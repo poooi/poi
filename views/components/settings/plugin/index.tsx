@@ -57,6 +57,12 @@ const ToolbarFrame = styled.div`
   margin-bottom: 12px;
 `
 
+const AddPanelBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`
+
 const EmptyState = styled.div`
   display: flex;
   flex-direction: column;
@@ -428,6 +434,31 @@ export const PluginConfig = (): React.ReactElement => {
     )
   }
 
+  const addPanel = (
+    <AddPanelBody className="install-plugin-by-name">
+      <NameInput
+        onInstall={handleInstallByName}
+        status={manuallyInstallStatus}
+        npmWorking={npmWorkingBusy}
+      />
+      {manuallyInstallStatus > 0 && (
+        <Callout intent={installStatusIntent}>{installStatusText}</Callout>
+      )}
+      <RowDescription>
+        {t('setting:plugin-add-hint')}{' '}
+        <a
+          href="https://www.npmjs.com/search?q=poi-plugin"
+          onClick={(e) => {
+            e.preventDefault()
+            void shell.openExternal('https://www.npmjs.com/search?q=poi-plugin')
+          }}
+        >
+          {t('setting:Search for plugins')}
+        </a>
+      </RowDescription>
+    </AddPanelBody>
+  )
+
   return (
     <SettingsPage columns={false}>
       {window.isSafeMode && (
@@ -452,6 +483,8 @@ export const PluginConfig = (): React.ReactElement => {
           checkDisabled={checkingUpdateBusy}
           onCheckUpdate={() => void checkUpdate()}
           onRepair={handleGracefulRepair}
+          addPanel={addPanel}
+          optionsPanel={<PluginOptions />}
         />
       </ToolbarFrame>
       {outdatedPlugins.length > 0 && (
@@ -533,31 +566,6 @@ export const PluginConfig = (): React.ReactElement => {
           ))}
         </Section>
       )}
-
-      <Section title={t('setting:plugin-add')} className="install-plugin-by-name">
-        <NameInput
-          onInstall={handleInstallByName}
-          status={manuallyInstallStatus}
-          npmWorking={npmWorkingBusy}
-        />
-        {manuallyInstallStatus > 0 && (
-          <Callout intent={installStatusIntent}>{installStatusText}</Callout>
-        )}
-        <RowDescription>
-          {t('setting:plugin-add-hint')}{' '}
-          <a
-            href="https://www.npmjs.com/search?q=poi-plugin"
-            onClick={(e) => {
-              e.preventDefault()
-              void shell.openExternal('https://www.npmjs.com/search?q=poi-plugin')
-            }}
-          >
-            {t('setting:Search for plugins')}
-          </a>
-        </RowDescription>
-      </Section>
-
-      <PluginOptions />
     </SettingsPage>
   )
 }

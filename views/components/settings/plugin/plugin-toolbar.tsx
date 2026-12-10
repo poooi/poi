@@ -1,5 +1,7 @@
 import {
   Button,
+  Card,
+  Collapse,
   InputGroup,
   Intent,
   Menu,
@@ -11,7 +13,7 @@ import {
 } from '@blueprintjs/core'
 import { shell } from 'electron'
 import { join } from 'path'
-import React from 'react'
+import React, { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { PLUGIN_PATH } from 'views/env'
@@ -28,11 +30,34 @@ const Bar = styled.div`
     min-width: 0;
   }
 
-  /* at the narrowest panels "Check updates" keeps only its icon */
-  @container settings-page (max-width: 479px) {
+  /* Blueprint rounds search inputs into pills; keep the 4px corners of the buttons beside it */
+  .plugin-filter-input input[type='search'] {
+    border-radius: 4px;
+  }
+
+  /* below a wide panel the buttons keep only their icons, so the filter box keeps its room */
+  @container settings-page (max-width: 639px) {
     .plugin-toolbar-label {
       display: none;
     }
+  }
+`
+
+/** The add or options panel, opened under the toolbar at the page's full width. */
+const Panel = styled(Card)`
+  margin-top: 8px;
+  padding: 4px 16px 12px;
+`
+
+const PanelHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+
+  h4 {
+    margin: 0;
+    font-size: 13px;
   }
 `
 
@@ -41,10 +66,6 @@ const Chips = styled.div`
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 8px;
-
-  .bp6-button {
-    border-radius: 12px;
-  }
 `
 
 const ChipCount = styled.span`
@@ -74,9 +95,17 @@ interface Props {
   checkDisabled: boolean
   onCheckUpdate: () => void
   onRepair: () => void
+  /** the install-from-npm form, opened from the Add plugin button */
+  addPanel: ReactNode
+  /** the plugin options, opened from the Options button */
+  optionsPanel: ReactNode
 }
 
-/** Filter box, update check and plugin tools, with status chips below. */
+/**
+ * Filter box and the page's actions: add a plugin, check updates, plugin options and tools, with
+ * status chips below. Adding and options open in a panel right under the toolbar, at the page's
+ * width, so a long plugin list never pushes them out of reach and a narrow panel never clips them.
+ */
 export const PluginToolbar = ({
   query,
   onQueryChange,
@@ -88,8 +117,13 @@ export const PluginToolbar = ({
   checkDisabled,
   onCheckUpdate,
   onRepair,
+  addPanel,
+  optionsPanel,
 }: Props) => {
   const { t } = useTranslation('setting')
+  const [openPanel, setOpenPanel] = useState<'add' | 'options' | null>(null)
+  const togglePanel = (panel: 'add' | 'options') =>
+    setOpenPanel((current) => (current === panel ? null : panel))
   const filtering = query.trim() !== '' || filter !== 'all'
 
   const tools = (
@@ -121,11 +155,24 @@ export const PluginToolbar = ({
           placeholder={t('plugin-filter-placeholder')}
           aria-label={t('plugin-filter-placeholder')}
           rightElement={
-            <Tag minimal round className="plugin-filter-count">
+            <Tag minimal className="plugin-filter-count">
               {filtering ? t('plugin-filter-count', { shown, total: counts.all }) : counts.all}
             </Tag>
           }
         />
+        <Button
+          icon="plus"
+          intent={Intent.PRIMARY}
+          variant="outlined"
+          active={openPanel === 'add'}
+          aria-expanded={openPanel === 'add'}
+          aria-controls="plugin-add-panel"
+          aria-label={t('plugin-add')}
+          onClick={() => togglePanel('add')}
+          className="plugin-add"
+        >
+          <span className="plugin-toolbar-label">{t('plugin-add')}</span>
+        </Button>
         <Button
           icon={checking ? <Spinner size={14} /> : 'refresh'}
           disabled={checkDisabled}
@@ -135,10 +182,51 @@ export const PluginToolbar = ({
         >
           <span className="plugin-toolbar-label">{t('Check Update')}</span>
         </Button>
+        <Button
+          icon="cog"
+          active={openPanel === 'options'}
+          aria-expanded={openPanel === 'options'}
+          aria-controls="plugin-options-panel"
+          aria-label={t('Plugin options')}
+          onClick={() => togglePanel('options')}
+          className="plugin-options"
+        >
+          <span className="plugin-toolbar-label">{t('plugin-options-short')}</span>
+        </Button>
         <Popover content={tools} placement="bottom-end">
           <Button icon="more" aria-label={t('plugin-tools')} className="plugin-tools" />
         </Popover>
       </Bar>
+      <Collapse isOpen={openPanel === 'add'}>
+        <Panel id="plugin-add-panel" className="plugin-add-panel">
+          <PanelHeader>
+            <h4>{t('plugin-add')}</h4>
+            <Button
+              variant="minimal"
+              size="small"
+              icon="cross"
+              aria-label={t('plugin-close-panel')}
+              onClick={() => setOpenPanel(null)}
+            />
+          </PanelHeader>
+          {openPanel === 'add' && addPanel}
+        </Panel>
+      </Collapse>
+      <Collapse isOpen={openPanel === 'options'}>
+        <Panel id="plugin-options-panel" className="plugin-options-panel">
+          <PanelHeader>
+            <h4>{t('Plugin options')}</h4>
+            <Button
+              variant="minimal"
+              size="small"
+              icon="cross"
+              aria-label={t('plugin-close-panel')}
+              onClick={() => setOpenPanel(null)}
+            />
+          </PanelHeader>
+          {optionsPanel}
+        </Panel>
+      </Collapse>
       <Chips role="group" aria-label={t('plugin-filter-show')}>
         {PLUGIN_FILTERS.map((id) => {
           const active = filter === id

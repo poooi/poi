@@ -3,7 +3,6 @@ import { map, entries } from 'lodash'
 import path from 'path'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Section } from 'views/components/settings/components/section'
 import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
 import { useConfig } from 'views/components/settings/components/use-config'
 import { ROOT } from 'views/env'
@@ -17,7 +16,7 @@ const MIRROR_OPTIONS = map(entries(MIRRORS), ([server, { name }]) => ({
   value: server,
 }))
 
-/** Plugin behaviour options, shown above the plugin list in the Plugins tab. */
+/** Plugin behaviour options, opened from the Options button in the Plugins tab's toolbar. */
 export const PluginOptions = () => {
   const { t } = useTranslation('setting')
   const autoswitch = useConfig('poi.autoswitch.enabled', true)
@@ -27,7 +26,7 @@ export const PluginOptions = () => {
   )
 
   return (
-    <Section title={t('Plugin options')}>
+    <>
       <SwitchRow
         label={t('Switch to Plugin Automatically')}
         configName="poi.autoswitch.enabled"
@@ -62,6 +61,6 @@ export const PluginOptions = () => {
           ))}
         </HTMLSelect>
       </SettingRow>
-    </Section>
+    </>
   )
 }

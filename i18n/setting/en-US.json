@@ -284,5 +284,7 @@
   "plugin-more-actions": "More actions for {{name}}",
   "plugin-install-name": "Install {{name}}",
   "plugin-remove-title": "Remove {{name}}?",
-  "plugin-remove-confirmation": "Its files are deleted. Your settings for it are kept, so they return if you install it again."
+  "plugin-remove-confirmation": "Its files are deleted. Your settings for it are kept, so they return if you install it again.",
+  "plugin-options-short": "Options",
+  "plugin-close-panel": "Close"
 }

@@ -35,9 +35,39 @@ export const PluginRowFrame = styled.div`
 
 export const PluginRowHeader = styled.div`
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-areas: 'icon text action controls';
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  gap: 6px 10px;
   align-items: center;
+
+  > :nth-child(1) {
+    grid-area: icon;
+  }
+
+  > :nth-child(2) {
+    grid-area: text;
+  }
+
+  > .plugin-row-action {
+    grid-area: action;
+  }
+
+  > .plugin-control {
+    grid-area: controls;
+  }
+
+  /* in a narrow panel a row's update or fix button takes a line under the name, so the name and
+     its status tag keep the width */
+  @container settings-page (max-width: 479px) {
+    grid-template-areas:
+      'icon text controls'
+      '. action action';
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+
+    > .plugin-row-action {
+      justify-self: start;
+    }
+  }
 `
 
 export const PluginIcon = styled.div`
@@ -110,17 +140,15 @@ export const PluginActions = styled.div`
   .bp6-control.bp6-switch {
     margin: 0;
   }
-
-  /* at the narrowest panels the update button keeps its verb and drops the version */
-  @container settings-page (max-width: 479px) {
-    .plugin-action-version {
-      display: none;
-    }
-  }
 `
 
 const Details = styled.div`
   padding: 4px 0 4px 38px;
+
+  /* a narrow panel cannot spare the icon column's indent */
+  @container settings-page (max-width: 479px) {
+    padding-inline-start: 0;
+  }
 
   .bp6-tab-panel {
     margin-top: 4px;
@@ -397,8 +425,8 @@ export const PluginItem = ({
             )}
           </PluginSubline>
         </NameToggle>
+        {action && <div className="plugin-row-action">{action}</div>}
         <PluginActions className="plugin-control">
-          {action}
           <Switch
             aria-label={t('plugin-enabled-label', { name })}
             checked={status === pluginManager.VALID}

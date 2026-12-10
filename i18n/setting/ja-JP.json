@@ -329,5 +329,7 @@
   "plugin-more-actions": "{{name}} のその他の操作",
   "plugin-install-name": "{{name}} をインストール",
   "plugin-remove-title": "{{name}} を削除しますか？",
-  "plugin-remove-confirmation": "プラグインのファイルは削除されます。設定は残るため、再インストールすると元に戻ります。"
+  "plugin-remove-confirmation": "プラグインのファイルは削除されます。設定は残るため、再インストールすると元に戻ります。",
+  "plugin-options-short": "オプション",
+  "plugin-close-panel": "閉じる"
 }

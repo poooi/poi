@@ -111,10 +111,15 @@ export const NameInputInstallStates = {
           }),
       )
 
-      const packageInput = canvas.getByPlaceholderText(
+      // The install form opens from the toolbar's Add button.
+      await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:plugin-add') }))
+      const panel = within(document.body)
+      await panel.findByPlaceholderText(`${i18next.t('setting:Input plugin package name')}...`)
+
+      const packageInput = panel.getByPlaceholderText(
         `${i18next.t('setting:Input plugin package name')}...`,
       )
-      const installButton = canvas.getByRole('button', { name: i18next.t('setting:Install') })
+      const installButton = panel.getByRole('button', { name: i18next.t('setting:Install') })
 
       // Idle: the empty package name does not enable Install.
       expect(packageInput).toBeEnabled()
@@ -130,7 +135,7 @@ export const NameInputInstallStates = {
       // package manager call is in flight.
       await userEvent.click(installButton)
       await waitFor(() =>
-        expect(canvas.getByText(`${i18next.t('setting:Installing')}...`)).toBeVisible(),
+        expect(panel.getByText(`${i18next.t('setting:Installing')}...`)).toBeVisible(),
       )
       expect(packageInput).toBeDisabled()
       expect(installButton).toBeDisabled()
@@ -139,7 +144,7 @@ export const NameInputInstallStates = {
       resolveInstall()
       await waitFor(() =>
         expect(
-          canvas.getByText(i18next.t('setting:Plugins are installed successfully')),
+          panel.getByText(i18next.t('setting:Plugins are installed successfully')),
         ).toBeVisible(),
       )
       expect(packageInput).toBeEnabled()
@@ -153,7 +158,7 @@ export const NameInputInstallStates = {
       await userEvent.type(packageInput, 'poi-plugin-broken-registry')
       await userEvent.click(installButton)
       await waitFor(() =>
-        expect(canvas.getByText(i18next.t('setting:InstallFailedMsg'))).toBeVisible(),
+        expect(panel.getByText(i18next.t('setting:InstallFailedMsg'))).toBeVisible(),
       )
       expect(installSpy).toHaveBeenLastCalledWith('poi-plugin-broken-registry')
       await waitFor(() => expect(packageInput).toBeEnabled())
@@ -181,9 +186,10 @@ export const FullPluginManagerPage = {
     expect(
       canvas.getByRole('searchbox', { name: i18next.t('setting:plugin-filter-placeholder') }),
     ).toBeVisible()
-    expect(
-      canvas.getByPlaceholderText(`${i18next.t('setting:Input plugin package name')}...`),
-    ).toBeVisible()
+    // Adding a plugin and the plugin options open from the toolbar, above the list.
+    expect(canvas.getByRole('button', { name: i18next.t('setting:plugin-add') })).toBeVisible()
+    expect(canvas.getByRole('button', { name: i18next.t('setting:Plugin options') })).toBeVisible()
+    expect(canvasElement.querySelector('.install-plugin-by-name')).toBeNull()
 
     // Two plugins have a newer version, so the banner offers Update all.
     expect(

@@ -319,5 +319,7 @@
   "plugin-more-actions": "{{name}} 추가 작업",
   "plugin-install-name": "{{name}} 설치",
   "plugin-remove-title": "{{name}}을(를) 제거할까요?",
-  "plugin-remove-confirmation": "플러그인 파일이 삭제됩니다. 설정은 남아 있으므로 다시 설치하면 복원됩니다."
+  "plugin-remove-confirmation": "플러그인 파일이 삭제됩니다. 설정은 남아 있으므로 다시 설치하면 복원됩니다.",
+  "plugin-options-short": "옵션",
+  "plugin-close-panel": "닫기"
 }
