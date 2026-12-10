@@ -24,6 +24,7 @@ import type { TabContentsUnionHandle } from './tab-contents-union'
 import { LeftPanel } from './left-panel'
 import { RightPanel } from './right-panel'
 import { PinButton, PoiTabsContainer } from './styles'
+import { isPluginTab } from './tab-keys'
 import { useAutoSwitch } from './use-auto-switch'
 import { useTabKeyboard } from './use-tab-keyboard'
 
@@ -33,12 +34,21 @@ interface SizeOption {
 }
 
 const emptyPluginConfig: Record<string, never> = {}
+
+/**
+ * Smallest share either side of a split keeps, so the splitter can never drag one panel out of
+ * sight (or squeeze the nav below its icon-only width).
+ */
+const MIN_SPLIT_WIDTH = 240
+const MIN_SPLIT_HEIGHT = 120
 const emptySizeOption: SizeOption = { px: 0, percent: 50 }
 
 interface ResizableAreaConfig {
   className?: string
   minimumWidth?: SizeOption
   minimumHeight?: SizeOption
+  maximumWidth?: SizeOption
+  maximumHeight?: SizeOption
   defaultWidth?: SizeOption
   defaultHeight?: SizeOption
   initWidth?: SizeOption
@@ -82,7 +92,8 @@ const getResizableAreaProps = ({
       minimumWidth: { px: 0, percent: 100 },
       defaultHeight: { px: 0, percent: 50 },
       initHeight: mainPanelHeight,
-      minimumHeight: { px: 0, percent: 10 },
+      minimumHeight: { px: MIN_SPLIT_HEIGHT, percent: 0 },
+      maximumHeight: { px: -MIN_SPLIT_HEIGHT, percent: 100 },
       initWidth: { px: 0, percent: 100 },
       disable: { width: true, height: !editable },
       onResized: ({ height }) =>
@@ -95,7 +106,8 @@ const getResizableAreaProps = ({
 
   return {
     className: classNames({ 'width-resize': editable }),
-    minimumWidth: { px: 0, percent: 10 },
+    minimumWidth: { px: MIN_SPLIT_WIDTH, percent: 0 },
+    maximumWidth: { px: -MIN_SPLIT_WIDTH, percent: 100 },
     defaultWidth: { px: 0, percent: 50 },
     initWidth: mainPanelWidth,
     minimumHeight: { px: 0, percent: 100 },
@@ -108,8 +120,6 @@ const getResizableAreaProps = ({
       }),
   }
 }
-
-const isPluginTab = (key: string): boolean => !['main-view', 'ship-view', 'settings'].includes(key)
 
 declare global {
   interface Window {
@@ -385,14 +395,6 @@ const ControlledTabAreaFC = (): React.ReactElement => {
 
     const unsubscribeConfigSet = subscribeConfigSet(onConfigSet)
 
-    setTimeout(() => {
-      const tabsInstance = tabsRef.current
-      if (tabsInstance != null && 'moveSelectionIndicator' in tabsInstance) {
-        // @ts-expect-error dirty hack to access private method to fix selection indicator position after loading
-        tabsInstance.moveSelectionIndicator(false)
-      }
-    }, 500)
-
     return () => {
       window.removeEventListener('game.start', registerKeyboard)
       window.removeEventListener('game.response', handleResponse)
@@ -483,9 +485,6 @@ const ControlledTabAreaFC = (): React.ReactElement => {
     >
       <ResizableArea
         ref={resizableAreaRef}
-        className={classNames({
-          'width-resize': doubleTabbed && editable && !verticalDoubleTabbed,
-        })}
         // eslint-disable-next-line react-hooks/refs
         parentContainer={resizeContainerRef.current ?? undefined}
         {...resizableAreaProps}

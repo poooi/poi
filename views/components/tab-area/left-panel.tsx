@@ -1,27 +1,24 @@
 import type { Tabs } from '@blueprintjs/core'
 import type { Plugin } from 'views/services/plugin-manager'
 
-import { Tab } from '@blueprintjs/core'
-import React, { useMemo, useState } from 'react'
+import { Position, Tab, Tooltip } from '@blueprintjs/core'
+import React, { useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
+import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
 import { getPluginDisplayIcon } from 'views/services/plugin-manager/display'
 
 import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
 import type { TabContentsUnionHandle } from './tab-contents-union'
 
 import * as MAIN_VIEW from '../main'
-import {
-  displayName as settingsDisplayName,
-  icon as settingsIcon,
-  name as settingsName,
-  SETTINGS_TAB_KEY,
-} from '../settings/metadata'
+import { icon as settingsIcon, name as settingsName, SETTINGS_TAB_KEY } from '../settings/metadata'
 import * as SHIP_VIEW from '../ship'
 import { PluginDrawer } from './plugin-drawer'
 import { PluginWindowWrap } from './plugin-window-wrapper'
 import { PluginWrap } from './plugin-wrapper'
 import {
+  NAV_DENSITIES,
   NavTabs,
   PluginAppTabpane,
   PluginContentArea,
@@ -32,9 +29,31 @@ import {
   ShipViewTabpanel,
 } from './styles'
 import { TabContentsUnion } from './tab-contents-union'
+import { isPluginTab } from './tab-keys'
+import { usePluginDrawer } from './use-plugin-drawer'
 
-const isPluginTab = (key: string): boolean =>
-  !['main-view', 'ship-view', SETTINGS_TAB_KEY].includes(key)
+/** An icon that names its tab in a tooltip once the nav has dropped the visible label. */
+const NavIcon = ({
+  icon,
+  label,
+  always = false,
+  iconOnly,
+}: {
+  icon: React.ReactNode
+  label: string
+  /** show the tooltip at every density, for a tab that never has a visible label */
+  always?: boolean
+  iconOnly: boolean
+}) => (
+  <Tooltip
+    disabled={!always && !iconOnly}
+    position={Position.BOTTOM}
+    content={label}
+    hoverOpenDelay={200}
+  >
+    {icon}
+  </Tooltip>
+)
 
 /**
  * Mounts the settings view only after its tab has been opened at least once,
@@ -57,8 +76,6 @@ const SettingsView = ({ active }: { active: boolean }): React.ReactElement | nul
 
   return Component ? <Component /> : null
 }
-
-type DrawerState = 'closed' | 'open' | 'closing'
 
 interface LeftPanelProps {
   doubleTabbed: boolean
@@ -103,24 +120,26 @@ export const LeftPanel = ({
   mainTabKeyUnionRef,
   triggerRef,
 }: LeftPanelProps): React.ReactElement => {
-  const { t } = useTranslation(['others'])
+  const { t, i18n } = useTranslation(['others', 'main', 'setting'])
   const defaultPluginIcon = <FontAwesome name="sitemap" />
   const defaultPluginTitle = t('others:Plugins')
+  const pluginTitle = activePlugin.name || defaultPluginTitle
 
-  const [drawerState, setDrawerState] = useState<DrawerState>('closed')
+  const drawer = usePluginDrawer()
+
+  const navFrameRef = useRef<HTMLDivElement>(null)
+  const layoutKey = `${i18n.language}:${doubleTabbed}:${pluginTitle}`
+  const density = useFitDensity(navFrameRef, '.bp6-tab-list', NAV_DENSITIES, layoutKey)
+  useTabIndicatorSync(tabsRef, navFrameRef, layoutKey)
+  const iconOnly = density === 'icon'
 
   const handleSelectTab = (key: string) => {
-    setDrawerState('closed')
+    drawer.dismiss()
     onSelectTab(key === 'plugin' ? activePluginName : key)
   }
 
-  const toggleDrawer = () => {
-    if (drawerState === 'closed') setDrawerState('open')
-    else if (drawerState === 'open') setDrawerState('closing')
-  }
-
   const handleDrawerSelect = (plugin: Plugin) => {
-    setDrawerState('closing')
+    drawer.close()
     onSelectTab(plugin.id)
   }
 
@@ -141,58 +160,82 @@ export const LeftPanel = ({
     />
   ))
 
+  const overviewLabel = t('main:Overview')
+  const fleetLabel = t('main:Fleet')
+  const settingsLabel = t('setting:Settings')
+
+  // Overview and Fleet first. The single layout follows them with the plugin tab and its drawer
+  // chevron, and settings as an icon at the trailing end; the double layout gives plugins their
+  // own panel, which leaves room for settings to keep its label.
   const nav = (
-    <NavTabs
-      id="top-nav"
-      large
-      selectedTabId={isPluginTab(activeMainTab) ? 'plugin' : activeMainTab}
-      className="top-nav"
-      onChange={handleSelectTab}
-      // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
-      ref={tabsRef}
-    >
-      <Tab key="main-view" id="main-view" icon={MAIN_VIEW.icon}>
-        {MAIN_VIEW.displayName}
-      </Tab>
-      <Tab key="ship-view" id="ship-view" icon={SHIP_VIEW.icon}>
-        {SHIP_VIEW.displayName}
-      </Tab>
-      {doubleTabbed && (
-        <Tab key={SETTINGS_TAB_KEY} id={SETTINGS_TAB_KEY} icon={settingsIcon}>
-          {settingsDisplayName}
-        </Tab>
-      )}
-      {!doubleTabbed && (
+    <div ref={navFrameRef}>
+      <NavTabs
+        id="top-nav"
+        large
+        selectedTabId={isPluginTab(activeMainTab) ? 'plugin' : activeMainTab}
+        className="top-nav"
+        onChange={handleSelectTab}
+        // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
+        ref={tabsRef}
+      >
         <Tab
-          key="plugin"
-          id="plugin"
-          icon={getPluginDisplayIcon(activePlugin) || defaultPluginIcon}
+          key="main-view"
+          id="main-view"
+          aria-label={overviewLabel}
+          icon={<NavIcon icon={MAIN_VIEW.icon} label={overviewLabel} iconOnly={iconOnly} />}
         >
-          {activePlugin.name || defaultPluginTitle}
+          <span className="poi-nav-label">{MAIN_VIEW.displayName}</span>
         </Tab>
-      )}
-      {!doubleTabbed && (
-        <PluginDropdownButton
-          $compact
-          icon={drawerState === 'open' ? 'cross' : 'chevron-down'}
-          variant="minimal"
-          active={drawerState === 'open'}
-          onClick={toggleDrawer}
-          // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
-          ref={triggerRef}
-        />
-      )}
-      {!doubleTabbed && (
         <Tab
-          className="half-width"
-          key={SETTINGS_TAB_KEY}
-          id={SETTINGS_TAB_KEY}
-          // @ts-expect-error width is a non-standard prop passed to Tab
-          width={12.5}
-          icon={settingsIcon}
-        />
-      )}
-    </NavTabs>
+          key="ship-view"
+          id="ship-view"
+          aria-label={fleetLabel}
+          icon={<NavIcon icon={SHIP_VIEW.icon} label={fleetLabel} iconOnly={iconOnly} />}
+        >
+          <span className="poi-nav-label">{SHIP_VIEW.displayName}</span>
+        </Tab>
+        {!doubleTabbed && (
+          <Tab
+            key="plugin"
+            id="plugin"
+            className="poi-nav-plugin"
+            icon={getPluginDisplayIcon(activePlugin) || defaultPluginIcon}
+          >
+            <span className="poi-nav-plugin-label">{pluginTitle}</span>
+          </Tab>
+        )}
+        {!doubleTabbed && (
+          <PluginDropdownButton
+            $compact
+            aria-label={t('others:Plugins')}
+            icon={drawer.isOpen ? 'cross' : 'chevron-down'}
+            variant="minimal"
+            active={drawer.isOpen}
+            onClick={drawer.toggle}
+            // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
+            ref={triggerRef}
+          />
+        )}
+        {doubleTabbed ? (
+          <Tab
+            key={SETTINGS_TAB_KEY}
+            id={SETTINGS_TAB_KEY}
+            aria-label={settingsLabel}
+            icon={<NavIcon icon={settingsIcon} label={settingsLabel} iconOnly={iconOnly} />}
+          >
+            <span className="poi-nav-label">{settingsLabel}</span>
+          </Tab>
+        ) : (
+          <Tab
+            key={SETTINGS_TAB_KEY}
+            id={SETTINGS_TAB_KEY}
+            className="poi-nav-utility"
+            aria-label={settingsLabel}
+            icon={<NavIcon icon={settingsIcon} label={settingsLabel} iconOnly={iconOnly} always />}
+          />
+        )}
+      </NavTabs>
+    </div>
   )
 
   return (
@@ -200,7 +243,7 @@ export const LeftPanel = ({
       {nav}
       <PluginContentArea>
         {/* PluginContentWrapper is always rendered so TabContentsUnion ref never detaches */}
-        <PluginContentWrapper $dimmed={drawerState === 'open'}>
+        <PluginContentWrapper $dimmed={drawer.isOpen} $noAnimation={drawer.noAnimation}>
           <TabContentsUnion
             // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
             ref={doubleTabbed ? mainTabKeyUnionRef : tabKeyUnionRef}
@@ -230,7 +273,7 @@ export const LeftPanel = ({
             </PoiAppTabpane>
           </TabContentsUnion>
         </PluginContentWrapper>
-        {!doubleTabbed && drawerState !== 'closed' && (
+        {!doubleTabbed && drawer.isMounted && (
           <PluginDrawer
             plugins={listedPlugins}
             activeMainTab={activeMainTab}
@@ -239,14 +282,7 @@ export const LeftPanel = ({
             onSelectTab={onSelectTab}
             handlePluginPin={handlePluginPin}
             onSelect={handleDrawerSelect}
-            onClose={() => {
-              setDrawerState('closing')
-              setTimeout(() => {
-                setDrawerState((state) => (state === 'closing' ? 'closed' : state))
-              }, 200)
-            }}
-            closing={drawerState === 'closing'}
-            onCloseAnimationEnd={() => setDrawerState('closed')}
+            {...drawer.drawerProps}
           />
         )}
       </PluginContentArea>

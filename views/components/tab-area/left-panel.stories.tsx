@@ -22,6 +22,10 @@ const Frame = styled.div`
   width: 900px;
 `
 
+interface HarnessProps {
+  doubleTabbed?: boolean
+}
+
 const DashboardPane = () => <div className="story-plugin-pane">Dashboard plugin content</div>
 
 const QuestPane = () => <div className="story-plugin-pane">Quest tracker content</div>
@@ -58,7 +62,7 @@ const windowPlugin = createMockPlugin({
 const tabbedPlugins = [dashboardPlugin, questsPlugin]
 const listedPlugins = [dashboardPlugin, questsPlugin, windowPlugin]
 
-const LeftPanelHarness = () => {
+const LeftPanelHarness = ({ doubleTabbed = false }: HarnessProps) => {
   const dispatch = useDispatch()
   const activeMainTab = useSelector(
     (state: RootState): string => state.ui?.activeMainTab ?? 'main-view',
@@ -90,9 +94,9 @@ const LeftPanelHarness = () => {
     tabbedPlugins.find((plugin) => plugin.id === activePluginName) ?? tabbedPlugins[0]
 
   return (
-    <Frame>
+    <Frame data-testid="frame">
       <LeftPanel
-        doubleTabbed={false}
+        doubleTabbed={doubleTabbed}
         activeMainTab={activeMainTab}
         activePluginName={activePluginName}
         activePlugin={activePlugin}
@@ -215,4 +219,41 @@ export const SingleTabbedMode = {
     await waitFor(() => expect(getStore('ui.activeMainTab')).toBe('settings'))
   },
   render: () => <LeftPanelHarness />,
+} satisfies Story
+
+const getTabList = (canvasElement: HTMLElement): HTMLElement => {
+  const list = canvasElement.querySelector('.top-nav .bp6-tab-list')
+  expect(list).toBeInstanceOf(HTMLElement)
+  if (!(list instanceof HTMLElement)) throw new Error('nav tab list not rendered')
+  return list
+}
+
+/**
+ * The nav strip steps down from full labels to tighter spacing to icons as the panel
+ * narrows, and at every level each tab stays inside the strip.
+ */
+export const DensityFitsPanelWidth = {
+  play: async ({ canvasElement }) => {
+    const frame = within(canvasElement).getByTestId('frame')
+    const list = getTabList(canvasElement)
+
+    for (const [width, density] of [
+      [600, 'inline'],
+      [320, 'tight'],
+      [240, 'icon'],
+    ] as const) {
+      frame.style.width = `${width}px`
+      await waitFor(() => expect(list.dataset.density).toBe(density))
+
+      const listRight = list.getBoundingClientRect().right
+      for (const tab of list.querySelectorAll('[role="tab"]')) {
+        expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(listRight + 0.5)
+      }
+    }
+
+    // widening again restores the labels
+    frame.style.width = '900px'
+    await waitFor(() => expect(list.dataset.density).toBe('inline'))
+  },
+  render: () => <LeftPanelHarness doubleTabbed />,
 } satisfies Story
