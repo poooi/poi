@@ -73,8 +73,10 @@ export const useFitDensity = <T extends string>(
 
 /**
  * Blueprint only moves the selection indicator when the selected tab or the tab children
- * change, so a resized panel (splitter drag, window resize, density switch) leaves it under the
- * wrong tab. Re-place it whenever the strip or any tab changes size.
+ * change. The `Tabs` patch in `views/polyfills/blueprint-measurement.ts` already re-measures
+ * when the tab list resizes, but a density switch changes tab widths without resizing the
+ * list, leaving the indicator under the old box. Observe each tab as well; the observed set is
+ * rebuilt whenever `contentKey` changes, since that is when tabs come and go.
  */
 export const useTabIndicatorSync = (
   tabsRef: RefObject<Tabs | null>,
@@ -82,18 +84,23 @@ export const useTabIndicatorSync = (
   contentKey: string,
 ) => {
   useLayoutEffect(() => {
-    const list = frameRef.current?.querySelector<HTMLElement>(`.bp6-tab-list`)
-    if (!list) return
+    const tabElements = frameRef.current?.querySelectorAll<HTMLElement>(
+      '.bp6-tab-list [role="tab"]',
+    )
+    if (!tabElements?.length) return
 
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      // a hidden pane reports zero-sized boxes; re-measuring then would collapse the
+      // indicator, and the observer fires again with real sizes once the pane is shown
+      if (entries.every(({ contentRect }) => contentRect.width === 0 && contentRect.height === 0))
+        return
       const tabs = tabsRef.current
       if (tabs != null && 'moveSelectionIndicator' in tabs) {
         // @ts-expect-error moveSelectionIndicator is private; Blueprint has no public re-layout
         tabs.moveSelectionIndicator(false)
       }
     })
-    observer.observe(list)
-    list.querySelectorAll('[role="tab"]').forEach((tab) => observer.observe(tab))
+    tabElements.forEach((tab) => observer.observe(tab))
     return () => observer.disconnect()
   }, [tabsRef, frameRef, contentKey])
 }
