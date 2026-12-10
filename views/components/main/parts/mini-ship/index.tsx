@@ -80,18 +80,20 @@ export const MiniShip = ({ editable }: { editable?: boolean }) => {
   const fleetCount = useSelector((state: RootState) => state.info?.fleets?.length ?? 4)
   const activeFleetId = useSelector((state: RootState) => state.ui?.activeFleetId ?? 0)
 
-  const [prevFleetId, setPrevFleetId] = useState<number | null>(null)
+  const [lastFleetId, setLastFleetId] = useState<number | null>(null)
+  // With transitions off no deck transition ever ends to clear it, so ignore it outright
+  const prevFleetId = enableTransition ? lastFleetId : null
 
   useLayoutEffect(() => {
     return () => {
-      setPrevFleetId(activeFleetId)
+      setLastFleetId(activeFleetId)
     }
   }, [activeFleetId])
 
   const handleTransitionEnd = (i: number) =>
     requestAnimationFrame(() => {
       if (i === prevFleetId) {
-        setPrevFleetId(null)
+        setLastFleetId(null)
       }
     })
 
