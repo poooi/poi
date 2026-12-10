@@ -29,6 +29,9 @@ const openItemAsync = (dir: string, source?: string | null) => {
   })
 }
 
+// delay + duration of PoiControlTag's transition below
+const EXTEND_TRANSITION_MS = 200 + 300
+
 const PoiControlTag = styled(CustomTag)<{
   extend?: boolean
   onTransitionEnd?: (e: React.TransitionEvent<HTMLElement>) => void
@@ -244,6 +247,7 @@ export const PoiControl = () => {
   const [activeColumn, setActiveColumn] = useState<[string, string] | null>(null)
   const labelTimeoutRef = useRef(0)
   const editableTimeoutRef = useRef(0)
+  const extendTimeoutRef = useRef(0)
   const propsRef = useRef({ muted, editable, t })
   // eslint-disable-next-line react-hooks/refs
   propsRef.current = { muted, editable, t }
@@ -585,6 +589,7 @@ export const PoiControl = () => {
     }
     return () => {
       clearTimeout(labelTimeoutRef.current)
+      clearTimeout(extendTimeoutRef.current)
       unsubscribeConfigSet()
       if (process.platform === 'darwin') {
         ipcRenderer.removeListener('touchbar', touchbarListener)
@@ -703,6 +708,13 @@ export const PoiControl = () => {
           onClick={() => {
             setExtend((e) => !e)
             setTransition(true)
+            // toggling again inside the delay cancels the transition: transitioncancel fires
+            // instead of transitionend (and React 18 has no handler for it), so also reset on a timer
+            clearTimeout(extendTimeoutRef.current)
+            extendTimeoutRef.current = window.setTimeout(
+              () => setTransition(false),
+              EXTEND_TRANSITION_MS,
+            )
           }}
           minimal
         />
