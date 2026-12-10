@@ -9,6 +9,8 @@ import { styled } from 'styled-components'
 
 interface SectionProps {
   title?: ReactNode
+  /** Controls at the end of the caption line, such as a group-wide action. */
+  actions?: ReactNode
   children: ReactNode
   className?: string
 }
@@ -20,6 +22,14 @@ const SectionFrame = styled.section`
   break-inside: avoid;
 `
 
+const SectionHeader = styled.div`
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 24px;
+  margin: 0 2px 4px;
+`
+
 /** A small caption above the card instead of a heading inside it, so a group costs one line. */
 const SectionTitle = styled.h3.attrs({ className: Classes.TEXT_MUTED })`
   margin: 0 2px 4px;
@@ -28,6 +38,11 @@ const SectionTitle = styled.h3.attrs({ className: Classes.TEXT_MUTED })`
   line-height: 16px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+`
+
+const HeaderTitle = styled(SectionTitle)`
+  flex: 1;
+  margin: 0;
 `
 
 const SectionBody = styled(Card)`
@@ -50,9 +65,16 @@ const SectionBody = styled(Card)`
 `
 
 export const Section = forwardRef<HTMLElement, SectionProps>(
-  ({ title, children, className }, ref) => (
+  ({ title, actions, children, className }, ref) => (
     <SectionFrame ref={ref} className={className}>
-      {title && <SectionTitle>{title}</SectionTitle>}
+      {actions ? (
+        <SectionHeader>
+          <HeaderTitle>{title}</HeaderTitle>
+          {actions}
+        </SectionHeader>
+      ) : (
+        title && <SectionTitle>{title}</SectionTitle>
+      )}
       <SectionBody>{children}</SectionBody>
     </SectionFrame>
   ),

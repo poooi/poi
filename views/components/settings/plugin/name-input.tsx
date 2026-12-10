@@ -1,4 +1,4 @@
-import { FormGroup, ControlGroup, InputGroup, Button, Intent } from '@blueprintjs/core'
+import { Button, Classes, ControlGroup, InputGroup, Intent } from '@blueprintjs/core'
 import { trim, last } from 'lodash'
 import npa from 'npm-package-arg'
 import React, { useState } from 'react'
@@ -32,24 +32,32 @@ export const NameInput = ({ onInstall, status, npmWorking }: Props): React.React
 
   const validPackageName = validate(packageName)
 
+  const submit = () => {
+    if (validPackageName && status !== 1 && !npmWorking) onInstall(packageName)
+  }
+
   return (
-    <FormGroup label={t('Install directly from npm')}>
-      <ControlGroup fill>
-        <InputGroup
-          type="text"
-          value={packageName}
-          onChange={(e) => setPackageName(trim(e.target.value))}
-          disabled={status === 1 || npmWorking}
-          placeholder={t('Input plugin package name') + '...'}
-        />
-        <Button
-          intent={Intent.PRIMARY}
-          disabled={status === 1 || npmWorking || !validPackageName}
-          onClick={() => onInstall(packageName)}
-        >
-          {t('Install')}
-        </Button>
-      </ControlGroup>
-    </FormGroup>
+    <ControlGroup fill>
+      <InputGroup
+        type="text"
+        value={packageName}
+        onChange={(e) => setPackageName(trim(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submit()
+        }}
+        disabled={status === 1 || npmWorking}
+        placeholder={t('Input plugin package name') + '...'}
+        aria-label={t('Install directly from npm')}
+      />
+      <Button
+        className={Classes.FIXED}
+        intent={Intent.PRIMARY}
+        icon="download"
+        disabled={status === 1 || npmWorking || !validPackageName}
+        onClick={submit}
+      >
+        {t('Install')}
+      </Button>
+    </ControlGroup>
   )
 }
