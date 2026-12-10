@@ -31,7 +31,7 @@ const openItemAsync = (dir: string, source?: string | null) => {
 
 const PoiControlTag = styled(CustomTag)<{
   extend?: boolean
-  onTransitionEnd?: () => void
+  onTransitionEnd?: (e: React.TransitionEvent<HTMLElement>) => void
 }>`
   width: 0;
   transition: 0.3s 0.2s;
@@ -688,8 +688,14 @@ export const PoiControl = () => {
     handleRefreshGameDialog,
   ])
 
+  // transitionend bubbles: only the panel's own width transition ends the extend, not a
+  // child's (e.g. a button hover)
+  const handleTransitionEnd = (e: React.TransitionEvent<HTMLElement>) => {
+    if (e.target === e.currentTarget) setTransition(false)
+  }
+
   return (
-    <PoiControlTag tag="poi-control" extend={extend} onTransitionEnd={() => setTransition(false)}>
+    <PoiControlTag tag="poi-control" extend={extend} onTransitionEnd={handleTransitionEnd}>
       <PoiControlInner>{listItems}</PoiControlInner>
       <div>
         <Button
