@@ -165,18 +165,20 @@ const ShipView: FC = () => {
   )
   const width = useSelector(shipRowWidthSelector)
 
-  const [prevFleetId, setPrevFleetId] = useState<number | null>(null)
+  const [lastFleetId, setLastFleetId] = useState<number | null>(null)
+  // With transitions off no deck transition ever ends to clear it, so ignore it outright
+  const prevFleetId = enableTransition ? lastFleetId : null
 
   useLayoutEffect(() => {
     return () => {
-      setPrevFleetId(activeFleetId)
+      setLastFleetId(activeFleetId)
     }
   }, [activeFleetId])
 
   const handleTransitionEnd = (i: number) =>
     requestAnimationFrame(() => {
       if (i === prevFleetId) {
-        setPrevFleetId(null)
+        setLastFleetId(null)
       }
     })
 
@@ -243,7 +245,7 @@ const ShipView: FC = () => {
             {times(4).map((i) => (
               <ShipDeck
                 className="ship-deck"
-                onTransitionEnd={() => handleTransitionEnd(i)}
+                onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(i)}
                 key={i}
                 transition={enableTransition && (activeFleetId === i || prevFleetId === i)}
                 active={activeFleetId === i || prevFleetId === i}
@@ -255,7 +257,7 @@ const ShipView: FC = () => {
             ))}
             <ShipDeck
               className="ship-deck ship-lbac"
-              onTransitionEnd={() => handleTransitionEnd(4)}
+              onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(4)}
               key={4}
               transition={enableTransition && (activeFleetId === 4 || prevFleetId === 4)}
               active={activeFleetId === 4 || prevFleetId === 4}

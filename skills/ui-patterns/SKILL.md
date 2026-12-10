@@ -45,7 +45,12 @@ This avoids three problems at once:
 3. No `useEffect` flash — `useLayoutEffect` cleanup runs synchronously before paint.
 
 Pair it with a `handleTransitionEnd` callback that resets the value to `null` once the CSS
-transition finishes, removing the outgoing element from active rendering.
+transition finishes, removing the outgoing element from active rendering. Guard it with
+`e.target === e.currentTarget`: `transitionend` / `animationend` bubble, so a child's transition
+(e.g. ScrollShadow's box-shadow, a progress bar) would otherwise end the slide early.
+
+Promote sliding panes with `will-change` only while they move, and keep idle transforms 2D
+(`translateX`, not `translate3d`) so hidden panes don't each hold a GPU layer.
 
 ## backdrop-filter needs the external SVG filter
 

@@ -1,5 +1,5 @@
 import { compact } from 'lodash'
-import React, { useRef, useEffect, useState, useCallback } from 'react'
+import React, { useRef, useEffect, useState } from 'react'
 import { styled } from 'styled-components'
 
 interface ScrollShadowProps {
@@ -46,23 +46,8 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
   const [top, setTop] = useState(true)
   const [bottom, setBottom] = useState(true)
 
-  const handleIntersect = useCallback(
-    (type: 'top' | 'bottom') =>
-      ([entry]: IntersectionObserverEntry[]) => {
-        if (
-          (type === 'top' && top !== entry.isIntersecting) ||
-          (type === 'bottom' && bottom !== entry.isIntersecting)
-        ) {
-          if (type === 'top') {
-            setTop(entry.isIntersecting)
-          } else {
-            setBottom(entry.isIntersecting)
-          }
-        }
-      },
-    [top, bottom],
-  )
-
+  // Observers live for the component's lifetime; setState already skips unchanged values, so
+  // they need no current state and are not rebuilt each time a shadow toggles.
   useEffect(() => {
     if (!rootRef.current || !topSentinelRef.current || !bottomSentinelRef.current) {
       return
@@ -71,8 +56,11 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
     const options = {
       root: rootRef.current,
     }
-    const topObserver = new IntersectionObserver(handleIntersect('top'), options)
-    const bottomObserver = new IntersectionObserver(handleIntersect('bottom'), options)
+    const topObserver = new IntersectionObserver(([entry]) => setTop(entry.isIntersecting), options)
+    const bottomObserver = new IntersectionObserver(
+      ([entry]) => setBottom(entry.isIntersecting),
+      options,
+    )
 
     topObserver.observe(topSentinelRef.current)
     bottomObserver.observe(bottomSentinelRef.current)
@@ -81,7 +69,7 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
       topObserver.disconnect()
       bottomObserver.disconnect()
     }
-  }, [handleIntersect])
+  }, [])
 
   return (
     <Container className={className} $top={!top} $bottom={!bottom} ref={rootRef}>

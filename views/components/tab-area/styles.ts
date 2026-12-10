@@ -234,9 +234,13 @@ export const PluginContentWrapper = styled.div<{ $dimmed?: boolean; $noAnimation
   display: flex;
   flex-direction: column;
   transition: ${({ $noAnimation }) => ($noAnimation ? 'none' : 'opacity 0.2s ease')};
-  ${({ $dimmed }) =>
+  ${({ $dimmed, $noAnimation }) =>
     $dimmed &&
     css`
       opacity: 0;
+      /* once faded out, stop painting the plugin under the drawer; visibility flips at the
+         end of the fade, and back at once when the drawer closes */
+      visibility: hidden;
+      transition: ${$noAnimation ? 'none' : 'opacity 0.2s ease, visibility 0s 0.2s'};
     `}
 `
