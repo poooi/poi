@@ -15,6 +15,11 @@ const Frame = styled.div`
   width: 760px;
 `
 
+const NarrowFrame = styled.div`
+  width: 360px;
+  overflow: hidden;
+`
+
 const managerEnabledPlugin = createMockPlugin({
   author: 'poi team',
   displayName: 'Sortie Helper',
@@ -65,12 +70,14 @@ const getCard = (canvasElement: HTMLElement, index: number): HTMLElement => {
   return card
 }
 
-const getControlButton = (card: HTMLElement, index: number): HTMLElement => {
-  const button = card.querySelectorAll('.plugin-control button')[index]
-  expect(button).toBeInstanceOf(HTMLElement)
-  if (!(button instanceof HTMLElement)) throw new Error(`control button ${index} was not rendered`)
-  return button
+const getEnableSwitch = (card: HTMLElement): HTMLInputElement => {
+  const input = card.querySelector('.plugin-enable input')
+  if (!(input instanceof HTMLInputElement)) throw new Error('enable switch was not rendered')
+  return input
 }
+
+const installedNames = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('.plugin-list .plugin-name')].map((el) => el.textContent)
 
 const meta = {
   component: PluginConfig,
@@ -104,10 +111,15 @@ export const NameInputInstallStates = {
           }),
       )
 
-      const packageInput = canvas.getByPlaceholderText(
+      // The install form opens from the toolbar's Add button.
+      await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:plugin-add') }))
+      const panel = within(document.body)
+      await panel.findByPlaceholderText(`${i18next.t('setting:Input plugin package name')}...`)
+
+      const packageInput = panel.getByPlaceholderText(
         `${i18next.t('setting:Input plugin package name')}...`,
       )
-      const installButton = canvas.getByRole('button', { name: i18next.t('setting:Install') })
+      const installButton = panel.getByRole('button', { name: i18next.t('setting:Install') })
 
       // Idle: the empty package name does not enable Install.
       expect(packageInput).toBeEnabled()
@@ -123,7 +135,7 @@ export const NameInputInstallStates = {
       // package manager call is in flight.
       await userEvent.click(installButton)
       await waitFor(() =>
-        expect(canvas.getByText(`${i18next.t('setting:Installing')}...`)).toBeVisible(),
+        expect(panel.getByText(`${i18next.t('setting:Installing')}...`)).toBeVisible(),
       )
       expect(packageInput).toBeDisabled()
       expect(installButton).toBeDisabled()
@@ -132,7 +144,7 @@ export const NameInputInstallStates = {
       resolveInstall()
       await waitFor(() =>
         expect(
-          canvas.getByText(i18next.t('setting:Plugins are installed successfully')),
+          panel.getByText(i18next.t('setting:Plugins are installed successfully')),
         ).toBeVisible(),
       )
       expect(packageInput).toBeEnabled()
@@ -146,7 +158,7 @@ export const NameInputInstallStates = {
       await userEvent.type(packageInput, 'poi-plugin-broken-registry')
       await userEvent.click(installButton)
       await waitFor(() =>
-        expect(canvas.getByText(i18next.t('setting:InstallFailedMsg'))).toBeVisible(),
+        expect(panel.getByText(i18next.t('setting:InstallFailedMsg'))).toBeVisible(),
       )
       expect(installSpy).toHaveBeenLastCalledWith('poi-plugin-broken-registry')
       await waitFor(() => expect(packageInput).toBeEnabled())
@@ -171,46 +183,127 @@ export const FullPluginManagerPage = {
     const canvas = within(canvasElement)
 
     expect(canvas.getByRole('button', { name: i18next.t('setting:Check Update') })).toBeEnabled()
-    expect(canvas.getByRole('button', { name: i18next.t('setting:Update all') })).toBeDisabled()
-    expect(canvas.getByRole('button', { name: i18next.t('setting:Install all') })).toBeDisabled()
     expect(
-      canvas.getByPlaceholderText(`${i18next.t('setting:Input plugin package name')}...`),
+      canvas.getByRole('searchbox', { name: i18next.t('setting:plugin-filter-placeholder') }),
     ).toBeVisible()
+    // Adding a plugin and the plugin options open from the toolbar, above the list.
+    expect(canvas.getByRole('button', { name: i18next.t('setting:plugin-add') })).toBeVisible()
+    expect(canvas.getByRole('button', { name: i18next.t('setting:Plugin options') })).toBeVisible()
+    expect(canvasElement.querySelector('.install-plugin-by-name')).toBeNull()
 
-    const cards = canvasElement.querySelectorAll('.plugin-item')
-    expect(cards).toHaveLength(managerPlugins.length)
-    expect(canvas.getByText('Sortie Helper')).toBeVisible()
-    expect(canvas.getByText('Fleet Viewer')).toBeVisible()
-    expect(canvas.getByText('Quest Tracker')).toBeVisible()
-    expect(canvas.getByText('Legacy Viewer')).toBeVisible()
-    expect(canvas.getAllByText(/Available/)).toHaveLength(2)
-    expect(canvas.getByText(/1\.4\.0/)).toBeVisible()
+    // Two plugins have a newer version, so the banner offers Update all.
+    expect(
+      canvas.getByText(i18next.t('setting:plugin-updates-available', { count: 2 })),
+    ).toBeVisible()
+    expect(canvas.getByRole('button', { name: i18next.t('setting:Update all') })).toBeVisible()
+
+    expect(installedNames(canvasElement)).toEqual([
+      'Sortie Helper',
+      'Fleet Viewer',
+      'Quest Tracker',
+      'Legacy Viewer',
+    ])
 
     const disableSpy = spyOn(pluginManager, 'disablePlugin').mockResolvedValue(undefined)
     const enableSpy = spyOn(pluginManager, 'enablePlugin').mockResolvedValue(undefined)
 
     try {
-      await userEvent.click(getControlButton(getCard(canvasElement, 0), 0))
+      await userEvent.click(getEnableSwitch(getCard(canvasElement, 0)))
       await waitFor(() => expect(disableSpy).toHaveBeenCalledWith(managerEnabledPlugin))
 
-      await userEvent.click(getControlButton(getCard(canvasElement, 1), 0))
+      await userEvent.click(getEnableSwitch(getCard(canvasElement, 1)))
       await waitFor(() => expect(enableSpy).toHaveBeenCalledWith(managerDisabledPlugin))
     } finally {
       enableSpy.mockRestore()
       disableSpy.mockRestore()
     }
 
-    // The Advanced popover is part of the manager's toolbar, not a separate
-    // settings sub-panel.
-    await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:Advanced') }))
+    // The tools menu beside the filter holds the folder, npm search and repair actions.
+    await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:plugin-tools') }))
+    const menu = within(document.body)
+    // the popover fades in, so wait until it is fully shown
     await waitFor(() =>
       expect(
-        within(document.body).getByText(i18next.t('setting:Open plugin folder')),
+        menu.getByRole('menuitem', { name: i18next.t('setting:Open plugin folder') }),
       ).toBeVisible(),
     )
-    expect(within(document.body).getByText(i18next.t('setting:Search for plugins'))).toBeVisible()
-    expect(within(document.body).getByText(i18next.t('setting:Repair plugins'))).toBeVisible()
+    expect(
+      menu.getByRole('menuitem', { name: i18next.t('setting:Search for plugins') }),
+    ).toBeVisible()
+    expect(
+      menu.getByRole('menuitem', { name: i18next.t('setting:plugin-repair-ellipsis') }),
+    ).toBeVisible()
     await userEvent.keyboard('{Escape}')
+  },
+  render: () => (
+    <Frame>
+      <PluginConfig />
+    </Frame>
+  ),
+} satisfies Story
+
+/** The filter box and status chips narrow the installed list. */
+export const FilterInstalledPlugins = {
+  parameters: {
+    portState: createPresetPortState({
+      plugins: managerPlugins,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const filterBox = canvas.getByRole('searchbox', {
+      name: i18next.t('setting:plugin-filter-placeholder'),
+    })
+    const chip = (key: string) =>
+      canvas.getByRole('button', { name: new RegExp(`^${i18next.t(`setting:${key}`)}`) })
+
+    // Status chips count every installed plugin.
+    expect(chip('plugin-filter-all')).toHaveTextContent('4')
+    expect(chip('plugin-filter-enabled')).toHaveTextContent('2')
+    expect(chip('plugin-filter-disabled')).toHaveTextContent('1')
+    expect(chip('plugin-filter-updates')).toHaveTextContent('2')
+    expect(chip('plugin-filter-problems')).toHaveTextContent('1')
+
+    // Name, package and author all match, ignoring case.
+    await userEvent.type(filterBox, 'QUEST')
+    await waitFor(() => expect(installedNames(canvasElement)).toEqual(['Quest Tracker']))
+    expect(canvasElement.querySelector('.plugin-list mark')?.textContent).toBe('Quest')
+
+    await userEvent.clear(filterBox)
+    await userEvent.type(filterBox, 'fleet-viewer')
+    await waitFor(() => expect(installedNames(canvasElement)).toEqual(['Fleet Viewer']))
+
+    // A query that matches nothing offers npm search and a way back.
+    await userEvent.clear(filterBox)
+    await userEvent.type(filterBox, 'no such plugin')
+    await waitFor(() =>
+      expect(
+        canvas.getByText(i18next.t('setting:plugin-no-match', { query: 'no such plugin' })),
+      ).toBeVisible(),
+    )
+    expect(
+      canvas.getByRole('button', {
+        name: i18next.t('setting:plugin-search-npm-for', { query: 'no such plugin' }),
+      }),
+    ).toBeVisible()
+    await userEvent.click(
+      canvas.getByRole('button', { name: i18next.t('setting:plugin-clear-filter') }),
+    )
+    await waitFor(() => expect(installedNames(canvasElement)).toHaveLength(4))
+    expect(filterBox).toHaveValue('')
+
+    // Chips filter by status; the problem plugin is the one that needs a rollback.
+    await userEvent.click(chip('plugin-filter-problems'))
+    await waitFor(() => expect(installedNames(canvasElement)).toEqual(['Legacy Viewer']))
+    expect(chip('plugin-filter-problems')).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(chip('plugin-filter-updates'))
+    await waitFor(() =>
+      expect(installedNames(canvasElement)).toEqual(['Quest Tracker', 'Legacy Viewer']),
+    )
+
+    await userEvent.click(chip('plugin-filter-all'))
+    await waitFor(() => expect(installedNames(canvasElement)).toHaveLength(4))
   },
   render: () => (
     <Frame>
@@ -229,7 +322,7 @@ export const StartupUpdateInFlight = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const checkUpdate = canvas.getByRole('button', { name: i18next.t('setting:Check Update') })
-    const pluginControl = getControlButton(getCard(canvasElement, 0), 0)
+    const pluginControl = getEnableSwitch(getCard(canvasElement, 0))
 
     const checkSpy = spyOn(pluginManager, 'getOutdatedPlugins')
     let finishCheck!: () => void
@@ -243,7 +336,8 @@ export const StartupUpdateInFlight = {
     const pending = runStartupPluginUpdate()
     try {
       await waitFor(() => expect(checkUpdate).toBeDisabled())
-      expect(checkUpdate.querySelector('.fa-spin')).not.toBeNull()
+      expect(checkUpdate.querySelector('.bp6-spinner')).not.toBeNull()
+      expect(canvas.getByText(i18next.t('setting:plugin-startup-updating'))).toBeVisible()
       expect(pluginControl).toBeDisabled()
     } finally {
       finishCheck()
@@ -253,10 +347,33 @@ export const StartupUpdateInFlight = {
 
     await waitFor(() => expect(checkUpdate).toBeEnabled())
     expect(pluginControl).toBeEnabled()
+    expect(canvas.queryByText(i18next.t('setting:plugin-startup-updating'))).toBeNull()
   },
   render: () => (
     <Frame>
       <PluginConfig />
     </Frame>
+  ),
+} satisfies Story
+
+/** The page in the narrowest settings panel poi allows. */
+export const NarrowPanel = {
+  parameters: {
+    portState: createPresetPortState({
+      plugins: managerPlugins,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const frame = canvasElement.querySelector('[data-testid="narrow-frame"]')
+    if (!(frame instanceof HTMLElement)) throw new Error('frame was not rendered')
+    // Nothing may push the page wider than the panel.
+    await waitFor(() => expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth))
+    const label = canvasElement.querySelector('.plugin-toolbar-label')
+    expect(label instanceof HTMLElement && getComputedStyle(label).display).toBe('none')
+  },
+  render: () => (
+    <NarrowFrame data-testid="narrow-frame">
+      <PluginConfig />
+    </NarrowFrame>
   ),
 } satisfies Story

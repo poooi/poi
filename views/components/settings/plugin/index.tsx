@@ -1,53 +1,89 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import {
-  Callout,
-  Intent,
-  Button,
-  ButtonGroup,
-  Popover,
-  Menu,
-  Position,
-  MenuItem,
-} from '@blueprintjs/core'
+import { Button, Callout, Classes, Intent } from '@blueprintjs/core'
 import { shell } from 'electron'
-import { join } from 'path'
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import FontAwesome from 'react-fontawesome'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
-import { PLUGIN_PATH } from 'views/env'
 import { toggleModal } from 'views/env-parts/modal'
 import {
   isStartupPluginUpdateRunning,
   subscribeStartupPluginUpdate,
 } from 'views/services/plugin-auto-update'
 import pluginManager, { type Plugin } from 'views/services/plugin-manager'
-import { bundlePluginMetaToPlugin } from 'views/services/plugin-manager/utils'
+import { getPluginDisplayText } from 'views/services/plugin-manager/display'
 import { describeError, summarizeFailures } from 'views/services/plugin-update-errors'
 
 import { Section, SettingsPage } from '../components/section'
+import { RowDescription } from '../components/setting-row'
 import { NameInput } from './name-input'
+import {
+  canUpdatePlugin,
+  countPluginFilters,
+  matchesPluginFilter,
+  matchesPluginQuery,
+  type PluginFilter,
+} from './plugin-filter'
 import { PluginItem } from './plugin-item'
 import { PluginOptions } from './plugin-options'
+import { PluginToolbar } from './plugin-toolbar'
+import { getRecommendedTexts, RecommendedItem } from './recommended-item'
 
-const AdvancePopover = styled(Popover)`
-  flex: 1 1 auto;
+/** Banners and the toolbar sit between groups, so they take a group's bottom margin. */
+const Banner = styled(Callout)`
+  margin-bottom: 12px;
 `
 
-const SettingButton = styled(Button)`
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+const BannerBody = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
 `
 
-const AdvanceButton = styled(SettingButton)`
-  width: 100%;
+const ToolbarFrame = styled.div`
+  margin-bottom: 12px;
 `
+
+const AddPanelBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`
+
+const EmptyState = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+`
+
+const EmptyActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+`
+
+const npmSearchUrl = (query: string) =>
+  `https://www.npmjs.com/search?q=${encodeURIComponent(`poi-plugin ${query}`.trim())}`
 
 export const PluginConfig = (): React.ReactElement => {
-  const { t } = useTranslation(['setting', 'others'])
+  const { t, i18n } = useTranslation(['setting', 'others'])
 
   const plugins = useSelector((state: RootState) => state.plugins)
   // A startup auto-update may already be running when this page is opened.
@@ -63,6 +99,8 @@ export const PluginConfig = (): React.ReactElement => {
   const [installingPluginNames, setInstallingPluginNames] = useState<string[]>([])
   const [updatingAll, setUpdatingAll] = useState(false)
   const [manuallyInstallStatus, setManuallyInstallStatus] = useState(0)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<PluginFilter>('all')
 
   const checkingUpdateBusy = checkingUpdate || startupUpdateRunning
   const npmWorkingBusy = npmWorking || startupUpdateRunning
@@ -217,7 +255,7 @@ export const PluginConfig = (): React.ReactElement => {
     try {
       const installedPlugins = pluginManager.getInstalledPlugins()
       for (const plugin of installedPlugins) {
-        if (!plugin.isOutdated) continue
+        if (!canUpdatePlugin(plugin)) continue
         try {
           await updatePlugin(plugin)
         } catch (error) {
@@ -262,10 +300,57 @@ export const PluginConfig = (): React.ReactElement => {
     [reportFailure],
   )
 
-  const uninstalledPluginSettings = pluginManager.getUninstalledPluginSettings()
+  const confirmRemove = useCallback(
+    (plugin: Plugin) => {
+      toggleModal(
+        t('plugin-remove-title', { name: getPluginDisplayText(plugin) }),
+        t('plugin-remove-confirmation'),
+        [{ name: t('Remove'), func: () => void handleRemove(plugin), intent: Intent.DANGER }],
+      )
+    },
+    [t, handleRemove],
+  )
 
-  const updateStatusFAname = updatingAll ? 'spinner' : 'cloud-download'
-  const installStatusFAname = installingAll ? 'spinner' : 'download'
+  const uninstalledPluginSettings = pluginManager.getUninstalledPluginSettings()
+  const uninstalledNames = Object.keys(uninstalledPluginSettings)
+
+  const entries = useMemo(
+    () => plugins.map((plugin) => ({ plugin, status: pluginManager.getStatusOfPlugin(plugin) })),
+    [plugins],
+  )
+  const counts = useMemo(() => countPluginFilters(entries), [entries])
+  const shownPlugins = entries
+    .filter(
+      ({ plugin, status }) =>
+        matchesPluginFilter(plugin, status, filter) &&
+        matchesPluginQuery(
+          [
+            getPluginDisplayText(plugin),
+            plugin.name,
+            plugin.packageName,
+            plugin.author,
+            typeof plugin.description === 'string' ? plugin.description : undefined,
+          ],
+          query,
+        ),
+    )
+    .map(({ plugin }) => plugin)
+  const shownRecommended =
+    filter === 'all'
+      ? uninstalledNames.filter((name) =>
+          matchesPluginQuery(
+            getRecommendedTexts(uninstalledPluginSettings[name], name, i18n.language),
+            query,
+          ),
+        )
+      : []
+  const outdatedPlugins = plugins.filter(canUpdatePlugin)
+  const filtering = query.trim() !== '' || filter !== 'all'
+
+  const clearFilter = () => {
+    setQuery('')
+    setFilter('all')
+  }
 
   let installStatusIntent: Intent
   let installStatusText: React.ReactNode
@@ -287,117 +372,201 @@ export const PluginConfig = (): React.ReactElement => {
       installStatusText = ''
   }
 
+  let installedBody: React.ReactNode
+  if (shownPlugins.length > 0) {
+    installedBody = shownPlugins.map((plugin) => (
+      <PluginItem
+        key={plugin.id}
+        plugin={plugin}
+        query={query}
+        npmWorking={npmWorkingBusy}
+        onUpdate={() => {
+          void handleUpdate(plugin)
+        }}
+        onEnable={async () => {
+          switch (pluginManager.getStatusOfPlugin(plugin)) {
+            case pluginManager.DISABLED:
+              await pluginManager.enablePlugin(plugin)
+              break
+            case pluginManager.VALID:
+              await pluginManager.disablePlugin(plugin)
+              break
+          }
+        }}
+        onRemove={() => confirmRemove(plugin)}
+        onReload={() => pluginManager.reloadPlugin(plugin)}
+      />
+    ))
+  } else if (!filtering) {
+    installedBody = (
+      <EmptyState className="plugin-list-empty">
+        <div>{t('setting:No plugin found')}</div>
+      </EmptyState>
+    )
+  } else {
+    const text = query.trim()
+    installedBody = (
+      <EmptyState className="plugin-list-empty">
+        <div>
+          {text
+            ? t('setting:plugin-no-match', { query: text })
+            : t('setting:plugin-no-match-filter')}
+        </div>
+        {text && filter === 'all' && shownRecommended.length === 0 && (
+          <RowDescription>{t('setting:plugin-no-match-hint')}</RowDescription>
+        )}
+        <EmptyActions>
+          {text && (
+            <Button
+              size="small"
+              variant="outlined"
+              intent={Intent.PRIMARY}
+              icon="share"
+              onClick={() => void shell.openExternal(npmSearchUrl(text))}
+            >
+              {t('setting:plugin-search-npm-for', { query: text })}
+            </Button>
+          )}
+          <Button size="small" onClick={clearFilter}>
+            {t('setting:plugin-clear-filter')}
+          </Button>
+        </EmptyActions>
+      </EmptyState>
+    )
+  }
+
+  const addPanel = (
+    <AddPanelBody className="install-plugin-by-name">
+      <NameInput
+        onInstall={handleInstallByName}
+        status={manuallyInstallStatus}
+        npmWorking={npmWorkingBusy}
+      />
+      {manuallyInstallStatus > 0 && (
+        <Callout intent={installStatusIntent}>{installStatusText}</Callout>
+      )}
+      <RowDescription>
+        {t('setting:plugin-add-hint')}{' '}
+        <a
+          href="https://www.npmjs.com/search?q=poi-plugin"
+          onClick={(e) => {
+            e.preventDefault()
+            void shell.openExternal('https://www.npmjs.com/search?q=poi-plugin')
+          }}
+        >
+          {t('setting:Search for plugins')}
+        </a>
+      </RowDescription>
+    </AddPanelBody>
+  )
+
   return (
     <SettingsPage columns={false}>
       {window.isSafeMode && (
-        <Callout intent={Intent.WARNING}>
+        <Banner intent={Intent.WARNING} icon="warning-sign">
           {t('setting:poi is running in safe mode, plugins are not enabled automatically')}
-        </Callout>
+        </Banner>
       )}
-      <PluginOptions />
-      <Section>
-        <div className="plugin-manage-control">
-          <ButtonGroup fill>
-            <SettingButton onClick={checkUpdate} disabled={checkingUpdateBusy}>
-              <FontAwesome name="refresh" spin={checkingUpdateBusy} />
-              <span> {t('setting:Check Update')}</span>
-            </SettingButton>
-            <SettingButton
-              onClick={handleUpdateAll}
+      {startupUpdateRunning && (
+        <Banner intent={Intent.PRIMARY} icon="refresh" className="plugin-startup-update">
+          {t('setting:plugin-startup-updating')}
+        </Banner>
+      )}
+      <ToolbarFrame>
+        <PluginToolbar
+          query={query}
+          onQueryChange={setQuery}
+          filter={filter}
+          onFilterChange={setFilter}
+          counts={counts}
+          shown={shownPlugins.length}
+          checking={checkingUpdateBusy}
+          checkDisabled={checkingUpdateBusy}
+          onCheckUpdate={() => void checkUpdate()}
+          onRepair={handleGracefulRepair}
+          addPanel={addPanel}
+          optionsPanel={<PluginOptions />}
+        />
+      </ToolbarFrame>
+      {outdatedPlugins.length > 0 && (
+        <Banner intent={Intent.PRIMARY} icon="cloud-download" className="plugin-update-banner">
+          <BannerBody>
+            <div>
+              <strong>
+                {t('setting:plugin-updates-available', { count: outdatedPlugins.length })}
+              </strong>
+              <div className={Classes.TEXT_SMALL}>
+                {outdatedPlugins
+                  .map((plugin) => `${getPluginDisplayText(plugin)} ${plugin.latestVersion}`)
+                  .join(' · ')}
+              </div>
+            </div>
+            <Button
+              intent={Intent.PRIMARY}
+              size="small"
+              loading={updatingAll}
               disabled={npmWorkingBusy || checkingUpdateBusy || !pluginManager.getUpdateStatus()}
+              onClick={() => void handleUpdateAll()}
             >
-              <FontAwesome name={updateStatusFAname} pulse={updatingAll} />
-              <span> {t('setting:Update all')}</span>
-            </SettingButton>
-            <SettingButton
-              onClick={handleInstallAll}
-              disabled={npmWorkingBusy || Object.keys(uninstalledPluginSettings).length === 0}
-            >
-              <FontAwesome name={installStatusFAname} pulse={installingAll} />
-              <span> {t('setting:Install all')}</span>
-            </SettingButton>
-            <AdvancePopover
-              position={Position.BOTTOM}
-              targetTagName="div"
-              content={
-                <Menu>
-                  <MenuItem
-                    text={t('setting:Open plugin folder')}
-                    onClick={() => shell.openPath(join(PLUGIN_PATH, 'node_modules'))}
-                  />
-                  <MenuItem
-                    text={t('setting:Search for plugins')}
-                    onClick={(e) => {
-                      shell.openExternal('https://www.npmjs.com/search?q=poi-plugin')
-                      e.preventDefault()
-                    }}
-                  />
-                  <MenuItem text={t('setting:Repair plugins')} onClick={handleGracefulRepair} />
-                </Menu>
-              }
-            >
-              <AdvanceButton>
-                <FontAwesome name="gear" />
-                <span> {t('setting:Advanced')}</span>
-              </AdvanceButton>
-            </AdvancePopover>
-          </ButtonGroup>
-        </div>
+              {t('setting:Update all')}
+            </Button>
+          </BannerBody>
+        </Banner>
+      )}
 
-        <div className="install-plugin-by-name">
-          {manuallyInstallStatus > 0 && (
-            <Callout intent={installStatusIntent}>{installStatusText}</Callout>
-          )}
-          <NameInput
-            onInstall={handleInstallByName}
-            status={manuallyInstallStatus}
-            npmWorking={npmWorkingBusy}
-          />
-        </div>
+      <Section
+        title={t('setting:plugin-installed')}
+        className="plugin-list"
+        actions={
+          counts.problems > 0 && (
+            <Button
+              size="small"
+              variant="minimal"
+              icon="wrench"
+              disabled={npmWorkingBusy}
+              onClick={handleGracefulRepair}
+            >
+              {t('setting:plugin-repair-ellipsis')}
+            </Button>
+          )
+        }
+      >
+        {installedBody}
       </Section>
 
-      <div className="plugin-list">
-        {plugins.map((plugin) => (
-          <PluginItem
-            key={plugin.id}
-            plugin={plugin}
-            npmWorking={npmWorkingBusy}
-            onUpdate={() => {
-              void handleUpdate(plugin)
-            }}
-            onEnable={async () => {
-              switch (pluginManager.getStatusOfPlugin(plugin)) {
-                case pluginManager.DISABLED:
-                  await pluginManager.enablePlugin(plugin)
-                  break
-                case pluginManager.VALID:
-                  await pluginManager.disablePlugin(plugin)
-                  break
-              }
-            }}
-            onRemove={() => {
-              void handleRemove(plugin)
-            }}
-            onReload={() => pluginManager.reloadPlugin(plugin)}
-          />
-        ))}
-        {Object.keys(uninstalledPluginSettings).map((name) => {
-          const bundlePlugin = uninstalledPluginSettings[name]
-          const plugin = bundlePluginMetaToPlugin(bundlePlugin, name)
-          return (
-            <PluginItem
-              installable
+      {shownRecommended.length > 0 && (
+        <Section
+          title={t('setting:plugin-recommended')}
+          className="plugin-recommended-list"
+          actions={
+            !filtering && (
+              <Button
+                size="small"
+                icon="download"
+                loading={installingAll}
+                disabled={npmWorkingBusy}
+                onClick={handleInstallAll}
+              >
+                {t('setting:Install all')}
+              </Button>
+            )
+          }
+        >
+          {shownRecommended.map((name) => (
+            <RecommendedItem
               key={name}
-              plugin={plugin}
+              meta={uninstalledPluginSettings[name]}
+              packageName={name}
+              query={query}
               npmWorking={npmWorkingBusy}
               installing={installingPluginNames.includes(name)}
               onInstall={() => {
                 void handleInstallByName(name)
               }}
             />
-          )
-        })}
-      </div>
+          ))}
+        </Section>
+      )}
     </SettingsPage>
   )
 }

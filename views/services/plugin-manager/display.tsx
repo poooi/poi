@@ -31,3 +31,13 @@ export function getPluginDisplayName(
     </>
   )
 }
+
+/** The plugin's name as plain text, for filtering and labels. */
+export function getPluginDisplayText(
+  plugin: Partial<Pick<Plugin, 'name' | 'displayName'>>,
+): string {
+  if (hasOwn(plugin, 'displayName') && typeof plugin.displayName === 'string') {
+    return plugin.displayName
+  }
+  return plugin.name ?? ''
+}

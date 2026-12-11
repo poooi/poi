@@ -138,6 +138,13 @@ export const getPluginDisplayIcon = (plugin: Partial<Pick<Plugin, 'displayIcon'>
 export const getPluginDisplayName = (plugin: Partial<Pick<Plugin, 'displayName' | 'name'>>) =>
   plugin.displayName ?? plugin.name
 
+/** `views/services/plugin-manager/display` */
+export const getPluginDisplayText = (plugin: Partial<Pick<Plugin, 'displayName' | 'name'>>) =>
+  typeof plugin.displayName === 'string' ? plugin.displayName : (plugin.name ?? '')
+
+/** `views/services/plugin-manager/status` */
+export { BROKEN, DISABLED, NEEDUPDATE, VALID }
+
 /** `views/services/plugin-manager/record`: keep mock plugins as they are. */
 export const toPluginRecord = (plugin: Plugin): Plugin => plugin
 

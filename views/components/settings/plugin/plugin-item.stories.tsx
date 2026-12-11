@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { BundlePluginMeta } from 'views/services/plugin-manager/types'
 
 import React, { useState } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -9,6 +10,7 @@ import pluginManager from 'views/services/plugin-manager'
 
 import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
 import { PluginItem } from './plugin-item'
+import { RecommendedItem } from './recommended-item'
 
 const Stack = styled.div`
   display: flex;
@@ -65,13 +67,26 @@ const belowMinimumPlugin = createMockPlugin({
   version: '0.0.0-alpha.1',
 })
 
-const installablePlugin = createMockPlugin({
+const recommendedMeta: BundlePluginMeta = {
   author: 'poi team',
-  displayName: 'New Plugin',
-  id: 'new-plugin',
-  state: 'not-installed',
-  packageName: 'poi-plugin-new',
-})
+  description: {
+    'en-US': 'Shows the next map node before you advance.',
+    'ja-JP': 'Shows the next map node before you advance.',
+    'ko-KR': 'Shows the next map node before you advance.',
+    'zh-CN': 'Shows the next map node before you advance.',
+    'zh-TW': 'Shows the next map node before you advance.',
+  },
+  icon: 'fa/compass',
+  link: 'https://github.com/poooi',
+  name: {
+    'en-US': 'New Plugin',
+    'ja-JP': 'New Plugin',
+    'ko-KR': 'New Plugin',
+    'zh-CN': 'New Plugin',
+    'zh-TW': 'New Plugin',
+  },
+  version: '1.0.0',
+}
 
 /**
  * A plugin can expose several settings rows at once: window mode, auto-switch,
@@ -89,9 +104,8 @@ const configurablePlugin = createMockPlugin({
 })
 
 /**
- * Production has no separate "needs restart" plugin status. A plugin that is
- * newer than the main process supports (or otherwise needs a rollback) is
- * reported as BROKEN and offers Reload, the closest production action.
+ * A plugin newer than this poi supports is `incompatible`: its `latestVersion` names the version
+ * to roll back to, which the row offers to install; Reload stays in the row menu.
  */
 const rollbackPlugin = createMockPlugin({
   author: 'poi team',
@@ -125,9 +139,9 @@ const PluginItemHarness = () => {
         onUpdate={() => setLastAction('update:quest-tracker')}
       />
       <PluginItem plugin={brokenPlugin} onReload={() => setLastAction('reload:damage-report')} />
-      <PluginItem
-        installable
-        plugin={installablePlugin}
+      <RecommendedItem
+        meta={recommendedMeta}
+        packageName="poi-plugin-new"
         onInstall={() => setLastAction('install:new-plugin')}
       />
       <output data-testid="last-action">{lastAction}</output>
@@ -149,15 +163,30 @@ const getCard = (canvasElement: HTMLElement, index: number): HTMLElement => {
   return card
 }
 
-const getControlButton = (card: HTMLElement, index: number): HTMLElement => {
-  const button = card.querySelectorAll('.plugin-control button')[index]
-  expect(button).toBeInstanceOf(HTMLElement)
-  if (!(button instanceof HTMLElement)) throw new Error(`control button ${index} was not rendered`)
-  return button
+const getEnableSwitch = (card: HTMLElement): HTMLInputElement => {
+  const input = card.querySelector('.plugin-enable input')
+  if (!(input instanceof HTMLInputElement)) throw new Error('enable switch was not rendered')
+  return input
 }
 
-const clickControl = async (card: HTMLElement, index: number) => {
-  await userEvent.click(getControlButton(card, index))
+/** Opens a row's ⋯ menu and clicks the item with this text. */
+const clickMenuItem = async (card: HTMLElement, text: string) => {
+  const trigger = card.querySelector('.plugin-menu')
+  if (!(trigger instanceof HTMLElement)) throw new Error('row menu was not rendered')
+  await userEvent.click(trigger)
+  const item = await within(document.body).findByRole('menuitem', { name: text })
+  await userEvent.click(item)
+}
+
+/** Opens a row's ⋯ menu, reads its item labels, then closes it again. */
+const readMenuItems = async (card: HTMLElement) => {
+  const trigger = card.querySelector('.plugin-menu')
+  if (!(trigger instanceof HTMLElement)) throw new Error('row menu was not rendered')
+  await userEvent.click(trigger)
+  const items = await within(document.body).findAllByRole('menuitem')
+  const names = items.map((item) => item.textContent ?? '')
+  await userEvent.keyboard('{Escape}')
+  return names
 }
 
 const meta = {
@@ -174,46 +203,39 @@ type Story = StoryObj<typeof meta>
 export const PluginStates = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    const lastAction = () => canvas.getByTestId('last-action').textContent
 
-    expect(canvas.getAllByText('Sortie Helper')[0]).toBeVisible()
-    expect(canvas.getByText(/Available/)).toBeVisible()
-    expect(canvas.queryByText(i18next.t('setting:Outdated'))).toBeNull()
-    expect(canvas.queryByText(i18next.t('setting:Reload'))).toBeNull()
+    expect(canvas.getByText('Sortie Helper')).toBeVisible()
+    expect(canvas.getByText(i18next.t('setting:plugin-status-disabled'))).toBeVisible()
+    expect(canvas.getByText(i18next.t('setting:plugin-status-broken'))).toBeVisible()
 
-    await clickControl(getCard(canvasElement, 0), 0)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('enable:sortie-helper'),
+    await userEvent.click(getEnableSwitch(getCard(canvasElement, 0)))
+    await waitFor(() => expect(lastAction()).toBe('enable:sortie-helper'))
+
+    await clickMenuItem(getCard(canvasElement, 0), i18next.t('setting:plugin-remove-ellipsis'))
+    await waitFor(() => expect(lastAction()).toBe('remove:sortie-helper'))
+
+    await userEvent.click(getEnableSwitch(getCard(canvasElement, 1)))
+    await waitFor(() => expect(lastAction()).toBe('enable:fleet-viewer'))
+
+    // A broken plugin cannot be switched; its fix is the Reload button in the row.
+    expect(getEnableSwitch(getCard(canvasElement, 3))).toBeDisabled()
+    await userEvent.click(
+      within(getCard(canvasElement, 3)).getByRole('button', { name: i18next.t('setting:Reload') }),
     )
+    await waitFor(() => expect(lastAction()).toBe('reload:damage-report'))
 
-    await clickControl(getCard(canvasElement, 0), 1)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('remove:sortie-helper'),
+    await userEvent.click(
+      within(getCard(canvasElement, 4)).getByRole('button', {
+        name: i18next.t('setting:plugin-install-name', { name: 'New Plugin' }),
+      }),
     )
+    await waitFor(() => expect(lastAction()).toBe('install:new-plugin'))
 
-    await clickControl(getCard(canvasElement, 1), 0)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('enable:fleet-viewer'),
+    await userEvent.click(
+      within(getCard(canvasElement, 2)).getByRole('button', { name: /2\.1\.0/ }),
     )
-
-    await clickControl(getCard(canvasElement, 3), 0)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('reload:damage-report'),
-    )
-
-    await clickControl(getCard(canvasElement, 4), 0)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('install:new-plugin'),
-    )
-
-    const updateButton = getCard(canvasElement, 2)
-      .querySelectorAll('.plugin-meta .bp6-button')
-      .item(2)
-    expect(updateButton).toBeInstanceOf(HTMLElement)
-    if (!(updateButton instanceof HTMLElement)) return
-    await userEvent.click(updateButton)
-    await waitFor(() =>
-      expect(canvas.getByTestId('last-action').textContent).toBe('update:quest-tracker'),
-    )
+    await waitFor(() => expect(lastAction()).toBe('update:quest-tracker'))
   },
   render: () => <PluginItemHarness />,
 } satisfies Story
@@ -227,26 +249,27 @@ export const PluginItemEnabled = {
     expect(canvas.getByText('Windowed Plugin')).toBeVisible()
     expect(canvas.getByText('Windowed plugin settings')).not.toBeVisible()
 
-    // The first control is the settings gear. Opening it reveals the item's
-    // config-backed rows.
-    await clickControl(card, 0)
-    const windowMode = await within(card).findByRole('checkbox', {
-      name: i18next.t('setting:Open plugin in new window'),
-    })
-    const autoSwitch = within(card).getByRole('checkbox', {
-      name: i18next.t('setting:Enable auto switch'),
-    })
-    const background = within(card).getByRole('checkbox', {
-      name: i18next.t(
-        'setting:Keep plugin process running in background (re-enable to apply changes)',
-      ),
-    })
+    // A healthy row has no fix to offer: Reload stays in the ⋯ menu, not the row.
+    expect(card.querySelector('.plugin-row-action')).toBeNull()
+    expect(await readMenuItems(card)).toContain(i18next.t('setting:Reload'))
 
+    // The name opens the row's details: the config-backed switches, then the plugin's own
+    // settings.
+    const toggle = card.querySelector('.plugin-name-toggle')
+    if (!(toggle instanceof HTMLElement)) throw new Error('name toggle was not rendered')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'))
     await waitFor(() => expect(within(card).getByText('Windowed plugin settings')).toBeVisible())
+
+    const windowMode = within(card).getByLabelText(i18next.t('setting:Open plugin in new window'))
+    const autoSwitch = within(card).getByLabelText(i18next.t('setting:Enable auto switch'))
+    const background = within(card).getByLabelText(
+      i18next.t('setting:Keep plugin process running in background (re-enable to apply changes)'),
+    )
     expect(windowMode).not.toBeChecked()
     expect(autoSwitch).toBeChecked()
     expect(background).toBeChecked()
-    expect(within(card).getByText('Windowed plugin settings')).toBeVisible()
 
     await userEvent.click(windowMode)
     await waitFor(() => expect(getStore('config.poi.plugin.windowmode.windowed-plugin')).toBe(true))
@@ -259,12 +282,9 @@ export const PluginItemEnabled = {
       expect(getStore('config.poi.plugin.background.windowed-plugin')).toBe(false),
     )
 
-    const disableButton = getControlButton(card, 1)
-    await userEvent.hover(disableButton)
-    await waitFor(() =>
-      expect(within(document.body).getByText(i18next.t('setting:Disable'))).toBeVisible(),
-    )
-    await userEvent.click(disableButton)
+    const enable = getEnableSwitch(card)
+    expect(enable).toBeChecked()
+    await userEvent.click(enable)
     await waitFor(() => expect(enabledToggle).toHaveBeenCalledOnce())
   },
   render: () => (
@@ -282,20 +302,15 @@ export const PluginItemDisabled = {
     const card = getCard(canvasElement, 0)
 
     expect(canvas.getByText('Fleet Viewer')).toBeVisible()
-    const enableButton = getControlButton(card, 0)
-    await userEvent.hover(enableButton)
-    await waitFor(() =>
-      expect(within(document.body).getByText(i18next.t('setting:Enable'))).toBeVisible(),
-    )
-    await userEvent.click(enableButton)
+    const enable = getEnableSwitch(card)
+    expect(enable).not.toBeChecked()
+    await userEvent.click(enable)
     await waitFor(() => expect(disabledToggle).toHaveBeenCalledOnce())
 
-    const removeButton = getControlButton(card, 1)
-    await userEvent.hover(removeButton)
-    await waitFor(() =>
-      expect(within(document.body).getByText(i18next.t('setting:Remove'))).toBeVisible(),
-    )
-    await userEvent.click(removeButton)
+    // A switched-off plugin offers no Reload, which would turn it back on.
+    expect(await readMenuItems(card)).not.toContain(i18next.t('setting:Reload'))
+
+    await clickMenuItem(card, i18next.t('setting:plugin-remove-ellipsis'))
     await waitFor(() => expect(disabledRemove).toHaveBeenCalledOnce())
   },
   render: () => (
@@ -313,11 +328,8 @@ export const PluginItemUpdateAvailable = {
 
     expect(canvas.getByText('Quest Tracker')).toBeVisible()
     expect(canvas.getByText('2.0.0')).toBeVisible()
-    const updateButton = card.querySelectorAll('.plugin-meta .bp6-button').item(2)
-    expect(updateButton).toBeInstanceOf(HTMLElement)
-    if (!(updateButton instanceof HTMLElement)) throw new Error('update button not rendered')
-    expect(updateButton.textContent).toContain(i18next.t('setting:Available'))
-    expect(updateButton.textContent).toContain('2.1.0')
+    const updateButton = within(card).getByRole('button', { name: /2\.1\.0/ })
+    expect(updateButton.textContent).toContain(i18next.t('setting:Update'))
     expect(updateButton).toBeEnabled()
 
     await userEvent.click(updateButton)
@@ -341,14 +353,14 @@ export const PluginItemBelowMinimum = {
 
     expect(canvas.getByText('Outdated Recorder')).toBeVisible()
     expect(canvas.getByText('0.0.0-alpha.1')).toBeVisible()
+    expect(canvas.getByText(i18next.t('setting:plugin-status-needs-update'))).toBeVisible()
     // This is a support-floor failure, not an available update.
-    expect(canvas.queryByText(/Available/)).toBeNull()
+    expect(within(card).queryByRole('button', { name: i18next.t('setting:Update') })).toBeNull()
 
-    // NEEDUPDATE renders the Outdated toggle and disables it, so the enable
-    // callback must not fire even if the control receives a click.
-    const outdatedToggle = getControlButton(card, 0)
-    expect(outdatedToggle).toBeDisabled()
-    await userEvent.click(outdatedToggle)
+    // NEEDUPDATE cannot be switched, so the enable callback must not fire.
+    const enable = getEnableSwitch(card)
+    expect(enable).toBeDisabled()
+    await userEvent.click(enable)
     expect(belowMinimumToggle).not.toHaveBeenCalled()
   },
   render: () => (
@@ -358,27 +370,43 @@ export const PluginItemBelowMinimum = {
   ),
 } satisfies Story
 
-export const PluginItemNeedRestart = {
+export const PluginItemNeedRollback = {
   play: async ({ canvasElement }) => {
     reloadRequested.mockClear()
+    updateRequested.mockClear()
     const canvas = within(canvasElement)
     const card = getCard(canvasElement, 0)
 
     expect(canvas.getByText('Legacy Viewer')).toBeVisible()
     expect(canvas.getByText('2.0.0')).toBeVisible()
-    expect(canvas.getByText(/1\.4\.0/)).toBeVisible()
+    expect(canvas.getByText(i18next.t('setting:plugin-status-incompatible'))).toBeVisible()
 
-    const reloadButton = getControlButton(card, 0)
-    await userEvent.hover(reloadButton)
-    await waitFor(() =>
-      expect(within(document.body).getByText(i18next.t('setting:Reload'))).toBeVisible(),
-    )
-    await userEvent.click(reloadButton)
-    await waitFor(() => expect(reloadRequested).toHaveBeenCalledOnce())
+    const rollback = within(card).getByRole('button', { name: /1\.4\.0/ })
+    expect(rollback.textContent).toContain(i18next.t('setting:Install'))
+    await userEvent.click(rollback)
+    await waitFor(() => expect(updateRequested).toHaveBeenCalledOnce())
+
+    // Reload would enable the plugin and save that, past a switch that refuses to turn it on.
+    const items = await readMenuItems(card)
+    expect(items).toContain(i18next.t('setting:plugin-remove-ellipsis'))
+    expect(items).not.toContain(i18next.t('setting:Reload'))
+    expect(reloadRequested).not.toHaveBeenCalled()
   },
   render: () => (
     <Stack>
-      <PluginItem plugin={rollbackPlugin} onReload={reloadRequested} />
+      <PluginItem plugin={rollbackPlugin} onReload={reloadRequested} onUpdate={updateRequested} />
+    </Stack>
+  ),
+} satisfies Story
+
+export const FilterHighlight = {
+  play: async ({ canvasElement }) => {
+    const marks = canvasElement.querySelectorAll('mark')
+    expect([...marks].map((mark) => mark.textContent)).toEqual(['Helper'])
+  },
+  render: () => (
+    <Stack>
+      <PluginItem plugin={enabledPlugin} query="helper" />
     </Stack>
   ),
 } satisfies Story
