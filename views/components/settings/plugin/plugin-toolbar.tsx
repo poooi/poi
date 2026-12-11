@@ -209,7 +209,7 @@ export const PluginToolbar = ({
               onClick={() => setOpenPanel(null)}
             />
           </PanelHeader>
-          {openPanel === 'add' && addPanel}
+          {addPanel}
         </Panel>
       </Collapse>
       <Collapse isOpen={openPanel === 'options'}>

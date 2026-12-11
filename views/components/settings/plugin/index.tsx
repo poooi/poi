@@ -26,6 +26,7 @@ import { Section, SettingsPage } from '../components/section'
 import { RowDescription } from '../components/setting-row'
 import { NameInput } from './name-input'
 import {
+  canUpdatePlugin,
   countPluginFilters,
   matchesPluginFilter,
   matchesPluginQuery,
@@ -254,7 +255,7 @@ export const PluginConfig = (): React.ReactElement => {
     try {
       const installedPlugins = pluginManager.getInstalledPlugins()
       for (const plugin of installedPlugins) {
-        if (!plugin.isOutdated) continue
+        if (!canUpdatePlugin(plugin)) continue
         try {
           await updatePlugin(plugin)
         } catch (error) {
@@ -343,7 +344,7 @@ export const PluginConfig = (): React.ReactElement => {
           ),
         )
       : []
-  const outdatedPlugins = plugins.filter((plugin) => plugin.isOutdated)
+  const outdatedPlugins = plugins.filter(canUpdatePlugin)
   const filtering = query.trim() !== '' || filter !== 'all'
 
   const clearFilter = () => {
@@ -411,7 +412,7 @@ export const PluginConfig = (): React.ReactElement => {
             ? t('setting:plugin-no-match', { query: text })
             : t('setting:plugin-no-match-filter')}
         </div>
-        {text && shownRecommended.length === 0 && (
+        {text && filter === 'all' && shownRecommended.length === 0 && (
           <RowDescription>{t('setting:plugin-no-match-hint')}</RowDescription>
         )}
         <EmptyActions>

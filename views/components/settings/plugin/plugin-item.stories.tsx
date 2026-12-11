@@ -178,6 +178,17 @@ const clickMenuItem = async (card: HTMLElement, text: string) => {
   await userEvent.click(item)
 }
 
+/** Opens a row's ⋯ menu, reads its item labels, then closes it again. */
+const readMenuItems = async (card: HTMLElement) => {
+  const trigger = card.querySelector('.plugin-menu')
+  if (!(trigger instanceof HTMLElement)) throw new Error('row menu was not rendered')
+  await userEvent.click(trigger)
+  const items = await within(document.body).findAllByRole('menuitem')
+  const names = items.map((item) => item.textContent ?? '')
+  await userEvent.keyboard('{Escape}')
+  return names
+}
+
 const meta = {
   parameters: {
     layout: 'centered',
@@ -238,8 +249,8 @@ export const PluginItemEnabled = {
     expect(canvas.getByText('Windowed Plugin')).toBeVisible()
     expect(canvas.getByText('Windowed plugin settings')).not.toBeVisible()
 
-    // The name opens the row's details on its Settings tab, with the config-backed switches and
-    // the plugin's own settings.
+    // The name opens the row's details: the config-backed switches, then the plugin's own
+    // settings.
     const toggle = card.querySelector('.plugin-name-toggle')
     if (!(toggle instanceof HTMLElement)) throw new Error('name toggle was not rendered')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -291,6 +302,9 @@ export const PluginItemDisabled = {
     expect(enable).not.toBeChecked()
     await userEvent.click(enable)
     await waitFor(() => expect(disabledToggle).toHaveBeenCalledOnce())
+
+    // A switched-off plugin offers no Reload, which would turn it back on.
+    expect(await readMenuItems(card)).not.toContain(i18next.t('setting:Reload'))
 
     await clickMenuItem(card, i18next.t('setting:plugin-remove-ellipsis'))
     await waitFor(() => expect(disabledRemove).toHaveBeenCalledOnce())
@@ -368,8 +382,11 @@ export const PluginItemNeedRollback = {
     await userEvent.click(rollback)
     await waitFor(() => expect(updateRequested).toHaveBeenCalledOnce())
 
-    await clickMenuItem(card, i18next.t('setting:Reload'))
-    await waitFor(() => expect(reloadRequested).toHaveBeenCalledOnce())
+    // Reload would enable the plugin and save that, past a switch that refuses to turn it on.
+    const items = await readMenuItems(card)
+    expect(items).toContain(i18next.t('setting:plugin-remove-ellipsis'))
+    expect(items).not.toContain(i18next.t('setting:Reload'))
+    expect(reloadRequested).not.toHaveBeenCalled()
   },
   render: () => (
     <Stack>

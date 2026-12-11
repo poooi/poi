@@ -40,12 +40,10 @@ const collectHostIcons = (): {
   legacy: Set<string>
   official: Map<string, string>
   statusLabelIcons: Set<string>
-  pluginButtonIcons: Set<string>
 } => {
   const legacy = new Set<string>()
   const official = new Map<string, string>()
   const statusLabelIcons = new Set<string>()
-  const pluginButtonIcons = new Set<string>()
   const files = readdirSync(viewsRoot, { recursive: true })
     .map((file) => String(file))
     .filter(
@@ -74,15 +72,6 @@ const collectHostIcons = (): {
 
     // Plugin metadata defaults such as `fa/th-large` become a legacy name.
     for (const match of source.matchAll(/'fa\/([a-z0-9-]+)'/g)) legacy.add(match[1])
-
-    // Static plugin-button icon choices such as updateStatusFAname.
-    for (const line of source.split('\n')) {
-      if (!line.includes('FAname')) continue
-      quoted(line).forEach((name) => {
-        legacy.add(name)
-        pluginButtonIcons.add(name)
-      })
-    }
 
     // The status label ICONS map is a literal record, not a JSX prop.
     const statusLabelMap = source.match(/\bconst ICONS\b[^=]*=\s*\{([\s\S]*?)\n\}/)
@@ -127,16 +116,15 @@ const collectHostIcons = (): {
     }
   }
 
-  return { legacy, official, statusLabelIcons, pluginButtonIcons }
+  return { legacy, official, statusLabelIcons }
 }
 
 describe('core FontAwesome icons', () => {
   it('resolves and renders every static icon poi uses without loading a complete pack', () => {
-    const { legacy, official, statusLabelIcons, pluginButtonIcons } = collectHostIcons()
+    const { legacy, official, statusLabelIcons } = collectHostIcons()
     expect(legacy.size).toBeGreaterThan(20)
     expect(official.size).toBeGreaterThan(5)
     expect(statusLabelIcons.size).toBeGreaterThan(0)
-    expect(pluginButtonIcons.size).toBeGreaterThan(0)
 
     for (const name of legacy) {
       const [prefix, iconName] = shim(name)

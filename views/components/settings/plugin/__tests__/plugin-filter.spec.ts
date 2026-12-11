@@ -39,15 +39,16 @@ describe('matchesPluginFilter', () => {
 })
 
 describe('countPluginFilters', () => {
-  it('counts each chip, so one plugin can count under several', () => {
+  it('counts each chip, so one plugin can count under several; extra plugins never need updates', () => {
     expect(
       countPluginFilters([
         { plugin: { isOutdated: false }, status: VALID },
         { plugin: { isOutdated: true }, status: VALID },
         { plugin: { isOutdated: false }, status: DISABLED },
         { plugin: { isOutdated: true }, status: BROKEN },
+        { plugin: { isOutdated: true, isExtra: true }, status: VALID },
       ]),
-    ).toEqual({ all: 4, enabled: 2, disabled: 1, updates: 2, problems: 1 })
+    ).toEqual({ all: 5, enabled: 3, disabled: 1, updates: 2, problems: 1 })
   })
 })
 

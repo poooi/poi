@@ -22,6 +22,7 @@ import { getPluginExports } from 'views/services/plugin-manager/runtime'
 
 import { SwitchRow } from '../components/setting-row'
 import { Highlight } from './highlight'
+import { canUpdatePlugin } from './plugin-filter'
 import { PluginSettingWrapper } from './plugin-setting-wrapper'
 
 /** One plugin in a group card; rows are split by the same hairline as setting rows. */
@@ -185,7 +186,7 @@ const OwnSettingsCaption = styled.div.attrs({ className: Classes.TEXT_MUTED })`
 `
 
 const npmPage = (packageName: string) =>
-  `https://www.npmjs.com/package/${encodeURIComponent(packageName).replace('%40', '@')}`
+  `https://www.npmjs.com/package/${packageName.split('/').map(encodeURIComponent).join('/')}`
 
 interface Props {
   plugin: Plugin
@@ -244,6 +245,11 @@ export const PluginItem = ({
     statusTag = <Tag minimal>{t('plugin-status-disabled')}</Tag>
   }
 
+  // Reload ends by enabling the plugin and saving that, so only offer it where the plugin is
+  // already meant to run: never past an off, below-minimum or incompatible switch.
+  const canReload =
+    !incompatible && (status === pluginManager.VALID || status === pluginManager.BROKEN)
+
   let action: React.ReactNode = null
   if (plugin.operation === 'updating') {
     action = (
@@ -257,7 +263,7 @@ export const PluginItem = ({
         {t('plugin-removing')}
       </Tag>
     )
-  } else if (plugin.isOutdated && !plugin.linkedPlugin) {
+  } else if (canUpdatePlugin(plugin)) {
     action = (
       <Button
         size="small"
@@ -272,7 +278,7 @@ export const PluginItem = ({
         <span className="plugin-action-version"> {plugin.latestVersion}</span>
       </Button>
     )
-  } else if (status === pluginManager.BROKEN) {
+  } else if (canReload) {
     action = (
       <Button
         size="small"
@@ -297,7 +303,9 @@ export const PluginItem = ({
         text={t(open ? 'plugin-hide-details' : 'plugin-show-details')}
         onClick={() => setOpen((v) => !v)}
       />
-      <MenuItem icon="refresh" text={t('Reload')} disabled={busy} onClick={onReload} />
+      {canReload && (
+        <MenuItem icon="refresh" text={t('Reload')} disabled={busy} onClick={onReload} />
+      )}
       <MenuDivider />
       {plugin.link && (
         <MenuItem

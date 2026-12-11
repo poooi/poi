@@ -6,7 +6,16 @@ import { BROKEN, DISABLED, NEEDUPDATE, VALID } from 'views/services/plugin-manag
 export const PLUGIN_FILTERS = ['all', 'enabled', 'disabled', 'updates', 'problems'] as const
 export type PluginFilter = (typeof PLUGIN_FILTERS)[number]
 
-type FilterablePlugin = Pick<Plugin, 'isOutdated'>
+type FilterablePlugin = Pick<Plugin, 'isOutdated'> &
+  Partial<Pick<Plugin, 'linkedPlugin' | 'isExtra'>>
+
+/**
+ * Whether poi can update this plugin from npm. Linked and extra plugins are skipped by the
+ * update path, so offering or counting their updates would never clear.
+ */
+export function canUpdatePlugin(plugin: FilterablePlugin): boolean {
+  return plugin.isOutdated && !plugin.linkedPlugin && !plugin.isExtra
+}
 
 /** Whether a plugin with this status belongs under the given chip. */
 export function matchesPluginFilter(
@@ -23,7 +32,7 @@ export function matchesPluginFilter(
     case 'disabled':
       return status === DISABLED
     case 'updates':
-      return plugin.isOutdated
+      return canUpdatePlugin(plugin)
     case 'problems':
       return status === BROKEN || status === NEEDUPDATE
   }
