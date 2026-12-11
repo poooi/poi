@@ -14,7 +14,7 @@ class Ticker {
 
   count = () => {
     if (!this.counting) return
-    if (document.hidden) {
+    if (document.hidden || process.platform === 'linux') {
       this.tickAndSchedule()
     } else {
       requestAnimationFrame(this.tickAndSchedule)
