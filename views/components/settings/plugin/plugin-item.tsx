@@ -9,8 +9,6 @@ import {
   Popover,
   Spinner,
   Switch,
-  Tab,
-  Tabs,
   Tag,
 } from '@blueprintjs/core'
 import { shell } from 'electron'
@@ -149,35 +147,45 @@ const Details = styled.div`
   @container settings-page (max-width: 479px) {
     padding-inline-start: 0;
   }
+`
 
-  .bp6-tab-panel {
-    margin-top: 4px;
+/** What the plugin is: its description and who made it, as quiet text above its settings. */
+const About = styled.div.attrs({ className: Classes.TEXT_MUTED })`
+  font-size: 12px;
+  line-height: 1.5;
+
+  p {
+    margin: 0 0 2px;
   }
 `
 
-const AboutLinks = styled.div`
+const AboutMeta = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  margin-top: 6px;
-  font-size: 12px;
-
-  .plugin-remove {
-    margin-inline-start: auto;
-  }
+  gap: 2px 12px;
 `
 
+/** poi's switches for this plugin, set off from the description by a hairline. */
+const HostOptions = styled.div`
+  margin-top: 6px;
+  border-top: 1px solid rgb(128 128 128 / 0.2);
+`
+
+/** The plugin's own settings page, captioned so it reads as the plugin's rather than poi's. */
 const PluginOwnSettings = styled.div`
-  margin-top: 8px;
+  margin-top: 6px;
   padding-top: 8px;
-  border-top: 1px dashed rgb(128 128 128 / 0.35);
+  border-top: 1px solid rgb(128 128 128 / 0.2);
+`
+
+const OwnSettingsCaption = styled.div.attrs({ className: Classes.TEXT_MUTED })`
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
 `
 
 const npmPage = (packageName: string) =>
   `https://www.npmjs.com/package/${encodeURIComponent(packageName).replace('%40', '@')}`
-
-type DetailTab = 'settings' | 'about'
 
 interface Props {
   plugin: Plugin
@@ -206,19 +214,12 @@ export const PluginItem = ({
 
   const { reactClass, settingsClass } = getPluginExports(plugin)
   const hasBackgroundOption = !plugin.multiWindow && !!plugin.windowURL
-  const settingAvailable =
-    !!reactClass || !!settingsClass || !!plugin.switchPluginPath || hasBackgroundOption
-  const [tab, setTab] = useState<DetailTab>(settingAvailable ? 'settings' : 'about')
+  const hasHostOptions = !!reactClass || !!plugin.switchPluginPath || hasBackgroundOption
 
   const status = pluginManager.getStatusOfPlugin(plugin)
   const busy = npmWorking || !!plugin.operation
   const incompatible = plugin.state === 'incompatible'
   const name = getPluginDisplayText(plugin)
-
-  const openDetails = (next: DetailTab) => {
-    setTab(next)
-    setOpen(true)
-  }
 
   let statusTag: React.ReactNode = null
   if (plugin.state === 'broken') {
@@ -291,10 +292,11 @@ export const PluginItem = ({
 
   const menu = (
     <Menu>
-      {settingAvailable && (
-        <MenuItem icon="cog" text={t('Settings')} onClick={() => openDetails('settings')} />
-      )}
-      <MenuItem icon="document" text={t('Description')} onClick={() => openDetails('about')} />
+      <MenuItem
+        icon={open ? 'chevron-up' : 'cog'}
+        text={t(open ? 'plugin-hide-details' : 'plugin-show-details')}
+        onClick={() => setOpen((v) => !v)}
+      />
       <MenuItem icon="refresh" text={t('Reload')} disabled={busy} onClick={onReload} />
       <MenuDivider />
       {plugin.link && (
@@ -329,69 +331,58 @@ export const PluginItem = ({
       plugin.description
     )
 
-  const settingsPanel = (
+  const details = (
     <>
-      {!!reactClass && (
-        <SwitchRow
-          label={t('Open plugin in new window')}
-          configName={`poi.plugin.windowmode.${plugin.id}`}
-          defaultValue={!!plugin.windowMode}
-        />
-      )}
-      {!!plugin.switchPluginPath && (
-        <SwitchRow
-          label={t('Enable auto switch')}
-          configName={`poi.autoswitch.${plugin.id}`}
-          defaultValue
-        />
-      )}
-      {hasBackgroundOption && (
-        <SwitchRow
-          label={t('Keep plugin process running in background (re-enable to apply changes)')}
-          configName={`poi.plugin.background.${plugin.id}`}
-          defaultValue={!plugin.realClose}
-        />
+      <About className="plugin-description">
+        {description}
+        <AboutMeta>
+          {plugin.author && (
+            <span>
+              {t('plugin-author')}{' '}
+              {plugin.link ? (
+                <a href={plugin.link} target="_blank" rel="noreferrer">
+                  {plugin.author}
+                </a>
+              ) : (
+                plugin.author
+              )}
+            </span>
+          )}
+          <span>{plugin.packageName}</span>
+        </AboutMeta>
+      </About>
+      {hasHostOptions && (
+        <HostOptions>
+          {!!reactClass && (
+            <SwitchRow
+              label={t('Open plugin in new window')}
+              configName={`poi.plugin.windowmode.${plugin.id}`}
+              defaultValue={!!plugin.windowMode}
+            />
+          )}
+          {!!plugin.switchPluginPath && (
+            <SwitchRow
+              label={t('Enable auto switch')}
+              configName={`poi.autoswitch.${plugin.id}`}
+              defaultValue
+            />
+          )}
+          {hasBackgroundOption && (
+            <SwitchRow
+              label={t('Keep plugin process running in background (re-enable to apply changes)')}
+              configName={`poi.plugin.background.${plugin.id}`}
+              defaultValue={!plugin.realClose}
+            />
+          )}
+        </HostOptions>
       )}
       {!!settingsClass && (
         <PluginOwnSettings className="plugin-setting">
+          <OwnSettingsCaption>{t('plugin-own-settings', { name })}</OwnSettingsCaption>
           <PluginSettingWrapper plugin={plugin} key={plugin.timestamp ?? 0} />
         </PluginOwnSettings>
       )}
     </>
-  )
-
-  const aboutPanel = (
-    <div className="plugin-description">
-      {description}
-      <AboutLinks className={Classes.TEXT_MUTED}>
-        {plugin.author && (
-          <span>
-            {t('plugin-author')}{' '}
-            {plugin.link ? (
-              <a href={plugin.link} target="_blank" rel="noreferrer">
-                {plugin.author}
-              </a>
-            ) : (
-              plugin.author
-            )}
-          </span>
-        )}
-        <span>
-          {t('plugin-package')} {plugin.packageName}
-        </span>
-        <Button
-          className="plugin-remove"
-          size="small"
-          variant="outlined"
-          intent={Intent.DANGER}
-          icon="trash"
-          disabled={busy}
-          onClick={onRemove}
-        >
-          {t('plugin-remove-ellipsis')}
-        </Button>
-      </AboutLinks>
-    </div>
   )
 
   return (
@@ -447,18 +438,7 @@ export const PluginItem = ({
       </PluginRowHeader>
       <Collapse isOpen={open} keepChildrenMounted>
         <Details id={detailsId} className="plugin-detail">
-          {settingAvailable ? (
-            <Tabs
-              id={`${detailsId}-tabs`}
-              selectedTabId={tab}
-              onChange={(next) => setTab(next === 'settings' ? 'settings' : 'about')}
-            >
-              <Tab id="settings" title={t('Settings')} panel={settingsPanel} />
-              <Tab id="about" title={t('Description')} panel={aboutPanel} />
-            </Tabs>
-          ) : (
-            aboutPanel
-          )}
+          {details}
         </Details>
       </Collapse>
     </PluginRowFrame>

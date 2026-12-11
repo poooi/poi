@@ -314,12 +314,14 @@
   "plugin-view-on-npm": "npm에서 보기",
   "plugin-remove-ellipsis": "제거…",
   "plugin-author": "작성자",
-  "plugin-package": "패키지",
   "plugin-enabled-label": "{{name}} 사용",
   "plugin-more-actions": "{{name}} 추가 작업",
   "plugin-install-name": "{{name}} 설치",
   "plugin-remove-title": "{{name}}을(를) 제거할까요?",
   "plugin-remove-confirmation": "플러그인 파일이 삭제됩니다. 설정은 남아 있으므로 다시 설치하면 복원됩니다.",
   "plugin-options-short": "옵션",
-  "plugin-close-panel": "닫기"
+  "plugin-close-panel": "닫기",
+  "plugin-show-details": "상세 보기",
+  "plugin-hide-details": "상세 숨기기",
+  "plugin-own-settings": "{{name}} 설정"
 }

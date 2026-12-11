@@ -322,12 +322,14 @@
   "plugin-view-on-npm": "在 npm 上檢視",
   "plugin-remove-ellipsis": "移除…",
   "plugin-author": "作者",
-  "plugin-package": "套件",
   "plugin-enabled-label": "啟用 {{name}}",
   "plugin-more-actions": "{{name}} 的更多操作",
   "plugin-install-name": "安裝 {{name}}",
   "plugin-remove-title": "移除 {{name}}？",
   "plugin-remove-confirmation": "外掛檔案將被刪除。它的設定會保留，重新安裝後即可恢復。",
   "plugin-options-short": "選項",
-  "plugin-close-panel": "關閉"
+  "plugin-close-panel": "關閉",
+  "plugin-show-details": "顯示詳情",
+  "plugin-hide-details": "隱藏詳情",
+  "plugin-own-settings": "{{name}} 設定"
 }

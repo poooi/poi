@@ -322,12 +322,14 @@
   "plugin-view-on-npm": "在 npm 上查看",
   "plugin-remove-ellipsis": "删除…",
   "plugin-author": "作者",
-  "plugin-package": "包",
   "plugin-enabled-label": "启用 {{name}}",
   "plugin-more-actions": "{{name}} 的更多操作",
   "plugin-install-name": "安装 {{name}}",
   "plugin-remove-title": "删除 {{name}}？",
   "plugin-remove-confirmation": "插件文件将被删除。它的设置会保留，重新安装后即可恢复。",
   "plugin-options-short": "选项",
-  "plugin-close-panel": "关闭"
+  "plugin-close-panel": "关闭",
+  "plugin-show-details": "显示详情",
+  "plugin-hide-details": "隐藏详情",
+  "plugin-own-settings": "{{name}} 设置"
 }

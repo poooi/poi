@@ -324,12 +324,14 @@
   "plugin-view-on-npm": "npm で見る",
   "plugin-remove-ellipsis": "削除…",
   "plugin-author": "作者",
-  "plugin-package": "パッケージ",
   "plugin-enabled-label": "{{name}} を有効にする",
   "plugin-more-actions": "{{name}} のその他の操作",
   "plugin-install-name": "{{name}} をインストール",
   "plugin-remove-title": "{{name}} を削除しますか？",
   "plugin-remove-confirmation": "プラグインのファイルは削除されます。設定は残るため、再インストールすると元に戻ります。",
   "plugin-options-short": "オプション",
-  "plugin-close-panel": "閉じる"
+  "plugin-close-panel": "閉じる",
+  "plugin-show-details": "詳細を表示",
+  "plugin-hide-details": "詳細を隠す",
+  "plugin-own-settings": "{{name}} の設定"
 }
