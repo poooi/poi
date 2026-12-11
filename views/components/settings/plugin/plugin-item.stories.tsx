@@ -249,6 +249,10 @@ export const PluginItemEnabled = {
     expect(canvas.getByText('Windowed Plugin')).toBeVisible()
     expect(canvas.getByText('Windowed plugin settings')).not.toBeVisible()
 
+    // A healthy row has no fix to offer: Reload stays in the ⋯ menu, not the row.
+    expect(card.querySelector('.plugin-row-action')).toBeNull()
+    expect(await readMenuItems(card)).toContain(i18next.t('setting:Reload'))
+
     // The name opens the row's details: the config-backed switches, then the plugin's own
     // settings.
     const toggle = card.querySelector('.plugin-name-toggle')

@@ -278,7 +278,7 @@ export const PluginItem = ({
         <span className="plugin-action-version"> {plugin.latestVersion}</span>
       </Button>
     )
-  } else if (canReload) {
+  } else if (canReload && status === pluginManager.BROKEN) {
     action = (
       <Button
         size="small"
