@@ -8,6 +8,10 @@ import i18next from 'views/env-parts/i18next'
 import { createMockEquip, createMockOwnedEquip } from '../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
 import { eventShipTag, getEventShipTagDescription } from '../../../.storybook/fixtures/ship-tags'
+
+// HP renders as separate "now" and " / max" spans inside `.ship-hp`
+const hpText = (text: string) => (_content: string, element: Element | null) =>
+  element?.classList.contains('ship-hp') === true && element.textContent === text
 import { ShipRow } from './ship-item'
 
 type TextMatch = string | RegExp
@@ -218,7 +222,7 @@ export const HealthySparkled = {
     const row = getRow(canvasElement, 1)
 
     expect(canvas.getByText(i18next.t('resources:秋月改'))).toBeVisible()
-    expect(within(row).getByText('37 / 37')).toBeVisible()
+    expect(within(row).getByText(hpText('37 / 37'))).toBeVisible()
     expect(within(row).getByText('85')).toBeVisible()
     expect(within(row).getByText(i18next.t('main:Lv', { level: 99 }))).toBeVisible()
     expect(row.querySelector('.ship-cond.poi-ship-cond-53')).toBeInstanceOf(HTMLElement)
@@ -280,8 +284,8 @@ export const HeavyDamage = {
     const row = getRow(canvasElement, 2)
 
     expect(canvas.getByText(i18next.t('resources:大和改二'))).toBeVisible()
-    expect(within(row).getByText('12 / 98')).toBeVisible()
-    expect(row.querySelector('.hp-progress .bp6-intent-red')).toBeInstanceOf(HTMLElement)
+    expect(within(row).getByText(hpText('12 / 98'))).toBeVisible()
+    expect(row.querySelector('.hp-progress .hp-bar-red')).toBeInstanceOf(HTMLElement)
     expect(row.querySelector('.ship-aaci')).toBeNull()
     expect(row.querySelector('.ship-oasw')).toBeNull()
 
@@ -317,7 +321,7 @@ export const HeavyDamage = {
     // Five main slots plus a real damecon in the ex-slot.
     const containers = row.querySelectorAll('.ship-slot .slotitem-container')
     expect(containers).toHaveLength(6)
-    expect(containers[5]?.getAttribute('data-onslot')).toBe('+')
+    expect(containers[5]?.classList.contains('exslot')).toBe(true)
     await hoverTooltip(containers[5], i18next.t('resources:応急修理要員'))
 
     await expectImagesLoaded(row)
@@ -341,7 +345,7 @@ export const RepairingAndResupplyNeeded = {
     const row = getRow(canvasElement, 3)
 
     expect(canvas.getByText(i18next.t('resources:赤城改二'))).toBeVisible()
-    expect(within(row).getByText('60 / 81')).toBeVisible()
+    expect(within(row).getByText(hpText('60 / 81'))).toBeVisible()
     expect(row.querySelector('.ship-cond.poi-ship-cond-49')).toBeInstanceOf(HTMLElement)
     const hp = row.querySelector('.ship-hp')
     expect(hp).toBeInstanceOf(HTMLElement)
@@ -403,7 +407,7 @@ export const WithShipTag = {
     const row = getRow(canvasElement, 5)
 
     expect(canvas.getByText(i18next.t('resources:吹雪改二'))).toBeVisible()
-    expect(within(row).getByText('16 / 31')).toBeVisible()
+    expect(within(row).getByText(hpText('16 / 31'))).toBeVisible()
     expect(row.querySelector('.poi-ship-cond-30')).toBeInstanceOf(HTMLElement)
 
     const statusTags = row.querySelectorAll('.status-label .bp6-tag')
@@ -433,15 +437,15 @@ export const FiveSlotsPlusExSlot = {
     const row = getRow(canvasElement, 4)
 
     expect(canvas.getByText(i18next.t('resources:夕張改二特'))).toBeVisible()
-    expect(within(row).getByText('41 / 41')).toBeVisible()
+    expect(within(row).getByText(hpText('41 / 41'))).toBeVisible()
 
     const containers = row.querySelectorAll('.ship-slot .slotitem-container')
     expect(containers).toHaveLength(6)
     for (const container of Array.from(containers).slice(0, 5)) {
       expect(container.classList.contains('without-onslot')).toBe(true)
     }
-    expect(containers[5]?.getAttribute('data-onslot')).toBe('+')
-    expect(containers[5]?.classList.contains('with-onslot')).toBe(true)
+    expect(containers[5]?.classList.contains('exslot')).toBe(true)
+    expect(containers[5]?.classList.contains('without-onslot')).toBe(true)
 
     await hoverTooltip(containers[5], i18next.t('resources:新型高温高圧缶'))
     await expectImagesLoaded(row)

@@ -243,7 +243,7 @@ export const Active = {
   play: async ({ canvasElement }) => {
     const button = getButton(canvasElement)
     expect(button).toHaveClass('bp6-active')
-    expect(button).toHaveClass('bp6-intent-success')
+    expect(button).toHaveAttribute('data-intent', 'success')
   },
   render: renderButton,
 } satisfies Story
@@ -254,7 +254,7 @@ export const NeedsSupply = {
   },
   play: async ({ canvasElement }) => {
     const button = getButton(canvasElement)
-    expect(button).toHaveClass('bp6-intent-warning')
+    expect(button).toHaveAttribute('data-intent', 'warning')
 
     await userEvent.hover(button)
     await waitFor(() => {
@@ -275,7 +275,7 @@ export const LandbaseButtonStates = {
     // at once. The aggregate intent is danger because one squadron is fatigued.
     expect(buttons[0]).not.toHaveClass('bp6-active')
     expect(buttons[1]).toHaveClass('bp6-active')
-    expect(buttons[0]).toHaveClass('bp6-intent-danger')
+    expect(buttons[0]).toHaveAttribute('data-intent', 'danger')
     expect(buttons[2]).toBeDisabled()
 
     expectEnglishMainLabel('Fatigued')

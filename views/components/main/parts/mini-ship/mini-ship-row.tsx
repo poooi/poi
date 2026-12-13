@@ -1,17 +1,19 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { ProgressBar, Position, Tooltip } from '@blueprintjs/core'
+import { Position, Tooltip } from '@blueprintjs/core'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import { CondPill, HpBar, HpText } from 'views/components/ship-parts/gauges'
 import { miniShipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
-import { getCondStyle, asIntent, getHpStyle, getStatusStyle } from 'views/utils/game-utils'
+import { getStatusStyle } from 'views/utils/game-utils'
 
 import { MiniSlotitems } from './mini-slotitems'
 import {
   HPProgress,
+  MiniExpBar,
   MiniGradient,
   MiniShipAvatar,
   MiniShipCond,
@@ -92,6 +94,11 @@ export const MiniShipRow = memo(
               <MiniGradient color={shipAvatarColor} />
             </>
           )}
+          <MiniExpBar
+            className="ship-exp-bar"
+            percent={ship.api_exp?.[2] ?? 0}
+            $avatar={enableAvatar}
+          />
           {hideShipName && (
             <ShipLvAvatar className="ship-lv-avatar">
               {level && t('main:Lv', { level })}
@@ -118,20 +125,16 @@ export const MiniShipRow = memo(
             </>
           )}
           <MiniShipHP className="ship-hp" style={labelStatusStyle}>
-            {apiNowhp} / {apiMaxhp}
+            <HpText now={apiNowhp} max={apiMaxhp} compact />
           </MiniShipHP>
           <MiniStatusLabelContainer className="status-label">
             <StatusLabel label={labelStatus} />
           </MiniStatusLabelContainer>
-          <MiniShipCond className={'ship-cond ' + getCondStyle(ship.api_cond)}>
-            {ship.api_cond}
+          <MiniShipCond>
+            <CondPill cond={ship.api_cond} compact />
           </MiniShipCond>
           <HPProgress className="hp-progress" style={labelStatusStyle}>
-            <ProgressBar
-              stripes={false}
-              intent={asIntent(getHpStyle(hpPercentage))}
-              value={hpPercentage / 100}
-            />
+            <HpBar percent={hpPercentage} />
           </HPProgress>
           <ShipInfo
             as={Tooltip}

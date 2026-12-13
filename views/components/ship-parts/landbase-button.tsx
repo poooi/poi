@@ -1,14 +1,14 @@
 import type { AirBase } from 'views/redux/info/airbase'
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Button, ButtonGroup, Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
+import { Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
 import _, { map } from 'lodash'
 import memoizeOne from 'memoize-one'
 import React from 'react'
 import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { css, styled } from 'styled-components'
+import { styled } from 'styled-components'
 import {
   AIRBASE_ACTING_KINDS,
   PlaneCond,
@@ -16,7 +16,7 @@ import {
   toAirbaseActionKind,
 } from 'views/utils/game-utils'
 
-import { fleetSwitchButtonStyle } from './styled-components'
+import { FleetStateDot, FleetSwitchButton } from './fleet-switch'
 
 const AirbaseLabel = styled(Tag)`
   flex: none;
@@ -30,36 +30,22 @@ const SquadInfo = styled.div`
   padding-left: 8px;
 `
 
-const LandbaseButtonContainer = styled(ButtonGroup)<{ $isMini?: boolean }>`
+// the land-base option of the fleet switch; sized to its icon, not shared equally
+const LandbaseButtonTarget = styled.div`
   display: flex;
-  ${({ $isMini }) =>
-    $isMini
-      ? css`
-          padding: 5px 5px 1px;
+  flex: 0 0 auto;
 
-          .bp6-button {
-            flex: 1;
-            border-width: 0 0 1px;
-            height: 18px;
-            min-height: 18px;
-            margin-top: 0;
-            padding-top: 0;
-            padding-bottom: 0;
-          }
-        `
-      : css`
-          padding-left: 5px;
-          padding-right: 5px;
-          padding-top: 5px;
-          width: 100%;
+  .bp6-button.bp6-button {
+    flex: 0 0 auto;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+`
 
-          .bp6-button {
-            flex: 1;
-            overflow: hidden;
-          }
-        `}
-
-  ${fleetSwitchButtonStyle}
+const LandbaseIcon = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 `
 
 const fatiguedLabel = (
@@ -209,15 +195,23 @@ export const LandbaseButton = ({
       position={Position.BOTTOM}
       targetTagName="div"
     >
-      <LandbaseButtonContainer $isMini={isMini}>
-        <Button
+      <LandbaseButtonTarget className="landbase-button" data-mini={isMini || undefined}>
+        <FleetSwitchButton
           intent={intent}
           onClick={onClick}
           disabled={disabled}
           active={fleetId === activeFleetId}
-          icon={<FontAwesome name="plane-departure" />}
+          icon={
+            <LandbaseIcon>
+              <FleetStateDot
+                $intent={disabled ? Intent.NONE : intent}
+                className="fleet-state-dot"
+              />
+              <FontAwesome name="plane-departure" />
+            </LandbaseIcon>
+          }
         />
-      </LandbaseButtonContainer>
+      </LandbaseButtonTarget>
     </Tooltip>
   )
 }

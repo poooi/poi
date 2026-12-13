@@ -201,5 +201,9 @@
   "QuestReq_andLater": "{{name}}及以後",
   "QuestReq_class": "{{name}}型",
   "QuestReq_or": " 或 ",
-  "QuestReq_escortsOnly": "（不含旗艦）"
+  "QuestReq_escortsOnly": "（不含旗艦）",
+  "UntilAllCond": "至全員 cond ≥ {{cond}}",
+  "HeavilyDamagedCount": "{{count}} 艘大破",
+  "HeavilyDamagedShort": "大破 {{count}}",
+  "FighterPowerShort": "制空"
 }

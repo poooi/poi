@@ -1,17 +1,13 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Button, ResizeSensor } from '@blueprintjs/core'
+import { ResizeSensor } from '@blueprintjs/core'
 import { debounce } from 'lodash'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
 import { styled } from 'styled-components'
-import {
-  FleetNameButtonContainer,
-  FleetNameButton as FleetNameButtonLarge,
-  ShipDeck,
-  ShipTabContent,
-} from 'views/components/ship-parts/styled-components'
+import { FleetSwitchBar, FleetSwitchButton } from 'views/components/ship-parts/fleet-switch'
+import { ShipDeck, ShipTabContent } from 'views/components/ship-parts/styled-components'
 import { getStore } from 'views/create-store'
 import { createLayoutUpdateAction } from 'views/redux/actions/layout'
 import { createTabSwitchAction } from 'views/redux/actions/ui'
@@ -21,17 +17,6 @@ import { fleetStateSelectorFactory, memoizeId } from 'views/utils/selectors'
 import { LandbaseButton } from '../../../ship-parts/landbase-button'
 import { CardWrapper as CardWrapperL } from '../styled-components'
 import { PaneBodyMini, LBViewMini } from './mini-ship-pane'
-
-const FleetNameButton = styled(FleetNameButtonLarge)`
-  .bp6-button {
-    border-width: 0 0 1px;
-    height: 18px;
-    min-height: 18px;
-    margin-top: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-`
 
 const CardWrapper = styled(CardWrapperL)`
   font-size: 14px;
@@ -60,14 +45,14 @@ const ShipViewSwitchButton = ({
   const selector = React.useMemo(() => shipViewSwitchButtonDataSelectorFactory(fleetId), [fleetId])
   const { fleetState } = useSelector((state: RootState) => selector(state))
   return (
-    <Button
+    <FleetSwitchButton
       intent={getFleetIntent(fleetState, disabled)}
       onClick={onClick}
       disabled={disabled}
       active={fleetId === activeFleetId}
     >
       {DEFAULT_FLEET_NAMES[fleetId]}
-    </Button>
+    </FleetSwitchButton>
   )
 }
 
@@ -138,18 +123,16 @@ export const MiniShip = ({ editable }: { editable?: boolean }) => {
       elevation={editable ? 2 : 0}
       interactive={editable}
     >
-      <FleetNameButtonContainer className="miniship-switch">
-        <FleetNameButton className="miniship-fleet-switch">
-          {FLEET_INDICES.map((i) => (
-            <ShipViewSwitchButton
-              key={i}
-              fleetId={i}
-              disabled={i + 1 > fleetCount}
-              onClick={() => handleClick(i)}
-              activeFleetId={activeFleetId}
-            />
-          ))}
-        </FleetNameButton>
+      <FleetSwitchBar className="miniship-switch miniship-fleet-switch" $isMini>
+        {FLEET_INDICES.map((i) => (
+          <ShipViewSwitchButton
+            key={i}
+            fleetId={i}
+            disabled={i + 1 > fleetCount}
+            onClick={() => handleClick(i)}
+            activeFleetId={activeFleetId}
+          />
+        ))}
         <LandbaseButton
           key={4}
           fleetId={4}
@@ -158,7 +141,7 @@ export const MiniShip = ({ editable }: { editable?: boolean }) => {
           activeFleetId={activeFleetId}
           isMini
         />
-      </FleetNameButtonContainer>
+      </FleetSwitchBar>
       <ResizeSensor onResize={handleResize}>
         <ShipTabContent className="miniship-fleet-content">
           {FLEET_INDICES.map((i) => (
