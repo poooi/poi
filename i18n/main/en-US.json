@@ -40,7 +40,7 @@
   "Resting": "Rest",
   "have recovered from fatigue": "have recovered from fatigue",
   "Total Lv": "Total Lv",
-  "Fighter Power": "FP",
+  "Fighter Power": "Fighter power",
   "Minimum FP": "Minimum",
   "Maximum FP": "Maximum",
   "Basic FP": "Bonus excluded",
@@ -192,5 +192,9 @@
   "QuestReq_andLater": "{{name}} or later",
   "QuestReq_class": "{{name}} class",
   "QuestReq_or": " or ",
-  "QuestReq_escortsOnly": "(not counting flagship)"
+  "QuestReq_escortsOnly": "(not counting flagship)",
+  "UntilAllCond": "until all cond ≥ {{cond}}",
+  "HeavilyDamagedCount": "{{count}} heavily damaged",
+  "HeavilyDamagedShort": "{{count}} heavy dmg",
+  "FighterPowerShort": "AP"
 }

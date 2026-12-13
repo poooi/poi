@@ -201,5 +201,9 @@
   "QuestReq_andLater": "{{name}}以降",
   "QuestReq_class": "{{name}}型",
   "QuestReq_or": " または ",
-  "QuestReq_escortsOnly": "（旗艦を除く）"
+  "QuestReq_escortsOnly": "（旗艦を除く）",
+  "UntilAllCond": "全員 cond ≥ {{cond}} まで",
+  "HeavilyDamagedCount": "大破 {{count}} 隻",
+  "HeavilyDamagedShort": "大破 {{count}}",
+  "FighterPowerShort": "制空"
 }

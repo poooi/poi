@@ -4,9 +4,7 @@ import { get } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { styled } from 'styled-components'
 import { miniSquadSelectorFactory } from 'views/components/ship-parts/selector-factories'
-import { SlotItemContainer } from 'views/components/ship-parts/styled-components'
 import { LandbaseSlotitems } from 'views/components/ship/slotitems'
 import {
   getEquipAvatarBGByRarity,
@@ -28,22 +26,6 @@ import {
   ShipStateText,
   ShipTile,
 } from './styled-components'
-
-const MiniLandbaseSlotitems = styled(LandbaseSlotitems)`
-  ${SlotItemContainer} .png, ${SlotItemContainer} .reconstructed {
-    height: 32px;
-    margin-bottom: -3px;
-    margin-left: -5px;
-    margin-top: -5px;
-    width: 32px;
-  }
-
-  ${SlotItemContainer} .svg:not(.reconstructed) {
-    height: 23px;
-    margin-right: 2px;
-    width: 26px;
-  }
-`
 
 export const MiniSquardRow = ({
   squardId,
@@ -80,7 +62,7 @@ export const MiniSquardRow = ({
         )}
         {hideShipName && (
           <ShipLvAvatar className="ship-lv-avatar">
-            {t('main:Fighter Power')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
+            {t('main:FighterPowerShort')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
           </ShipLvAvatar>
         )}
         {!hideShipName && (
@@ -89,7 +71,7 @@ export const MiniSquardRow = ({
               {api_name}
             </MiniShipName>
             <ShipFP className="ship-fp" avatar={enableAvatar}>
-              {t('main:Fighter Power')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
+              {t('main:FighterPowerShort')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
             </ShipFP>
           </>
         )}
@@ -98,7 +80,7 @@ export const MiniSquardRow = ({
         </LandBaseStatTag>
         <LandBaseState className="ship-stat landbase-stat">
           <ShipStateText>
-            <MiniLandbaseSlotitems landbaseId={squardId} isMini />
+            <LandbaseSlotitems landbaseId={squardId} isMini />
           </ShipStateText>
         </LandBaseState>
       </MiniShipItem>

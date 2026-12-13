@@ -16,6 +16,7 @@ import {
   ALevel,
   OnSlotMini,
   SlotItemContainer,
+  SlotItemLevel,
   SlotItems,
 } from 'views/components/ship-parts/styled-components'
 import { equipIsAircraft, PlaneCond, PlaneState } from 'views/utils/game-utils'
@@ -74,9 +75,11 @@ export const Slotitems = memo(({ shipId }: SlotitemsProps) => {
         )
 
         const equipIconId = $equip ? $equip.api_type[3] : 0
-        const showOnslot = !equipData || isExslot || ($equip ? equipIsAircraft($equip) : false)
+        // the ex-slot stands apart behind a divider, so it carries no count badge
+        const showOnslot = !isExslot && (!equipData || ($equip ? equipIsAircraft($equip) : false))
         const maxOnslot = isExslot ? 0 : (api_maxeq?.[equipIdx] ?? 0)
         const onslotText = isExslot ? '+' : equipData ? `${onslot}` : `${maxOnslot}`
+        const improvement = equip?.api_level ?? 0
         const onslotWarning = !!(equipData && onslot != null && onslot < maxOnslot)
 
         return (
@@ -90,12 +93,17 @@ export const Slotitems = memo(({ shipId }: SlotitemsProps) => {
               className={classNames('slotitem-container', {
                 'with-onslot': showOnslot,
                 'without-onslot': !showOnslot,
+                empty: !equipData,
+                exslot: isExslot,
               })}
               data-onslot={onslotText}
               showOnslot={showOnslot}
               warning={onslotWarning}
             >
               <SlotitemIcon className="slotitem-img" slotitemId={equipIconId} />
+              {improvement > 0 && (
+                <SlotItemLevel className="slotitem-level">★{improvement}</SlotItemLevel>
+              )}
             </SlotItemContainer>
           </Tooltip>
         )

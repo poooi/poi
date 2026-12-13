@@ -28,7 +28,7 @@ const carrierFleet = createPresetPortState({
   },
 })
 
-// The non-mini layout renders exactly one ItemContainer per statistic:
+// The non-mini layout renders exactly one .fleet-stat-item per statistic:
 // Speed, Lv, FP, ASW, AA, Fighter Power, LOS, Resting/Expedition.
 const STAT_INDEX = {
   aa: 4,
@@ -42,13 +42,13 @@ const STAT_INDEX = {
 } as const
 
 const getStatItems = (canvasElement: HTMLElement): HTMLElement[] => {
-  const items = Array.from(canvasElement.querySelectorAll<HTMLElement>('.fleet-stat > div > div'))
+  const items = Array.from(canvasElement.querySelectorAll<HTMLElement>('.fleet-stat-item'))
   expect(items).toHaveLength(Object.keys(STAT_INDEX).length)
   return items
 }
 
 const getStatValue = (items: HTMLElement[], index: number): HTMLElement => {
-  const value = items[index]?.lastElementChild
+  const value = items[index]?.querySelector('.fleet-stat-value')
   expect(value).toBeInstanceOf(HTMLElement)
   if (!(value instanceof HTMLElement)) throw new Error(`stat ${index} is missing a value`)
   return value
@@ -92,7 +92,7 @@ export const StandardSurfaceFleet = {
     expect(getStatValue(items, STAT_INDEX.fp)).toHaveTextContent('317')
     expect(getStatValue(items, STAT_INDEX.asw)).toHaveTextContent('210')
     expect(getStatValue(items, STAT_INDEX.aa)).toHaveTextContent('387')
-    expect(getStatValue(items, STAT_INDEX.fighterPower).textContent).toMatch(/^\d+\+?$/)
+    expect(getStatValue(items, STAT_INDEX.fighterPower).textContent).toMatch(/^\d+( ~ \d+)?$/)
     expect(getStatValue(items, STAT_INDEX.los).textContent).toMatch(/^\d+\.\d$/)
     expect(canvasElement.querySelector('.expedition-timer')).toBeInstanceOf(HTMLElement)
     expect(items[STAT_INDEX.timer]).toHaveTextContent(i18next.t('main:Resting'))
@@ -131,7 +131,7 @@ export const CarrierTaskForce = {
 
     // Aircrew proficiency gives the carrier loadout a minimum/maximum range.
     const fighterPower = getStatTooltipTarget(items, STAT_INDEX.fighterPower)
-    expect(fighterPower.textContent).toMatch(/^\d+\+$/)
+    expect(fighterPower.textContent).toMatch(/^\d+ ~ \d+$/)
     await userEvent.hover(fighterPower)
     await expectTooltipToContain(i18next.t('main:Minimum FP'))
     expect(
@@ -159,12 +159,12 @@ export const MiniMode = {
     isMini: true,
   },
   play: async ({ canvasElement }) => {
-    const miniItems = canvasElement.querySelectorAll('.fleet-stat > div > span')
-    expect(miniItems).toHaveLength(3)
+    // speed, then fighter power, LOS and total level
+    expect(canvasElement.querySelectorAll('.fleet-stat-value')).toHaveLength(4)
 
     expect(within(canvasElement).getByText(i18next.t('main:Slow'))).toBeVisible()
     expect(
-      within(canvasElement).getByText(i18next.t('main:Fighter Power'), { exact: false }),
+      within(canvasElement).getByText(i18next.t('main:FighterPowerShort'), { exact: false }),
     ).toBeVisible()
     expect(within(canvasElement).getByText(i18next.t('main:LOS'), { exact: false })).toBeVisible()
 

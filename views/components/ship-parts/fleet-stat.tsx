@@ -2,7 +2,7 @@ import type { RootState } from 'views/redux/reducer-factory'
 import type { CountdownNotifyOptions } from 'views/utils/notifiers'
 import type { ShipData } from 'views/utils/selectors'
 
-import { Position, Tooltip } from '@blueprintjs/core'
+import { Classes, Colors, Icon, Position, Tooltip } from '@blueprintjs/core'
 import path from 'path'
 import React, { memo, useCallback, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -53,21 +53,87 @@ const FleetStats = styled.div`
   width: 100%;
 `
 
-const Container = styled.div`
+// the full layout: a line of fleet totals, then the resting/expedition timer and alerts
+const StatLines = styled.div`
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  text-align: left;
+  color: ${Colors.GRAY1};
+
+  .${Classes.DARK} & {
+    color: ${Colors.GRAY4};
+  }
 `
 
-const MiniContainer = styled(Container)`
-  width: 100%;
-  justify-content: space-around;
+const StatLine = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 14px;
 `
 
-const MiniItem = styled.span`
-  flex: 0;
-  margin-left: 5px;
+// the mini layout keeps everything on one line, in the smaller panel's font size
+const MiniStatLine = styled(StatLine)`
+  column-gap: 10px;
+  padding: 0 2px;
+  font-size: 11px;
+  text-align: left;
+  color: ${Colors.GRAY1};
 
-  &:first-child {
-    margin-left: 0;
+  .${Classes.DARK} & {
+    color: ${Colors.GRAY4};
+  }
+`
+
+const StatValue = styled.b`
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: ${Colors.DARK_GRAY1};
+
+  .${Classes.DARK} & {
+    color: ${Colors.LIGHT_GRAY5};
+  }
+`
+
+// one tag for the whole line: every total after it covers the combined fleet
+const CombinedTag = styled.span`
+  padding: 0 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  background: rgb(76 144 240 / 0.16);
+  color: ${Colors.BLUE2};
+
+  .${Classes.DARK} & {
+    color: ${Colors.BLUE5};
+  }
+`
+
+const MiniDamageAlert = styled.span`
+  margin-left: auto;
+  font-weight: 500;
+  color: ${Colors.RED2};
+
+  .${Classes.DARK} & {
+    color: ${Colors.RED5};
+  }
+`
+
+const DamageAlert = styled.span`
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+  background: rgb(231 106 110 / 0.16);
+  color: ${Colors.RED2};
+
+  .${Classes.DARK} & {
+    color: ${Colors.RED5};
   }
 `
 
@@ -81,45 +147,25 @@ const ReconTile = styled.span`
   }
 `
 
-const ItemContainer = styled.div`
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-`
-
-const ItemLabel = styled.div`
-  font-size: 80%;
-`
-
-// marks a label whose value belongs to the combined fleet instead of this fleet alone
-const CombinedMark = styled.span`
-  margin-left: 0.25em;
-  opacity: 0.8;
-`
-
-const Item = ({
-  label,
-  combined,
-  children,
-}: {
-  label: string
-  combined?: boolean
-  children: React.ReactNode
-}) => {
-  const { t } = useTranslation('main')
-  return (
-    <ItemContainer>
-      <ItemLabel>
-        {label}
-        {combined && <CombinedMark className="combined-fleet-mark">{t('main:ComFl')}</CombinedMark>}
-      </ItemLabel>
-      <div>{children}</div>
-    </ItemContainer>
-  )
-}
+const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <span className="fleet-stat-item">
+    {label} <StatValue className="fleet-stat-value">{children}</StatValue>
+  </span>
+)
 
 const tykuText = ({ min, max }: { min: number; max: number }) =>
   max === min ? `${min}` : `${min}+`
+
+// the full layout has room for the whole proficiency range
+const tykuRangeText = ({ min, max }: { min: number; max: number }) =>
+  max === min ? `${min}` : `${min} ~ ${max}`
+
+// HP at or below a quarter of max, the game's heavy damage threshold
+const isHeavilyDamaged = (shipData: ShipData | undefined) => {
+  const now = shipData?.[0]?.api_nowhp ?? 0
+  const max = shipData?.[0]?.api_maxhp ?? 0
+  return max > 0 && now > 0 && now * 4 <= max
+}
 
 interface DualProps {
   own: React.ReactNode
@@ -344,6 +390,7 @@ const combinedStatSelector = createSelector(
   [combinedShipsDataSelector, combinedTykuSelector, combinedSakuSelector, combinedSpeedSelector],
   (shipsData, tyku, saku, fleetSpeed) => ({
     ...sumShipStats(shipsData),
+    heavilyDamaged: shipsData.filter(isHeavilyDamaged).length,
     tyku,
     saku,
     fleetSpeed,
@@ -437,132 +484,172 @@ export const FleetStat = memo(({ fleetId, isMini, isMainView = false }: FleetSta
   }
 
   const timerId = useId()
+  const heavilyDamaged = shipsData.filter(isHeavilyDamaged).length
 
   return (
     <FleetStats className="fleet-stat">
       {isMini ? (
-        <MiniContainer>
-          <MiniItem>
+        <MiniStatLine>
+          {combined && (
+            <CombinedTag className="combined-fleet-mark" title={t('main:Combined Fleet (Fleet)')}>
+              {t('main:ComFl')}
+            </CombinedTag>
+          )}
+          <StatValue className="fleet-stat-value">
             <DualStat
               own={t(`main:${getSpeedLabel(speed)}`)}
               combined={combined && t(`main:${getSpeedLabel(combined.fleetSpeed.speed)}`)}
             />
-          </MiniItem>
-          <MiniItem>
-            {t('main:Fighter Power')}
-            {combined && <CombinedMark>{t('main:ComFl')}</CombinedMark>}{' '}
+          </StatValue>
+          <Item label={t('main:FighterPowerShort')}>
             <DualStat own={tykuText(tyku)} combined={combined && tykuText(combined.tyku)} />
-          </MiniItem>
-          <MiniItem>
-            {t('main:LOS')}
-            {combined && <CombinedMark>{t('main:ComFl')}</CombinedMark>}{' '}
+          </Item>
+          <Item label={t('main:LOS')}>
             <DualStat
               own={saku33.total.toFixed(1)}
               combined={combined && combined.saku.saku33.total.toFixed(1)}
             />
-          </MiniItem>
-        </MiniContainer>
-      ) : (
-        <Container>
-          <Item label={t('data:Speed')} combined={!!combined}>
-            <DualStat
-              own={t(`main:${getSpeedLabel(speed)}`)}
-              combined={combined && t(`main:${getSpeedLabel(combined.fleetSpeed.speed)}`)}
-            />
           </Item>
-          <Item label={t('data:Lv')} combined={!!combined}>
+          <Item label={t('data:Lv')}>
             <DualStat own={totalLv} combined={combined?.totalLv} />
           </Item>
-          <Item label={t('data:FP')} combined={!!combined}>
-            <DualStat own={totalFP} combined={combined?.totalFP} />
-          </Item>
-          <Item label={t('data:ASW')} combined={!!combined}>
-            <DualStat own={totalASW} combined={combined?.totalASW} />
-          </Item>
-          <Item label={t('data:AA')} combined={!!combined}>
-            <DualStat own={totalAA} combined={combined?.totalAA} />
-          </Item>
-          <Item label={t('main:Fighter Power')} combined={!!combined}>
-            <Tooltip
-              position={Position.BOTTOM}
-              content={
-                <div>
-                  {combined && <div>{t('main:Combined Fleet (Fleet)')}</div>}
+          {(combined?.heavilyDamaged ?? heavilyDamaged) > 0 && (
+            <MiniDamageAlert className="fleet-damage-alert">
+              <DualStat
+                own={t('main:HeavilyDamagedShort', { count: heavilyDamaged })}
+                combined={
+                  combined && t('main:HeavilyDamagedShort', { count: combined.heavilyDamaged })
+                }
+              />
+            </MiniDamageAlert>
+          )}
+        </MiniStatLine>
+      ) : (
+        <StatLines>
+          <StatLine>
+            {combined && (
+              <CombinedTag className="combined-fleet-mark" title={t('main:Combined Fleet (Fleet)')}>
+                {t('main:ComFl')}
+              </CombinedTag>
+            )}
+            <Item label={t('data:Speed')}>
+              <DualStat
+                own={t(`main:${getSpeedLabel(speed)}`)}
+                combined={combined && t(`main:${getSpeedLabel(combined.fleetSpeed.speed)}`)}
+              />
+            </Item>
+            <Item label={t('data:Lv')}>
+              <DualStat own={totalLv} combined={combined?.totalLv} />
+            </Item>
+            <Item label={t('data:FP')}>
+              <DualStat own={totalFP} combined={combined?.totalFP} />
+            </Item>
+            <Item label={t('data:ASW')}>
+              <DualStat own={totalASW} combined={combined?.totalASW} />
+            </Item>
+            <Item label={t('data:AA')}>
+              <DualStat own={totalAA} combined={combined?.totalAA} />
+            </Item>
+            <Item label={t('main:Fighter Power')}>
+              <Tooltip
+                position={Position.BOTTOM}
+                content={
                   <div>
-                    {t('main:Minimum FP')}:{' '}
-                    <DualValue own={tyku.min} combined={combined?.tyku.min} />
+                    {combined && <div>{t('main:Combined Fleet (Fleet)')}</div>}
+                    <div>
+                      {t('main:Minimum FP')}:{' '}
+                      <DualValue own={tyku.min} combined={combined?.tyku.min} />
+                    </div>
+                    <div>
+                      {t('main:Maximum FP')}:{' '}
+                      <DualValue own={tyku.max} combined={combined?.tyku.max} />
+                    </div>
+                    <div>
+                      {t('main:Basic FP')}:{' '}
+                      <DualValue own={tyku.basic} combined={combined?.tyku.basic} />
+                    </div>
                   </div>
-                  <div>
-                    {t('main:Maximum FP')}:{' '}
-                    <DualValue own={tyku.max} combined={combined?.tyku.max} />
-                  </div>
-                  <div>
-                    {t('main:Basic FP')}:{' '}
-                    <DualValue own={tyku.basic} combined={combined?.tyku.basic} />
-                  </div>
-                </div>
-              }
-            >
-              <span>{tykuText(combined?.tyku ?? tyku)}</span>
-            </Tooltip>
-          </Item>
-          <Item label={t('main:LOS')} combined={!!combined}>
-            <Tooltip
-              position={Position.BOTTOM}
-              content={
-                <InfoTooltip className="info-tooltip">
-                  {combined && (
-                    <ReconTile className="recon-title">
-                      {t('main:Combined Fleet (Fleet)')}
-                    </ReconTile>
-                  )}
-                  <ReconTile className="recon-title">{t('main:Total')}</ReconTile>
-                  <InfoTooltipEntry className="info-tooltip-entry">
-                    <InfoTooltipItem className="info-tooltip-item" />
-                    <span>
-                      <DualValue own={totalLoS} combined={combined?.totalLoS} />
-                    </span>
-                  </InfoTooltipEntry>
-                  <ReconTile className="recon-title">{t('main:Formula 33')}</ReconTile>
-                  <InfoTooltipEntry className="info-tooltip-entry">
-                    <InfoTooltipItem className="info-tooltip-item">× 1</InfoTooltipItem>
-                    <span>
-                      <DualValue own={saku33.total} combined={combined?.saku.saku33.total} />
-                    </span>
-                  </InfoTooltipEntry>
-                  <InfoTooltipEntry className="info-tooltip-entry">
-                    <InfoTooltipItem className="info-tooltip-item">{'× 2'}</InfoTooltipItem>
-                    <span>
-                      <DualValue own={saku33x2.total} combined={combined?.saku.saku33x2.total} />
-                    </span>
-                  </InfoTooltipEntry>
-                  <InfoTooltipEntry className="info-tooltip-entry">
-                    <InfoTooltipItem className="info-tooltip-item">{'× 3'}</InfoTooltipItem>
-                    <span>
-                      <DualValue own={saku33x3.total} combined={combined?.saku.saku33x3.total} />
-                    </span>
-                  </InfoTooltipEntry>
-                  <InfoTooltipEntry className="info-tooltip-entry">
-                    <InfoTooltipItem className="info-tooltip-item">{'× 4'}</InfoTooltipItem>
-                    <span>
-                      <DualValue own={saku33x4.total} combined={combined?.saku.saku33x4.total} />
-                    </span>
-                  </InfoTooltipEntry>
-                </InfoTooltip>
-              }
-            >
-              <span>{(combined?.saku.saku33 ?? saku33).total.toFixed(1)}</span>
-            </Tooltip>
-          </Item>
-          <Item label={inExpedition ? t('main:Expedition') : t('main:Resting')}>
-            <CountdownLabel
-              fleetId={`${timerId}-${fleetId}`}
-              fleetName={fleetName}
-              completeTime={completeTime}
-              shouldNotify={!inExpedition && !inBattle && !isMainView && !!canNotify}
-            />
-          </Item>
-        </Container>
+                }
+              >
+                <span>{tykuRangeText(combined?.tyku ?? tyku)}</span>
+              </Tooltip>
+            </Item>
+            <Item label={t('main:LOS')}>
+              <Tooltip
+                position={Position.BOTTOM}
+                content={
+                  <InfoTooltip className="info-tooltip">
+                    {combined && (
+                      <ReconTile className="recon-title">
+                        {t('main:Combined Fleet (Fleet)')}
+                      </ReconTile>
+                    )}
+                    <ReconTile className="recon-title">{t('main:Total')}</ReconTile>
+                    <InfoTooltipEntry className="info-tooltip-entry">
+                      <InfoTooltipItem className="info-tooltip-item" />
+                      <span>
+                        <DualValue own={totalLoS} combined={combined?.totalLoS} />
+                      </span>
+                    </InfoTooltipEntry>
+                    <ReconTile className="recon-title">{t('main:Formula 33')}</ReconTile>
+                    <InfoTooltipEntry className="info-tooltip-entry">
+                      <InfoTooltipItem className="info-tooltip-item">× 1</InfoTooltipItem>
+                      <span>
+                        <DualValue own={saku33.total} combined={combined?.saku.saku33.total} />
+                      </span>
+                    </InfoTooltipEntry>
+                    <InfoTooltipEntry className="info-tooltip-entry">
+                      <InfoTooltipItem className="info-tooltip-item">{'× 2'}</InfoTooltipItem>
+                      <span>
+                        <DualValue own={saku33x2.total} combined={combined?.saku.saku33x2.total} />
+                      </span>
+                    </InfoTooltipEntry>
+                    <InfoTooltipEntry className="info-tooltip-entry">
+                      <InfoTooltipItem className="info-tooltip-item">{'× 3'}</InfoTooltipItem>
+                      <span>
+                        <DualValue own={saku33x3.total} combined={combined?.saku.saku33x3.total} />
+                      </span>
+                    </InfoTooltipEntry>
+                    <InfoTooltipEntry className="info-tooltip-entry">
+                      <InfoTooltipItem className="info-tooltip-item">{'× 4'}</InfoTooltipItem>
+                      <span>
+                        <DualValue own={saku33x4.total} combined={combined?.saku.saku33x4.total} />
+                      </span>
+                    </InfoTooltipEntry>
+                  </InfoTooltip>
+                }
+              >
+                <span>{(combined?.saku.saku33 ?? saku33).total.toFixed(1)}</span>
+              </Tooltip>
+            </Item>
+          </StatLine>
+          <StatLine>
+            <span>
+              <Item label={inExpedition ? t('main:Expedition') : t('main:Resting')}>
+                <CountdownLabel
+                  fleetId={`${timerId}-${fleetId}`}
+                  fleetName={fleetName}
+                  completeTime={completeTime}
+                  shouldNotify={!inExpedition && !inBattle && !isMainView && !!canNotify}
+                />
+              </Item>
+              {!inExpedition && completeTime > 0 && (
+                <> {t('main:UntilAllCond', { cond: condTarget })}</>
+              )}
+            </span>
+            {(combined?.heavilyDamaged ?? heavilyDamaged) > 0 && (
+              <DamageAlert className="fleet-damage-alert">
+                <Icon icon="warning-sign" size={12} />
+                <DualStat
+                  own={t('main:HeavilyDamagedCount', { count: heavilyDamaged })}
+                  combined={
+                    combined && t('main:HeavilyDamagedCount', { count: combined.heavilyDamaged })
+                  }
+                />
+              </DamageAlert>
+            )}
+          </StatLine>
+        </StatLines>
       )}
     </FleetStats>
   )

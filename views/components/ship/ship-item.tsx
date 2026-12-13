@@ -1,17 +1,18 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Intent, Position, ProgressBar, Tag, Tooltip } from '@blueprintjs/core'
+import { Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { MaterialIcon } from 'views/components/etc/icon'
+import { CondPill, HpBar, HpText, SupplyBar } from 'views/components/ship-parts/gauges'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
 import {
   Gradient,
   ShipAvatar,
   ShipBasic,
-  ShipCond,
+  ShipExpBar,
   ShipFB,
   ShipHP,
   ShipHPTooltip,
@@ -27,14 +28,7 @@ import {
   StatusLabelContainer,
   ShipStatusContainer,
 } from 'views/components/ship-parts/styled-components'
-import {
-  asIntent,
-  getCondStyle,
-  getHpStyle,
-  getMaterialStyle,
-  getSpeedLabel,
-  getStatusStyle,
-} from 'views/utils/game-utils'
+import { getSpeedLabel, getStatusStyle } from 'views/utils/game-utils'
 import { resolveTime } from 'views/utils/tools'
 
 import { shipRowDataSelectorFactory } from '../ship-parts/selector-factories'
@@ -182,6 +176,8 @@ export const ShipRow = memo(
             </>
           )}
 
+          <ShipExpBar className="ship-exp-bar" percent={apiExp[2] ?? 0} $avatar={enableAvatar} />
+
           {!hideShipName && (
             <ShipBasic className="ship-basic" avatar={enableAvatar}>
               {shipBasicContent}
@@ -211,7 +207,7 @@ export const ShipRow = memo(
 
           <ShipHPTooltip content={hpTip} position={Position.TOP}>
             <ShipHP className="ship-hp" style={labelStatusStyle}>
-              {apiNowhp} / {apiMaxhp}
+              <HpText now={apiNowhp} max={apiMaxhp} />
             </ShipHP>
           </ShipHPTooltip>
 
@@ -221,16 +217,12 @@ export const ShipRow = memo(
 
           <ShipStatusContainer className="status-cond" style={labelStatusStyle}>
             <Tooltip content={condTip} position={Position.TOP}>
-              <ShipCond className={`ship-cond ${getCondStyle(apiCond)}`}>{apiCond}</ShipCond>
+              <CondPill cond={apiCond} />
             </Tooltip>
           </ShipStatusContainer>
 
           <ShipHPProgress className="hp-progress" style={labelStatusStyle}>
-            <ProgressBar
-              stripes={false}
-              intent={asIntent(getHpStyle(hpPercentage))}
-              value={hpPercentage / 100}
-            />
+            <HpBar percent={hpPercentage} />
           </ShipHPProgress>
 
           <ShipStatWToolTip
@@ -244,18 +236,10 @@ export const ShipRow = memo(
 
           <ShipFB className="ship-fb" style={labelStatusStyle}>
             <Tooltip className="ship-fb-item" position={Position.RIGHT} content={fuelTip}>
-              <ProgressBar
-                stripes={false}
-                intent={asIntent(getMaterialStyle(fuelPercentage))}
-                value={fuelPercentage / 100}
-              />
+              <SupplyBar percent={fuelPercentage} />
             </Tooltip>
             <Tooltip className="ship-fb-item" position={Position.RIGHT} content={ammoTip}>
-              <ProgressBar
-                stripes={false}
-                intent={asIntent(getMaterialStyle(ammoPercentage))}
-                value={ammoPercentage / 100}
-              />
+              <SupplyBar percent={ammoPercentage} />
             </Tooltip>
           </ShipFB>
 

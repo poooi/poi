@@ -1,7 +1,9 @@
-import { ButtonGroup, Card, Tag, Tooltip } from '@blueprintjs/core'
+import { Card, Tag, Tooltip } from '@blueprintjs/core'
 import { css, styled } from 'styled-components'
 import { Avatar } from 'views/components/etc/avatar'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
+
+import { ExpBar } from './gauges'
 
 // White right-aligned text rendered over a ship/equip avatar. The main ship
 // panel uses the default soft 10px shadow; the mini panel uses a tight 3px one.
@@ -17,41 +19,6 @@ export const overAvatarText = ({
     font-weight: ${fontWeight};
   `}
   text-shadow: #000 0 0 ${shadowBlur};
-`
-
-// Blueprint styles an intent button as a solid chip but a no-intent one as a
-// light surface (and assets/css/blueprint-vibrant.css makes that surface
-// translucent on top), so an `Intent.NONE` fleet sat visibly "unpressed" next
-// to its neighbours and the state colors read as selection instead. Patch the
-// no-intent buttons only, with blueprint's own solid `bp6-intent-default`
-// colors, so every state shares one shape and only `.bp6-active` looks pressed.
-// The `!important` matches the theme's own `!important` background rules.
-const plainFleetSwitchButton = `.bp6-button:not([class*='bp6-intent-'], :disabled, .bp6-disabled)`
-
-export const fleetSwitchButtonStyle = css`
-  ${plainFleetSwitchButton} {
-    background-color: var(--bp-intent-default-rest) !important;
-    box-shadow:
-      inset 0 0 0 var(--bp-surface-border-width)
-        color-mix(in oklch, var(--bp-surface-border-color-strong) 90%, var(--bp-palette-black)),
-      0 1px 2px color-mix(in oklch, var(--bp-palette-black) 10%, transparent);
-    color: var(--bp-intent-default-foreground);
-  }
-  ${plainFleetSwitchButton}:hover {
-    background-color: var(--bp-intent-default-hover) !important;
-    box-shadow:
-      inset 0 0 0 var(--bp-surface-border-width)
-        color-mix(in oklch, var(--bp-surface-border-color-strong) 90%, var(--bp-palette-black)),
-      0 1px 2px color-mix(in oklch, var(--bp-palette-black) 20%, transparent);
-  }
-  ${plainFleetSwitchButton}:active,
-  ${plainFleetSwitchButton}.bp6-active {
-    background-color: var(--bp-intent-default-active) !important;
-    box-shadow:
-      inset 0 0 0 var(--bp-surface-border-width)
-        color-mix(in oklch, var(--bp-surface-border-color-strong) 90%, var(--bp-palette-black)),
-      0 1px 2px color-mix(in oklch, var(--bp-palette-black) 20%, transparent);
-  }
 `
 
 export const ShipCard = styled(Card)`
@@ -129,26 +96,6 @@ export const ShipDetails = styled(ScrollShadow)`
   padding: 0 2px 2px;
 `
 
-export const FleetNameButtonContainer = styled.div`
-  overflow: scroll;
-  display: flex;
-  flex-flow: row;
-`
-
-export const FleetNameButton = styled(ButtonGroup)`
-  white-space: nowrap;
-  display: flex;
-  padding: 5px 5px 1px;
-  width: 100%;
-
-  .bp6-button {
-    flex: 1;
-    overflow: hidden;
-  }
-
-  ${fleetSwitchButtonStyle}
-`
-
 export const AirbaseArea = styled.div`
   padding-left: 8px;
   text-align: left;
@@ -176,11 +123,11 @@ export const ShipItem = styled.div.withConfig({
   ${({ avatar = true, shipName = true, isLBAC = false }) => {
     const avatarWidth = avatar ? '70px' : 0
     const nameWidth = shipName ? 'minmax(95px, 150px)' : '32px'
-    const fbWidth = isLBAC ? 0 : 'minmax(30px, 3fr)'
+    const fbWidth = isLBAC ? 0 : '16px'
     return css`
       grid-template-columns:
         ${avatarWidth} ${nameWidth} minmax(60px, 4fr)
-        18px 42px ${fbWidth} 172px;
+        18px 42px ${fbWidth} 192px;
       grid-template-rows: 16px 10px 16px 16px;
       column-gap: 6px;
     `
@@ -337,8 +284,12 @@ export const ShipSubTextTooltip = styled(Tooltip)`
 
 export const ShipHPTooltip = styled(Tooltip)`
   grid-column: 3 / 4;
-  grid-row: 2 / 4;
-  align-self: flex-end;
+  grid-row: 2 / 5;
+
+  /* centered between the speed text and the HP bar (6px, at the bottom of row 4); the -3px
+     makes up for the speed text sitting above its row's bottom edge */
+  align-self: center;
+  margin: -3px 0 6px;
   z-index: 101;
 `
 
@@ -356,44 +307,79 @@ export const ShipStatWToolTip = styled(Tooltip)`
 
 export const ShipHP = styled.span`
   grid-column: 3 / 4;
-  grid-row: 2 / 4;
-  align-self: flex-end;
+  grid-row: 2 / 5;
+
+  /* centered between the speed text and the HP bar (6px, at the bottom of row 4); the -3px
+     makes up for the speed text sitting above its row's bottom edge */
+  align-self: center;
+  margin: -3px 0 6px;
 `
 
 export const StatusLabelContainer = styled.div`
   grid-column: 4 / 5;
-  grid-row: 2 / 4;
+  grid-row: 2 / 5;
+
+  /* centered between the speed text and the HP bar (6px, at the bottom of row 4); the -3px
+     makes up for the speed text sitting above its row's bottom edge */
+  align-self: center;
+  margin: -3px 0 6px;
   z-index: 101;
-  align-self: flex-end;
+
+  /* same height and corners as the cond pill beside it (its line box plus padding) */
+  .bp6-tag {
+    height: 22.8px;
+    border-radius: 6px;
+  }
 `
 
 export const ShipStatusContainer = styled.div`
   grid-column: 5 / 6;
-  grid-row: 2 / 4;
-  place-self: flex-end flex-end;
+  grid-row: 2 / 5;
+
+  /* centered between the speed text and the HP bar (6px, at the bottom of row 4); the -3px
+     makes up for the speed text sitting above its row's bottom edge */
+  place-self: center end;
+  margin: -3px 0 6px;
   z-index: 101;
 `
 
 export const ShipHPProgress = styled.div`
   grid-column: 3 / 6;
   grid-row: 4 / 5;
+  align-self: end;
 `
 
+// fuel and ammo as two thin vertical gauges, side by side, ending level with the HP bar
 export const ShipFB = styled.span`
   grid-column: 6 / 7;
-  grid-row: 3 / 5;
+  grid-row: 2 / 5;
+  align-self: stretch;
   display: flex;
-  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
 
   > * {
-    margin-top: 4px;
+    display: flex;
+    height: 100%;
   }
 `
 
+// level progress along the bottom edge of the avatar (or the name column without one)
+export const ShipExpBar = styled(ExpBar)<{ $avatar?: boolean }>`
+  z-index: 3;
+  grid-column: ${({ $avatar }) => ($avatar ? '1 / 3' : '2 / 3')};
+  grid-row: 4 / 5;
+  align-self: end;
+  pointer-events: none;
+`
+
+// padding-bottom keeps the onslot badge, which hangs below each cell, inside the row:
+// ShipItem clips its overflow
 export const ShipSlot = styled.div`
   grid-column: 7 / 8;
   grid-row: 2 / 5;
   align-self: flex-end;
+  padding-bottom: 4px;
 `
 
 export const ShipLabel = styled.span.withConfig({ shouldForwardProp: (prop) => prop !== 'isTag' })<{
@@ -425,59 +411,99 @@ export const ShipLabel = styled.span.withConfig({ shouldForwardProp: (prop) => p
     `}
 `
 
-export const ShipCond = styled.span`
-  display: table;
-  margin-left: auto;
-  text-align: right;
-  width: 30px;
-`
-
 export const SlotItems = styled.div`
   display: flex;
 `
 
+// One equipment slot as a fixed cell: the icon centered, the onslot count as a badge at
+// the bottom right, improvement level at the top right. The reinforcement-expansion slot
+// sits apart behind a divider and is dashed while unlocked but empty.
 export const SlotItemContainer = styled.div.withConfig({
   shouldForwardProp: (prop) => !['showOnslot', 'warning'].includes(prop),
 })<{ showOnslot?: boolean; warning?: boolean }>`
-  display: inline;
-  margin-right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
-  vertical-align: bottom;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-right: 3px;
+  border: 1px solid rgb(128 128 128 / 0.3);
+  border-radius: 6px;
+  background-color: rgb(128 128 128 / 0.14);
+  color: ${(props) => props.warning && props.theme.ORANGE3};
 
-  &::after {
-    background-color: ${(props) => props.theme.slotBg};
-    border-radius: 9px;
-    bottom: -3px;
-    content: attr(data-onslot);
-    font-size: 12px;
-    height: 18px;
-    left: -3px;
-    line-height: 18px;
-    padding-left: 2px;
-    padding-right: 2px;
-    position: absolute;
-    text-align: center;
-    width: 18px;
-    display: ${(props) => (props.showOnslot ? 'inline' : 'none')};
+  &.empty {
+    background-color: transparent;
+
+    .slotitem-img {
+      opacity: 0.35;
+    }
   }
 
-  color: ${(props) => props.warning && props.theme.ORANGE1};
+  &.exslot {
+    margin-left: 8px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -7px;
+      top: 4px;
+      bottom: 4px;
+      width: 1px;
+      background-color: rgb(128 128 128 / 0.45);
+    }
+  }
+
+  &.exslot.empty {
+    border-style: dashed;
+  }
+
+  &::after {
+    content: attr(data-onslot);
+    position: absolute;
+    right: -3px;
+    bottom: -4px;
+    box-sizing: border-box;
+    min-width: 15px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background-color: ${(props) => props.theme.slotBg};
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    display: ${(props) => (props.showOnslot ? 'inline-block' : 'none')};
+  }
 
   .png,
   .reconstructed {
-    height: 32px;
-    margin-bottom: -3px;
-    margin-left: -5px;
-    margin-top: -5px;
-    width: 32px;
+    width: 30px;
+    height: 30px;
+    margin: -2px;
   }
 
   .svg:not(.reconstructed) {
-    transform: scale(1.25);
-    transform-origin: bottom left;
-    height: 23px;
-    width: 26px;
+    width: 22px;
+    height: 22px;
   }
+`
+
+export const SlotItemLevel = styled.span`
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #45a9a5;
+  text-shadow:
+    0 0 2px ${(props) => props.theme.slotBg},
+    0 0 2px ${(props) => props.theme.slotBg};
+  pointer-events: none;
 `
 
 export const OnSlotMini = styled(Tag).withConfig({ shouldForwardProp: (prop) => prop !== 'hide' })<{

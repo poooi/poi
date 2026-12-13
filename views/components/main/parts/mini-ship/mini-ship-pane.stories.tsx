@@ -11,6 +11,10 @@ import { createMockFleet, createMockRepairDock } from '../../../../../.storybook
 import { createPresetPortState } from '../../../../../.storybook/fixtures/presets'
 import { MiniShip } from './index'
 
+// HP renders as separate "now" and " / max" spans inside `.ship-hp`
+const hpText = (text: string) => (_content: string, element: Element | null) =>
+  element?.classList.contains('ship-hp') === true && element.textContent === text
+
 const NOW = Date.now()
 
 type PortOverrides = Parameters<typeof createPresetPortState>[0]
@@ -158,15 +162,15 @@ export const FleetOneMixedStatus = {
     // Full HP, heavy damage (red), repairing, resupply needed, medium damage
     // (orange), and the fatigued condition all live in fleet I.
     expect(within(firstDeck).getByText(i18next.t('resources:秋月改'))).toBeVisible()
-    expect(within(firstDeck).getByText('37 / 37')).toBeVisible()
-    expect(within(firstDeck).getByText('12 / 98')).toBeVisible()
-    expect(within(firstDeck).getByText('60 / 81')).toBeVisible()
-    expect(within(firstDeck).getByText('12 / 31')).toBeVisible()
+    expect(within(firstDeck).getByText(hpText('37 / 37'))).toBeVisible()
+    expect(within(firstDeck).getByText(hpText('12 / 98'))).toBeVisible()
+    expect(within(firstDeck).getByText(hpText('60 / 81'))).toBeVisible()
+    expect(within(firstDeck).getByText(hpText('12 / 31'))).toBeVisible()
     expect(within(firstDeck).getByText(i18next.t('resources:夕張改二特'))).toBeVisible()
 
     expect(firstDeck.querySelector('.ship-cond.poi-ship-cond-0')).toBeInstanceOf(HTMLElement)
-    expect(firstDeck.querySelector('.hp-progress .bp6-intent-red')).toBeInstanceOf(HTMLElement)
-    expect(firstDeck.querySelector('.hp-progress .bp6-intent-orange')).toBeInstanceOf(HTMLElement)
+    expect(firstDeck.querySelector('.hp-progress .hp-bar-red')).toBeInstanceOf(HTMLElement)
+    expect(firstDeck.querySelector('.hp-progress .hp-bar-orange')).toBeInstanceOf(HTMLElement)
 
     // The slowest ship sets the fleet speed, and the mini FleetStat recomputes it.
     expect(firstDeck.querySelector('.fleet-stat')?.textContent).toContain(i18next.t('main:Slow'))
@@ -297,7 +301,7 @@ export const EmptyFleet = {
     expect(firstDeck.querySelectorAll('.ship-tile')).toHaveLength(0)
     const stat = firstDeck.querySelector('.fleet-stat')
     expect(stat?.textContent).toContain(i18next.t('main:Unknown'))
-    expect(stat?.textContent).toContain(i18next.t('main:Fighter Power'))
+    expect(stat?.textContent).toContain(i18next.t('main:FighterPowerShort'))
     expect(stat?.textContent).toContain(i18next.t('main:LOS'))
 
     const secondButton = fleetButtons[1]
@@ -391,7 +395,7 @@ export const CompactColumns = {
     const compactDeck = getDeck(canvasElement, 0)
     expect(compactDeck.querySelectorAll('.ship-lv-avatar').length).toBeGreaterThan(0)
     expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
-    expect(within(compactDeck).getByText('12 / 98')).toBeVisible()
+    expect(within(compactDeck).getByText(hpText('12 / 98'))).toBeVisible()
 
     // Resize above the breakpoint and let the production ResizeSensor publish
     // the measured width before asserting the wide layout.
@@ -416,7 +420,7 @@ export const CompactColumns = {
     const resizedDeck = getDeck(canvasElement, 0)
     expect(resizedDeck.querySelectorAll('.ship-lv-avatar').length).toBeGreaterThan(0)
     expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
-    expect(within(resizedDeck).getByText('12 / 98')).toBeVisible()
+    expect(within(resizedDeck).getByText(hpText('12 / 98'))).toBeVisible()
   },
   render: () => <CompactColumnsFixture />,
 } satisfies Story

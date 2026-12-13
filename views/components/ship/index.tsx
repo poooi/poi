@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Button, ResizeSensor } from '@blueprintjs/core'
+import { ResizeSensor } from '@blueprintjs/core'
 import { debounce, times } from 'lodash'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
@@ -9,11 +9,10 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
 import { FleetStat } from 'views/components/ship-parts/fleet-stat'
+import { FleetSwitchBar, FleetSwitchButton } from 'views/components/ship-parts/fleet-switch'
 import { ShipContextMenuHint } from 'views/components/ship-parts/ship-context-menu'
 import {
   AirbaseArea,
-  FleetNameButton,
-  FleetNameButtonContainer,
   ShipCard,
   ShipDeck,
   ShipDetails,
@@ -62,14 +61,15 @@ const ShipViewSwitchButton = ({
   const selector = React.useMemo(() => shipViewSwitchButtonDataSelectorFactory(fleetId), [fleetId])
   const { fleetName, fleetState } = useSelector((state: RootState) => selector(state))
   return (
-    <Button
+    <FleetSwitchButton
       intent={getFleetIntent(fleetState, disabled)}
       onClick={onClick}
       disabled={disabled}
       active={fleetId === activeFleetId}
+      title={fleetName || DEFAULT_FLEET_NAMES[fleetId]}
     >
       {fleetName || DEFAULT_FLEET_NAMES[fleetId]}
-    </Button>
+    </FleetSwitchButton>
   )
 }
 
@@ -219,18 +219,16 @@ const ShipView: FC = () => {
   return (
     <ShipWrapper className="ship-wrapper">
       <ShipCard onDoubleClick={changeMainView} className="ship-card">
-        <FleetNameButtonContainer className="div-row fleet-name-button-container">
-          <FleetNameButton className="fleet-name-button">
-            {times(4).map((i) => (
-              <ShipViewSwitchButton
-                key={i}
-                fleetId={i}
-                disabled={i + 1 > fleetCount}
-                onClick={() => handleClick(i)}
-                activeFleetId={activeFleetId}
-              />
-            ))}
-          </FleetNameButton>
+        <FleetSwitchBar className="div-row fleet-name-button-container fleet-name-button">
+          {times(4).map((i) => (
+            <ShipViewSwitchButton
+              key={i}
+              fleetId={i}
+              disabled={i + 1 > fleetCount}
+              onClick={() => handleClick(i)}
+              activeFleetId={activeFleetId}
+            />
+          ))}
           <LandbaseButton
             key={4}
             fleetId={4}
@@ -239,7 +237,7 @@ const ShipView: FC = () => {
             activeFleetId={activeFleetId}
             isMini={false}
           />
-        </FleetNameButtonContainer>
+        </FleetSwitchBar>
         <ResizeSensor onResize={handleResize}>
           <ShipTabContent className="ship-tab-container ship-tab-content">
             {times(4).map((i) => (

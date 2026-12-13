@@ -1,6 +1,7 @@
 import { Tag } from '@blueprintjs/core'
 import { css, styled } from 'styled-components'
 import { Avatar } from 'views/components/etc/avatar'
+import { ExpBar } from 'views/components/ship-parts/gauges'
 import { Gradient, overAvatarText } from 'views/components/ship-parts/styled-components'
 
 export const SlotItemContainerMini = styled.div`
@@ -92,7 +93,7 @@ export const MiniShipItem = styled.div.withConfig({
   ${({ avatar = true, shipName = true, isLBAC = false }) => {
     const avatarWidth = avatar ? '50px' : '0'
     const nameWidth = shipName ? 'minmax(35px, 95px)' : isLBAC ? '1fr' : '15px'
-    const dataWidth = isLBAC ? '32px 120px' : 'minmax(70px, 5fr) 18px 42px'
+    const dataWidth = isLBAC ? '32px 128px' : 'minmax(70px, 5fr) 18px 42px'
     return css`
       grid-template-columns: ${avatarWidth} ${nameWidth} ${dataWidth};
       grid-template-rows: 20px 13px;
@@ -155,23 +156,40 @@ export const ShipStateText = styled.div`
 `
 
 export const MiniShipHP = styled.span`
-  font-size: 110%;
+  white-space: nowrap;
   grid-row: 1 / 2;
+
+  /* centered between the tile's top edge and the HP bar below (margins measured in Storybook) */
+  align-self: center;
+  margin: 3px 0 -4px;
   grid-column: 3 / 4;
 `
 
 export const MiniStatusLabelContainer = styled.div`
   grid-row: 1 / 2;
+
+  /* centered between the tile's top edge and the HP bar below (margins measured in Storybook) */
+  align-self: center;
+  margin: 3px 0 -4px;
   grid-column: 4 / 5;
   position: relative;
   text-align: center;
   vertical-align: middle;
   z-index: 101;
+
+  /* same height and corners as the cond pill beside it (its line box plus padding) */
+  .bp6-tag {
+    height: 18.4px;
+    border-radius: 5px;
+  }
 `
 
 export const MiniShipCond = styled.div`
-  align-self: flex-end;
   grid-row: 1 / 2;
+
+  /* centered between the tile's top edge and the HP bar below (margins measured in Storybook) */
+  align-self: center;
+  margin: 3px 0 -4px;
   grid-column: 5 / 6;
   text-align: right;
   white-space: nowrap;
@@ -181,11 +199,18 @@ export const HPProgress = styled.div`
   grid-row: 2 / 3;
   grid-column: 3 / 6;
 
-  .bp6-progress-bar {
-    flex: auto;
-    height: 7px;
-    margin-top: 3px;
+  .hp-bar {
+    margin-top: 4px;
   }
+`
+
+// level progress along the bottom edge of the avatar (or the name column without one)
+export const MiniExpBar = styled(ExpBar)<{ $avatar?: boolean }>`
+  z-index: 3;
+  grid-row: 2 / 3;
+  grid-column: ${({ $avatar }) => ($avatar ? '1 / 3' : '2 / 3')};
+  align-self: end;
+  pointer-events: none;
 `
 
 export const MiniShipAvatar = styled(Avatar)`

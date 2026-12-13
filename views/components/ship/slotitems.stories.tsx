@@ -215,8 +215,8 @@ export const WithExSlot = {
 
     const containers = canvasElement.querySelectorAll<HTMLElement>('.slotitem-container')
     expect(containers).toHaveLength(6)
-    expect(containers[5].getAttribute('data-onslot')).toBe('+')
-    expect(containers[5].classList.contains('with-onslot')).toBe(true)
+    expect(containers[5].classList.contains('exslot')).toBe(true)
+    expect(containers[5].classList.contains('without-onslot')).toBe(true)
 
     const exTip = await hoverTooltip(containers[5], i18next.t('resources:新型高温高圧缶'))
     expect(exTip.textContent).toContain(i18next.t('resources:新型高温高圧缶'))

@@ -196,5 +196,9 @@
   "QuestReq_andLater": "{{name}} 이후",
   "QuestReq_class": "{{name}}급",
   "QuestReq_or": " 또는 ",
-  "QuestReq_escortsOnly": "(기함 제외)"
+  "QuestReq_escortsOnly": "(기함 제외)",
+  "UntilAllCond": "모든 cond ≥ {{cond}}까지",
+  "HeavilyDamagedCount": "대파 {{count}}척",
+  "HeavilyDamagedShort": "대파 {{count}}",
+  "FighterPowerShort": "제공"
 }
