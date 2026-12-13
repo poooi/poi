@@ -46,7 +46,13 @@ const HpNow = styled.span<{ $compact?: boolean; $percent: number }>`
 `
 
 const HpMax = styled.span<{ $compact?: boolean }>`
-  color: ${Colors.GRAY3};
+  /* muted against the HP number, but still readable on either theme's panel */
+  color: ${Colors.GRAY1};
+
+  .${Classes.DARK} & {
+    color: ${Colors.GRAY4};
+  }
+
   font-size: ${({ $compact }) => ($compact ? 11 : 12)}px;
   font-variant-numeric: tabular-nums;
 `
