@@ -46,11 +46,11 @@ const HpNow = styled.span<{ $compact?: boolean; $percent: number }>`
 `
 
 const HpMax = styled.span<{ $compact?: boolean }>`
-  /* GRAY3 washes out on the light theme's white panel, so use the darker GRAY1 there */
+  /* muted against the HP number, but still readable on either theme's panel */
   color: ${Colors.GRAY1};
 
   .${Classes.DARK} & {
-    color: ${Colors.GRAY3};
+    color: ${Colors.GRAY4};
   }
 
   font-size: ${({ $compact }) => ($compact ? 11 : 12)}px;
