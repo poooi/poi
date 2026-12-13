@@ -1,9 +1,10 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Position, ProgressBar, Tag, Tooltip } from '@blueprintjs/core'
+import { Position, Tag, Tooltip } from '@blueprintjs/core'
 import React, { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import { HpBar, HpText } from 'views/components/ship-parts/gauges'
 import { squadSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import {
   Gradient,
@@ -18,9 +19,7 @@ import {
   ShipStatusContainer,
 } from 'views/components/ship-parts/styled-components'
 import {
-  asIntent,
   getEquipAvatarBGByRarity,
-  getHpStyle,
   getTyku,
   LBAC_INTENTS,
   LBAC_STATUS_NAMES,
@@ -101,7 +100,7 @@ export const SquardRow = memo(({ squardId, enableAvatar, compact }: SquardRowPro
           </>
         )}
         <ShipHP className="ship-hp">
-          {api_nowhp} / {api_maxhp}
+          <HpText now={api_nowhp} max={api_maxhp} />
         </ShipHP>
         <ShipStatusContainer className="lbac-status-label">
           <Tag className="landbase-status" minimal intent={LBAC_INTENTS[actionKind]}>
@@ -109,11 +108,7 @@ export const SquardRow = memo(({ squardId, enableAvatar, compact }: SquardRowPro
           </Tag>
         </ShipStatusContainer>
         <ShipHPProgress className="hp-progress">
-          <ProgressBar
-            stripes={false}
-            intent={asIntent(getHpStyle(hpPercentage))}
-            value={hpPercentage / 100}
-          />
+          <HpBar percent={hpPercentage} />
         </ShipHPProgress>
         <ShipSlot className="ship-slot">
           <LandbaseSlotitems landbaseId={squardId} isMini={false} />

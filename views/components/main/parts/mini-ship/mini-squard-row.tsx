@@ -62,7 +62,7 @@ export const MiniSquardRow = ({
         )}
         {hideShipName && (
           <ShipLvAvatar className="ship-lv-avatar">
-            {t('main:Fighter Power')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
+            {t('main:FighterPowerShort')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
           </ShipLvAvatar>
         )}
         {!hideShipName && (
@@ -71,7 +71,7 @@ export const MiniSquardRow = ({
               {api_name}
             </MiniShipName>
             <ShipFP className="ship-fp" avatar={enableAvatar}>
-              {t('main:Fighter Power')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
+              {t('main:FighterPowerShort')}: {tyku.max === tyku.min ? tyku.min : tyku.min + '+'}
             </ShipFP>
           </>
         )}

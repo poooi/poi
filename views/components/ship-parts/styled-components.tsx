@@ -411,13 +411,6 @@ export const ShipLabel = styled.span.withConfig({ shouldForwardProp: (prop) => p
     `}
 `
 
-export const ShipCond = styled.span`
-  display: table;
-  margin-left: auto;
-  text-align: right;
-  width: 30px;
-`
-
 export const SlotItems = styled.div`
   display: flex;
 `
