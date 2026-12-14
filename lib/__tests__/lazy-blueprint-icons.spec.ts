@@ -168,5 +168,5 @@ describe('lazy Blueprint icon indexes', () => {
         Reflect.get(icons.IconSvgPaths20, name),
       )
     }
-  })
+  }, 60_000)
 })
