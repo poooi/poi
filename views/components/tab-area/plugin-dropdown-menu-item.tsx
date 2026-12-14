@@ -2,6 +2,7 @@ import type { RootState } from 'views/redux/reducer-factory'
 import type { Plugin } from 'views/services/plugin-manager'
 
 import { ContextMenu, Icon, Menu, MenuDivider, MenuItem } from '@blueprintjs/core'
+import classNames from 'classnames'
 import React, { type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -9,6 +10,8 @@ import { styled } from 'styled-components'
 import { config } from 'views/env'
 import { getPluginDisplayIcon, getPluginDisplayName } from 'views/services/plugin-manager/display'
 import { getPluginLauncher } from 'views/services/plugin-manager/runtime'
+
+import { usePluginRearrange } from './plugin-rearrange-context'
 
 interface Props {
   plugin: Plugin
@@ -23,6 +26,14 @@ const StatusIndicator = styled.div`
   display: flex;
   gap: 4px;
   opacity: 0.6;
+`
+
+const DragHandle = styled.span`
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  opacity: 0.6;
+  cursor: grab;
 `
 
 const PluginMenuItem = styled(MenuItem)`
@@ -58,12 +69,32 @@ const PluginMenuItem = styled(MenuItem)`
     font-size: 200%;
     margin: 0;
   }
+
+  &.plugin-rearranging {
+    /* global.css, and the poi-asset-themes bootstrap themes with !important, set
+       -webkit-user-drag: none on every <a>. That beats the browser's own [draggable=true] rule,
+       so without this override a real mouse drag never starts. */
+    -webkit-user-drag: element !important;
+
+    &,
+    * {
+      cursor: grab;
+    }
+
+    outline: 1px dashed rgb(128 128 128 / 0.4);
+    outline-offset: -2px;
+  }
+
+  &.plugin-dragging {
+    opacity: 0.4;
+  }
 `
 
 const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPin }) => {
   const { t } = useTranslation('setting')
   const pluginConfig = useSelector((state: RootState) => state.config?.poi?.plugin)
-  const isFavorite = pluginConfig?.favorite?.[plugin.id]
+  const rearrange = usePluginRearrange()
+  const rearranging = rearrange?.rearranging ?? false
   const pinConfig = pluginConfig?.pin?.[plugin.id]
   const mode: Mode = getPluginLauncher(plugin)
     ? 'legacy-window'
@@ -74,14 +105,16 @@ const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPi
   const contextMenu = (
     <Menu>
       <MenuDivider title={getPluginDisplayName(plugin)} />
-      <MenuItem
-        icon={isFavorite ? 'star' : 'star-empty'}
-        text={isFavorite ? t('Unfavorite') : t('Favorite')}
-        onClick={(e) => {
-          e.preventDefault()
-          config.set(`poi.plugin.favorite.${plugin.id}`, !isFavorite)
-        }}
-      />
+      {rearrange && (
+        <MenuItem
+          icon={rearranging ? 'tick' : 'move'}
+          text={rearranging ? t('Stop rearranging') : t('Rearrange')}
+          onClick={(e) => {
+            e.preventDefault()
+            rearrange.toggle()
+          }}
+        />
+      )}
       {mode !== 'legacy-window' && (
         <MenuItem
           icon={mode === 'window' ? 'applications' : 'widget-footer'}
@@ -113,18 +146,39 @@ const PluginDropdownMenuItem: FC<Props> = ({ plugin, onClick, id, handlePluginPi
   return (
     <ContextMenu content={contextMenu}>
       <PluginMenuItem
-        onClick={onClick}
+        // While rearranging, a click must not launch the plugin the user is trying to move.
+        onClick={rearranging ? undefined : onClick}
+        className={classNames({
+          'plugin-rearranging': rearranging,
+          'plugin-dragging': rearranging && rearrange?.draggingId === plugin.id,
+        })}
+        draggable={rearranging}
+        onDragStart={(e: React.DragEvent<HTMLElement>) => {
+          if (!rearrange || !rearranging) return
+          e.dataTransfer.effectAllowed = 'move'
+          rearrange.onDragStart(plugin.id)
+        }}
+        onDragEnd={() => {
+          if (rearranging) rearrange?.onDragEnd()
+        }}
+        data-plugin-id={plugin.id}
         id={id}
         icon={getPluginDisplayIcon(plugin)}
         text={plugin.name}
         key={plugin.id}
         labelElement={
-          <StatusIndicator>
-            {isFavorite && <Icon icon="star" />}
-            {mode === 'window' && pinConfig && <Icon icon="pin" />}
-            {mode === 'legacy-window' && <Icon icon="open-application" />}
-            {mode === 'window' && <Icon icon="applications" />}
-          </StatusIndicator>
+          <>
+            {rearranging && (
+              <DragHandle className="plugin-drag-handle">
+                <Icon icon="drag-handle-vertical" />
+              </DragHandle>
+            )}
+            <StatusIndicator>
+              {mode === 'window' && pinConfig && <Icon icon="pin" />}
+              {mode === 'legacy-window' && <Icon icon="open-application" />}
+              {mode === 'window' && <Icon icon="applications" />}
+            </StatusIndicator>
+          </>
         }
       />
     </ContextMenu>

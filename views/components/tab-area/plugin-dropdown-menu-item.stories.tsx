@@ -46,15 +46,6 @@ const legacyPlugin = createMockPlugin({
   packageName: 'poi-plugin-legacy',
 })
 
-const favouritePlugin = createMockPlugin({
-  author: 'poi team',
-  displayIcon: <Icon icon="tick" />,
-  displayName: 'Favourite Plugin',
-  id: 'favourite-plugin',
-  name: 'Favourite Plugin',
-  packageName: 'poi-plugin-favourite',
-})
-
 const MenuHarness = () => {
   const [lastAction, setLastAction] = useState('none')
 
@@ -76,11 +67,6 @@ const MenuHarness = () => {
           onClick={() => setLastAction('select:legacy-plugin')}
           handlePluginPin={(plugin) => setLastAction(`pin:${plugin.id}`)}
         />
-        <PluginDropdownMenuItem
-          plugin={favouritePlugin}
-          onClick={() => setLastAction('select:favourite-plugin')}
-          handlePluginPin={(plugin) => setLastAction(`pin:${plugin.id}`)}
-        />
       </Menu>
       <output data-testid="last-action">{lastAction}</output>
     </Frame>
@@ -94,7 +80,6 @@ const meta = {
       config: {
         poi: {
           plugin: {
-            favorite: { 'favourite-plugin': true },
             pin: { 'window-plugin': { deltaX: 0, deltaY: 0, width: 640, height: 480 } },
             windowmode: { 'window-plugin': true },
           },
@@ -141,9 +126,6 @@ export const ModeIcons = {
 
     const legacyRow = getRow(canvasElement, 'Legacy Plugin')
     expect(legacyRow.querySelector('[data-icon="open-application"]')).not.toBeNull()
-
-    const favouriteRow = getRow(canvasElement, 'Favourite Plugin')
-    expect(favouriteRow.querySelector('.bp6-menu-item-label [data-icon="star"]')).not.toBeNull()
   },
   render: () => <MenuHarness />,
 } satisfies Story
@@ -180,18 +162,6 @@ export const ContextMenuActions = {
     await waitFor(() =>
       expect(
         getRow(canvasElement, 'Tab Plugin').querySelector('[data-icon="applications"]'),
-      ).toBeNull(),
-    )
-
-    // Favourites are a per-plugin boolean in config.
-    await openContextMenu(canvasElement, 'Favourite Plugin', i18next.t('setting:Unfavorite'))
-    await clickContextMenuItem(i18next.t('setting:Unfavorite'))
-    await waitFor(() => expect(getStore('config.poi.plugin.favorite.favourite-plugin')).toBe(false))
-    await waitFor(() =>
-      expect(
-        getRow(canvasElement, 'Favourite Plugin').querySelector(
-          '.bp6-menu-item-label [data-icon="star"]',
-        ),
       ).toBeNull(),
     )
   },

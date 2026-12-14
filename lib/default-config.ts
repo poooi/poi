@@ -201,7 +201,10 @@ interface PluginPositionDeltaMap {
 interface PoiPluginConfig {
   windowmode?: PluginBooleanMap
   background?: PluginBooleanMap
+  /** @deprecated superseded by `order`; still ranks plugins `order` does not name yet */
   favorite?: PluginBooleanMap
+  /** Plugin ids in the order the user arranged them in the plugin drawer */
+  order?: PluginID[]
   pin?: PluginPositionDeltaMap
 }
 
