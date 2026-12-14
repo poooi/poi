@@ -118,7 +118,11 @@ export const DefaultToolbar = {
     await userEvent.click(chevron)
     expectIcon(chevron, 'chevron-right')
 
-    // Right-clicking the chevron offers the layout shortcuts.
+    // Right-clicking the chevron offers the layout shortcuts. The menu's Popover is mounted
+    // only while open: a closed one beside the bar from startup tripped the ResizeObserver
+    // loop error that the packaged-app smoke tests treat as fatal.
+    const virtualTarget = () => document.body.querySelector('.bp6-context-menu-virtual-target')
+    expect(virtualTarget()).toBeNull()
     await userEvent.pointer({ keys: '[MouseRight]', target: chevron })
     await waitFor(() =>
       expect(
@@ -126,6 +130,7 @@ export const DefaultToolbar = {
       ).toBeInstanceOf(HTMLElement),
     )
     await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(virtualTarget()).toBeNull())
   },
   render: renderControl,
 } satisfies Story

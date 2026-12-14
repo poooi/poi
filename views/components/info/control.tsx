@@ -747,7 +747,9 @@ export const PoiControl = () => {
     <PoiControlTag tag="poi-control" $width={width} onTransitionEnd={handleTransitionEnd}>
       <PoiControlInner>{listItems}</PoiControlInner>
       {hasDrawer && (
-        <ContextMenu content={chevronMenu}>
+        // Rendered only while open: an element content keeps a closed Popover (and its
+        // ResizeObserver) mounted beside the bar from startup.
+        <ContextMenu content={({ isOpen }) => (isOpen ? chevronMenu : undefined)}>
           <Button
             icon={extend ? 'chevron-left' : 'chevron-right'}
             onClick={() => {
