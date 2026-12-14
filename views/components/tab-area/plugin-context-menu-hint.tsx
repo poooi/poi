@@ -9,7 +9,7 @@ import { config } from 'views/env'
 const HINT_DISMISSED_CONFIG = 'poi.misc.pluginContextMenuHintDismissed'
 
 /**
- * Points at the plugin rows' right-click menu (favourite, tab/window, pin).
+ * Points at the plugin rows' right-click menu (rearrange, tab/window, pin).
  *
  * Sits above the plugin grid rather than inside it: the drawer lays its rows
  * out on a fixed 72px grid, which a one-line hint has no business joining.

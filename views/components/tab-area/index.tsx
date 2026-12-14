@@ -8,7 +8,7 @@ import type { Plugin } from 'views/services/plugin-manager'
 import * as remote from '@electron/remote'
 import * as Sentry from '@sentry/electron/renderer'
 import classNames from 'classnames'
-import { get, sortBy } from 'lodash'
+import { get } from 'lodash'
 import React, { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
@@ -22,6 +22,7 @@ import type { PluginWindowWrapHandle } from './plugin-window-wrapper'
 import type { TabContentsUnionHandle } from './tab-contents-union'
 
 import { LeftPanel } from './left-panel'
+import { sortPlugins } from './plugin-order'
 import { RightPanel } from './right-panel'
 import { PinButton, PoiTabsContainer } from './styles'
 import { isPluginTab } from './tab-keys'
@@ -137,6 +138,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
   const favorite = useSelector(
     (state: RootState) => state.config.poi?.plugin?.favorite ?? emptyPluginConfig,
   )
+  const pluginOrder = useSelector((state: RootState) => state.config.poi?.plugin?.order)
   const pinConfig = useSelector(
     (state: RootState) => state.config.poi?.plugin?.pin ?? emptyPluginConfig,
   )
@@ -193,7 +195,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
     }
   }, [doubleTabbed, dispatchTabChangeEvent])
 
-  const plugins = sortBy(rawPlugins, [(plugin) => (favorite?.[plugin.id] ? 0 : 1), 'priority'])
+  const plugins = sortPlugins(rawPlugins, pluginOrder, favorite)
 
   const isWindowMode = useCallback(
     (plugin: Plugin): boolean =>

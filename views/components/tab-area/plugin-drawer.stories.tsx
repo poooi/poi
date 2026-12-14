@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Icon } from '@blueprintjs/core'
 import React, { useState } from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
@@ -56,7 +56,7 @@ const legacyPlugin = createMockPlugin({
   priority: 30,
 })
 
-// The parent sorts favourites first, then tabs, window plugins, and legacy
+// The parent sorts the user's arrangement first, then tabs, window plugins, and legacy
 // handlers. The drawer renders that order and marks each mode.
 const listedPlugins = [dashboardPlugin, questsPlugin, windowPlugin, legacyPlugin]
 
@@ -96,7 +96,6 @@ const meta = {
       config: {
         poi: {
           plugin: {
-            favorite: { dashboard: true },
             pin: {
               'window-map': { deltaX: 0, deltaY: 0, height: 600, width: 800 },
             },
@@ -127,14 +126,13 @@ export const MultiplePluginsGrouped = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(getRow(canvasElement, 'Dashboard')).toBeVisible())
 
-    // Favourite, tabbed, window and legacy plugins keep their parent ordering.
+    // Tabbed, window and legacy plugins keep their parent ordering.
     expect(
       Array.from(canvasElement.querySelectorAll('.bp6-menu-item')).map((row) =>
         row.textContent?.trim(),
       ),
     ).toEqual(['Dashboard', 'Quest Tracker', 'Map Overlay', 'Legacy Tools'])
 
-    expect(getRow(canvasElement, 'Dashboard').querySelector('[data-icon="star"]')).not.toBeNull()
     expect(
       getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="applications"]'),
     ).not.toBeNull()
@@ -157,6 +155,97 @@ export const MultiplePluginsGrouped = {
     // Legacy plugins run their own click handler.
     await userEvent.click(getRow(canvasElement, 'Legacy Tools'))
     await waitFor(() => expect(getActions(canvasElement)).toContain('legacy:legacy-tools'))
+  },
+  render: () => <DrawerHarness />,
+} satisfies Story
+
+const getRowNames = (canvasElement: HTMLElement): (string | undefined)[] =>
+  Array.from(canvasElement.querySelectorAll('.bp6-menu-item')).map((row) => row.textContent?.trim())
+
+const dragOver = (canvasElement: HTMLElement, targetName: string) => {
+  const target = getRow(canvasElement, targetName)
+  fireEvent.dragEnter(target, { dataTransfer: new DataTransfer() })
+  fireEvent.dragOver(target, { dataTransfer: new DataTransfer() })
+}
+
+export const Rearrange = {
+  play: async ({ canvasElement }) => {
+    const rearrange = i18next.t('setting:Rearrange')
+    const stop = i18next.t('setting:Stop rearranging')
+
+    // The context menu turns rearrange mode on; every tile shows a drag handle.
+    fireEvent.contextMenu(getRow(canvasElement, 'Quest Tracker'))
+    await userEvent.click(await within(document.body).findByText(rearrange))
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.plugin-drag-handle')).toHaveLength(4),
+    )
+
+    // Synthetic drag events skip the browser's own draggability check, so assert the CSS that
+    // makes a real mouse drag start: global.css and the bootstrap themes turn it off for <a>.
+    expect(
+      getComputedStyle(getRow(canvasElement, 'Legacy Tools')).getPropertyValue('-webkit-user-drag'),
+    ).toBe('element')
+
+    // While rearranging, a click does not launch the plugin.
+    await userEvent.click(getRow(canvasElement, 'Quest Tracker'))
+    expect(getActions(canvasElement)).toBe('')
+
+    // Dragging over a tile previews the move; dropping commits it to config.
+    fireEvent.dragStart(getRow(canvasElement, 'Legacy Tools'), {
+      dataTransfer: new DataTransfer(),
+    })
+    dragOver(canvasElement, 'Dashboard')
+    await waitFor(() =>
+      expect(getRowNames(canvasElement)).toEqual([
+        'Legacy Tools',
+        'Dashboard',
+        'Quest Tracker',
+        'Map Overlay',
+      ]),
+    )
+    // Tiles that changed slots slide there instead of jumping.
+    expect(
+      getRow(canvasElement, 'Dashboard')
+        .getAnimations()
+        .map(({ id }) => id),
+    ).toContain('plugin-reorder')
+    fireEvent.drop(getRow(canvasElement, 'Legacy Tools'), { dataTransfer: new DataTransfer() })
+    fireEvent.dragEnd(getRow(canvasElement, 'Legacy Tools'), { dataTransfer: new DataTransfer() })
+    await waitFor(() =>
+      expect(config.get('poi.plugin.order')).toEqual([
+        'legacy-tools',
+        'dashboard',
+        'quests',
+        'window-map',
+      ]),
+    )
+
+    // A drag that ends without a drop (outside the grid, or Esc) reverts and saves nothing.
+    fireEvent.dragStart(getRow(canvasElement, 'Dashboard'), { dataTransfer: new DataTransfer() })
+    dragOver(canvasElement, 'Map Overlay')
+    await waitFor(() => expect(getRowNames(canvasElement)[2]).toBe('Dashboard'))
+    fireEvent.dragEnd(getRow(canvasElement, 'Dashboard'), { dataTransfer: new DataTransfer() })
+    await waitFor(() =>
+      expect(getRowNames(canvasElement)).toEqual([
+        'Dashboard',
+        'Quest Tracker',
+        'Map Overlay',
+        'Legacy Tools',
+      ]),
+    )
+    expect(config.get('poi.plugin.order')).toEqual([
+      'legacy-tools',
+      'dashboard',
+      'quests',
+      'window-map',
+    ])
+
+    // The same menu item, now labelled to stop, leaves rearrange mode.
+    fireEvent.contextMenu(getRow(canvasElement, 'Quest Tracker'))
+    await userEvent.click(await within(document.body).findByText(stop))
+    await waitFor(() => expect(canvasElement.querySelector('.plugin-drag-handle')).toBeNull())
+    await userEvent.click(getRow(canvasElement, 'Quest Tracker'))
+    await waitFor(() => expect(getActions(canvasElement)).toContain('select:quests'))
   },
   render: () => <DrawerHarness />,
 } satisfies Story

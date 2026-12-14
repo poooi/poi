@@ -17,7 +17,7 @@ const Frame = styled.div`
   width: 320px;
 `
 
-// Favourites are sorted first by the parent; the active one keeps its tab open.
+// The parent sorts the plugins; the active one keeps its tab open.
 const dashboardPlugin = createMockPlugin({
   author: 'poi team',
   displayIcon: <Icon icon="dashboard" />,
@@ -113,7 +113,6 @@ const meta = {
       config: {
         poi: {
           plugin: {
-            favorite: { dashboard: true },
             pin: {
               'window-map': { deltaX: 0, deltaY: 0, height: 600, width: 800 },
             },
@@ -141,12 +140,10 @@ export const DisabledAndPinnedItems = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    // Every mode paints its own status icon, including favourite and pinned.
+    // Every mode paints its own status icon, including pinned.
     const dashboardRow = getRow(canvasElement, 'Dashboard')
-    expect(dashboardRow.querySelector('[data-icon="star"]')).not.toBeNull()
     expect(dashboardRow.id).toBe('')
 
-    expect(getRow(canvasElement, 'Fleet Viewer').querySelector('[data-icon="star"]')).toBeNull()
     expect(
       getRow(canvasElement, 'Map Overlay').querySelector('[data-icon="applications"]'),
     ).not.toBeNull()
@@ -174,23 +171,17 @@ export const DisabledAndPinnedItems = {
       expect(canvas.getByTestId('last-action').textContent).toBe('legacy:legacy-tools'),
     )
 
-    // Right-clicking a row marks it a favourite, which the grid re-renders.
-    fireEvent.contextMenu(getRow(canvasElement, 'Fleet Viewer'))
-    const favourite = await within(document.body).findByText(i18next.t('setting:Favorite'))
-    await userEvent.click(favourite)
-    await waitFor(() =>
-      expect(
-        getRow(canvasElement, 'Fleet Viewer').querySelector('[data-icon="star"]'),
-      ).not.toBeNull(),
-    )
-
-    // A pinned window plugin offers the inverse action in the same menu.
+    // A pinned window plugin offers the inverse action in its menu. Rearranging is a drawer
+    // feature, so this standalone grid does not offer it.
     fireEvent.contextMenu(getRow(canvasElement, 'Map Overlay'))
     const unpin = await within(document.body).findByText(i18next.t('setting:Unpin'))
     await userEvent.click(unpin)
     await waitFor(() =>
       expect(canvas.getByTestId('last-action').textContent).toBe('pin:window-map'),
     )
+    fireEvent.contextMenu(getRow(canvasElement, 'Map Overlay'))
+    await within(document.body).findByText(i18next.t('setting:Unpin'))
+    expect(within(document.body).queryByText(i18next.t('setting:Rearrange'))).toBeNull()
   },
   render: () => <ContentHarness />,
 } satisfies Story
