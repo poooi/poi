@@ -720,12 +720,16 @@ export const PoiControl = () => {
       <MenuItem
         icon="settings"
         text={t('Customize control bar')}
-        onClick={() =>
+        onClick={() => {
           openSettingsPage({
             tabId: SETTINGS_TAB_DISPLAY,
             anchor: CONTROL_BAR_SETTINGS_ANCHOR,
           })
-        }
+          // Settings live in the main window. This code runs in the main window's realm even
+          // when the bar is portaled into the detached game window, so this raises the main
+          // window, which may sit behind the game.
+          remote.getCurrentWindow().focus()
+        }}
       />
       <MenuDivider />
       <MenuItem icon="reset" text={t('Reset control bar')} onClick={resetControlLayout} />

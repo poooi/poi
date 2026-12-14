@@ -10,6 +10,8 @@ import i18next from 'views/env-parts/i18next'
 
 import { createMockPlugin } from '../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { CONTROL_BAR_SETTINGS_ANCHOR } from '../info/control'
+import { openSettingsPage, SETTINGS_TAB_DISPLAY } from '../settings/navigation'
 import { ControlledTabArea } from './index'
 
 const Frame = styled.div`
@@ -186,6 +188,33 @@ export const LockedTabMode = {
       expect(getResizable(canvasElement).classList.contains('width-resize')).toBe(false),
     )
     expect(canvas.getByRole('button', { name: 'Dashboard' })).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <ControlledTabArea />
+    </Frame>
+  ),
+} satisfies Story
+
+/** The control bar's "Customize control bar…" opens Display settings at its group. */
+export const OpenSettingsAtAnchor = {
+  play: async ({ canvasElement }) => {
+    openSettingsPage({ tabId: SETTINGS_TAB_DISPLAY, anchor: CONTROL_BAR_SETTINGS_ANCHOR })
+    await waitFor(() => expect(getStore('ui.activeMainTab')).toBe('settings'))
+    // the Display page loads on this switch; the anchor scrolls into view once laid out
+    await waitFor(
+      () => {
+        const anchor = canvasElement.querySelector(`#${CONTROL_BAR_SETTINGS_ANCHOR}`)
+        expect(anchor).toBeInstanceOf(HTMLElement)
+        if (!(anchor instanceof HTMLElement)) return
+        const pane = anchor.closest('.settings-view') ?? canvasElement
+        const { top, bottom } = pane.getBoundingClientRect()
+        const anchorTop = anchor.getBoundingClientRect().top
+        expect(anchorTop).toBeGreaterThanOrEqual(top)
+        expect(anchorTop).toBeLessThan(bottom)
+      },
+      { timeout: 4000 },
+    )
   },
   render: () => (
     <Frame>
