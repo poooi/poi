@@ -115,6 +115,18 @@ interface PoiLayout {
   overlaypanel?: { width?: number }
 }
 
+/**
+ * Control bar layout; the renderer validates and completes it
+ * (views/components/info/control-layout.ts), so this stays loose.
+ */
+interface PoiControl {
+  /** visible buttons in order, with 'chevron' between the bar and the drawer */
+  order?: string[]
+  hidden?: string[]
+  /** action id → 'separate' | 'contextmenu'; 'popup' (the default) is not stored */
+  alternate?: Record<string, string>
+}
+
 interface PoiConfirm {
   quit: boolean
 }
@@ -232,6 +244,8 @@ interface Poi {
   update: PoiUpdate
   webview: PoiWebview
   layout: PoiLayout
+  // No default value: a missing layout means the classic bar.
+  control?: PoiControl
   confirm: PoiConfirm
   autoswitch: PoiAutoSwitchPlugins
   tabarea: PoiTabarea

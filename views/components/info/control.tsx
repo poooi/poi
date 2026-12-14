@@ -1,7 +1,17 @@
 import type * as TouchBarUtil from 'lib/touchbar'
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Button, Icon, type IconName, Popover, Position, Tooltip } from '@blueprintjs/core'
+import {
+  Button,
+  type IconName,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  Popover,
+  Position,
+  showContextMenu,
+  Tooltip,
+} from '@blueprintjs/core'
 import * as remote from '@electron/remote'
 import { shell, nativeImage, ipcRenderer, type IpcRendererEvent } from 'electron'
 import fs from 'fs-extra'
@@ -12,6 +22,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { css, styled } from 'styled-components'
 import { CustomTag } from 'views/components/etc/custom-tag'
+import { openSettingsPage, SETTINGS_TAB_DISPLAY } from 'views/components/settings/navigation'
 import { getStore } from 'views/create-store'
 import { config } from 'views/env'
 import { subscribeConfigSet } from 'views/env-parts/config-events'
@@ -19,6 +30,10 @@ import { toggleModal } from 'views/env-parts/modal'
 import { error, success } from 'views/services/alert'
 import { writeClipboardImage } from 'views/services/clipboard'
 import { gameRefreshPage, gameReload } from 'views/services/utils'
+
+import { AlternateIcon } from './alternate-icon'
+import { arrangeControlBar, type ControlActionId, type ControlButtonSlot } from './control-layout'
+import { resetControlLayout, useControlLayout } from './use-control-layout'
 
 const { openExternal } = shell
 
@@ -32,22 +47,23 @@ const openItemAsync = (dir: string, source?: string | null) => {
 // delay + duration of PoiControlTag's transition below
 const EXTEND_TRANSITION_MS = 200 + 300
 
+/** Width of one minimal toolbar button, the chevron included. */
+const BUTTON_WIDTH = 30
+
+/** Anchor of the control bar group on the display settings page. */
+export const CONTROL_BAR_SETTINGS_ANCHOR = 'settings-control-bar'
+
 const PoiControlTag = styled(CustomTag)<{
-  extend?: boolean
+  $width: number
   onTransitionEnd?: (e: React.TransitionEvent<HTMLElement>) => void
 }>`
   width: 0;
   transition: 0.3s 0.2s;
   display: flex;
   flex-direction: row;
-  ${({ extend }) =>
-    extend
-      ? css`
-          flex: 0 0 270px;
-        `
-      : css`
-          flex: 0 0 120px;
-        `}
+  ${({ $width }) => css`
+    flex: 0 0 ${$width}px;
+  `}
 `
 
 const PoiControlInner = styled.div`
@@ -56,42 +72,13 @@ const PoiControlInner = styled.div`
   flex: 1;
 `
 
-const ContextIcon = styled.span`
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  .context-icon-badge {
-    position: absolute;
-    right: -5px;
-    bottom: -5px;
-    display: flex;
-    padding: 1px;
-    border-radius: 50%;
-    background-color: var(--bp-intent-primary-rest);
-    color: var(--bp-intent-primary-foreground);
-  }
-`
-
-/**
- * The alternate action of a toolbar button is bound to right click, which is
- * undiscoverable and unreachable on a touchpad-only setup. Reuse the base icon
- * so the popped-up button still reads as "the same button", and badge it with
- * the icon of what the alternate action actually does.
- */
-const AlternateIcon = ({ icon, badge }: { icon: IconName; badge: IconName }) => (
-  <ContextIcon>
-    <Icon icon={icon} />
-    <Icon className="context-icon-badge" icon={badge} size={10} />
-  </ContextIcon>
-)
-
 interface ControlItem {
   onClick: (event: React.MouseEvent) => void
   onContextMenu?: (event: React.MouseEvent) => void
   label: string
   icon: IconName
+  /** Badge on the button itself: a separated alternate action. */
+  badge?: IconName
   /** Label of the right-click action, shown on the popped-up alternate button. */
   altLabel?: string
   /** Badge overlaid on the alternate button's icon. */
@@ -120,13 +107,16 @@ const alternateOffset = offsetModifiers(42)
 const plainOffset = offsetModifiers(8)
 
 const ControlButton = ({
-  item: { onClick, onContextMenu, label, icon, altLabel, altIcon },
+  item: { onClick, onContextMenu, label, icon, badge, altLabel, altIcon },
+  column,
   disabled,
   activeLabel,
   onLabel,
   onLabelEnd,
 }: {
   item: ControlItem
+  /** Key of this button's column, which owns the tooltip while hovered. */
+  column: string
   /** Suppress both overlays while the toolbar is sliding open or shut. */
   disabled: boolean
   /** Label this column is currently showing, or null when another column is. */
@@ -158,9 +148,9 @@ const ControlButton = ({
       aria-label={altLabel ?? label}
       icon={<AlternateIcon icon={icon} badge={altIcon} />}
       onClick={handleAlternateClick}
-      onMouseEnter={() => onLabel(label, altLabel ?? label)}
+      onMouseEnter={() => onLabel(column, altLabel ?? label)}
       onMouseLeave={onLabelEnd}
-      onFocus={() => onLabel(label, altLabel ?? label)}
+      onFocus={() => onLabel(column, altLabel ?? label)}
       onBlur={onLabelEnd}
       minimal
     />
@@ -198,12 +188,12 @@ const ControlButton = ({
       >
         <Button
           aria-label={label}
-          icon={icon}
+          icon={badge ? <AlternateIcon icon={icon} badge={badge} /> : icon}
           onClick={onClick}
           onContextMenu={onContextMenu}
-          onMouseEnter={() => onLabel(label, label)}
+          onMouseEnter={() => onLabel(column, label)}
           onMouseLeave={onLabelEnd}
-          onFocus={() => onLabel(label, label)}
+          onFocus={() => onLabel(column, label)}
           onBlur={onLabelEnd}
           minimal
         />
@@ -238,6 +228,8 @@ export const PoiControl = () => {
   const { t } = useTranslation()
   const muted = useSelector((state: RootState) => state.config?.poi?.content?.muted ?? false)
   const editable = useSelector((state: RootState) => state.config?.poi?.layout?.editable ?? false)
+  const layout = useControlLayout()
+  const bar = useMemo(() => arrangeControlBar(layout), [layout])
 
   const [extend, setExtend] = useState(false)
   const [transition, setTransition] = useState(false)
@@ -608,8 +600,8 @@ export const PoiControl = () => {
   }, [muted, editable])
 
   const listItems = useMemo(() => {
-    const list: ControlItem[] = [
-      {
+    const actions: Record<ControlActionId, ControlItem> = {
+      devtools: {
         onClick: handleOpenDevTools,
         onContextMenu: handleOpenWebviewDevTools,
         label: t('Developer Tools'),
@@ -617,7 +609,7 @@ export const PoiControl = () => {
         altLabel: t('Game view developer tools'),
         altIcon: 'application',
       },
-      {
+      screenshot: {
         onClick: () => handleCapturePage(false),
         onContextMenu: () => handleCapturePage(true),
         label: t('Take a screenshot'),
@@ -625,22 +617,22 @@ export const PoiControl = () => {
         altLabel: t('Copy screenshot to clipboard'),
         altIcon: 'clipboard',
       },
-      {
+      volume: {
         onClick: handleSetMuted,
         label: muted ? t('Volume on') : t('Volume off'),
         icon: muted ? 'volume-off' : 'volume-up',
       },
-      {
+      cacheDir: {
         onClick: handleOpenCacheFolder,
         label: t('Open cache dir'),
         icon: 'social-media',
       },
-      {
+      screenshotDir: {
         onClick: handleOpenScreenshotFolder,
         label: t('Open screenshot dir'),
         icon: 'media',
       },
-      {
+      adjust: {
         onClick: handleJustifyLayout,
         onContextMenu: handleUnlockWebview,
         label: t('Auto adjust'),
@@ -648,12 +640,12 @@ export const PoiControl = () => {
         altLabel: t('Unlock game view'),
         altIcon: 'unlock',
       },
-      {
+      lock: {
         onClick: handleSetEditable,
         label: editable ? t('Lock panel') : t('Unlock panel'),
         icon: editable ? 'unlock' : 'lock',
       },
-      {
+      refresh: {
         onClick: handleRefreshGameDialog,
         onContextMenu: gameReload,
         label: t('Refresh game'),
@@ -661,19 +653,40 @@ export const PoiControl = () => {
         altLabel: t('Reload game'),
         altIcon: 'application',
       },
-    ]
-    // eslint-disable-next-line react-hooks/refs -- handlers read propsRef in events only, not during render
-    return list.map((item) => (
-      <ControlButton
-        key={item.label}
-        item={item}
-        disabled={transition}
-        activeLabel={activeColumn?.[0] === item.label ? activeColumn[1] : null}
-        onLabel={handleLabel}
-        onLabelEnd={handleLabelEnd}
-      />
-    ))
+    }
+    const toItem = ({ id, kind, withAlternate }: ControlButtonSlot): ControlItem => {
+      const action = actions[id]
+      if (kind === 'alternate' && action.onContextMenu) {
+        // a separated alternate: its own button, badged like the popup it replaces
+        return {
+          onClick: action.onContextMenu,
+          label: action.altLabel ?? action.label,
+          icon: action.icon,
+          badge: action.altIcon,
+        }
+      }
+      // separated actions keep right click, but no longer pop up the alternate
+      return withAlternate ? action : { ...action, altIcon: undefined }
+    }
+    /* eslint-disable react-hooks/refs -- handlers read propsRef in events only, not during render */
+    return [...bar.pinned, ...bar.drawer].map((slot) => {
+      const column = `${slot.id}:${slot.kind}`
+      const item = toItem(slot)
+      return (
+        <ControlButton
+          key={column}
+          column={column}
+          item={item}
+          disabled={transition}
+          activeLabel={activeColumn?.[0] === column ? activeColumn[1] : null}
+          onLabel={handleLabel}
+          onLabelEnd={handleLabelEnd}
+        />
+      )
+    })
+    /* eslint-enable react-hooks/refs */
   }, [
+    bar,
     t,
     muted,
     editable,
@@ -699,26 +712,57 @@ export const PoiControl = () => {
     if (e.target === e.currentTarget) setTransition(false)
   }
 
+  const handleChevronContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault()
+    showContextMenu({
+      content: (
+        <Menu>
+          <MenuItem
+            icon="settings"
+            text={t('Customize control bar')}
+            onClick={() =>
+              openSettingsPage({
+                tabId: SETTINGS_TAB_DISPLAY,
+                anchor: CONTROL_BAR_SETTINGS_ANCHOR,
+              })
+            }
+          />
+          <MenuDivider />
+          <MenuItem icon="reset" text={t('Reset control bar')} onClick={resetControlLayout} />
+        </Menu>
+      ),
+      targetOffset: { left: e.clientX, top: e.clientY },
+    })
+  }
+
+  const hasDrawer = bar.drawer.length > 0
+  const width =
+    (bar.pinned.length + (extend && hasDrawer ? bar.drawer.length : 0) + (hasDrawer ? 1 : 0)) *
+    BUTTON_WIDTH
+
   return (
-    <PoiControlTag tag="poi-control" extend={extend} onTransitionEnd={handleTransitionEnd}>
+    <PoiControlTag tag="poi-control" $width={width} onTransitionEnd={handleTransitionEnd}>
       <PoiControlInner>{listItems}</PoiControlInner>
-      <div>
-        <Button
-          icon={extend ? 'chevron-left' : 'chevron-right'}
-          onClick={() => {
-            setExtend((e) => !e)
-            setTransition(true)
-            // toggling again inside the delay cancels the transition: transitioncancel fires
-            // instead of transitionend (and React 18 has no handler for it), so also reset on a timer
-            clearTimeout(extendTimeoutRef.current)
-            extendTimeoutRef.current = window.setTimeout(
-              () => setTransition(false),
-              EXTEND_TRANSITION_MS,
-            )
-          }}
-          minimal
-        />
-      </div>
+      {hasDrawer && (
+        <div>
+          <Button
+            icon={extend ? 'chevron-left' : 'chevron-right'}
+            onContextMenu={handleChevronContextMenu}
+            onClick={() => {
+              setExtend((e) => !e)
+              setTransition(true)
+              // toggling again inside the delay cancels the transition: transitioncancel fires
+              // instead of transitionend (and React 18 has no handler for it), so also reset on a timer
+              clearTimeout(extendTimeoutRef.current)
+              extendTimeoutRef.current = window.setTimeout(
+                () => setTransition(false),
+                EXTEND_TRANSITION_MS,
+              )
+            }}
+            minimal
+          />
+        </div>
+      )}
     </PoiControlTag>
   )
 }

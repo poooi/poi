@@ -89,5 +89,7 @@
   "cert_error_markdown": "\n請求 {{url}} 時發生了證書錯誤。這可能是因為你正在使用一個帶有自簽證書的代理，或者你正在遭到中間人攻擊。\n\n這個證書由 **{{name}}** 簽發，它的 sha256 特徵值為 **{{value}}**。\n\n選擇 `信任` 將允許所有使用該證書的連線，選擇 `無視` 則會拒絕之後所有使用該證書的連線。\n\n如果你的遊戲可以正常連線，建議選擇 `無視`。\n\n只有在證書的簽發者可信（例如你的代理服務提供商）時，才建議選擇信任。\n\n如果你在使用帶有自簽證書的代理，建議直接匯入該代理提供的根證書，而不是在這裡允許連線。詳情請洽代理服務提供商。\n",
   "Game view developer tools": "遊戲視窗開發者工具",
   "Copy screenshot to clipboard": "截圖並複製到剪貼簿",
-  "Unlock game view": "解鎖遊戲視窗"
+  "Unlock game view": "解鎖遊戲視窗",
+  "Customize control bar": "自訂控制列…",
+  "Reset control bar": "重設控制列"
 }

@@ -219,3 +219,63 @@ export const AlternateActions = {
   },
   render: renderControl,
 } satisfies Story
+
+const customLayoutPortState = createPresetPortState({
+  config: {
+    poi: {
+      control: {
+        order: [
+          'refresh',
+          'screenshot',
+          'devtools',
+          'cacheDir',
+          'screenshotDir',
+          'adjust',
+          'lock',
+          'chevron',
+        ],
+        hidden: ['volume'],
+        alternate: { screenshot: 'separate', devtools: 'contextmenu' },
+      },
+    },
+  },
+})
+
+/** A user layout: reordered, one alternate separated, one action hidden, no drawer. */
+export const CustomLayout = {
+  parameters: {
+    portState: customLayoutPortState,
+  },
+  play: async ({ canvasElement }) => {
+    const labels = Array.from(canvasElement.querySelectorAll('poi-control button')).map((button) =>
+      button.getAttribute('aria-label'),
+    )
+    // pinned in layout order, the clipboard copy right after its screenshot button, and no
+    // chevron since nothing is left for the drawer
+    expect(labels).toEqual([
+      i18next.t('others:Refresh game'),
+      i18next.t('others:Take a screenshot'),
+      i18next.t('others:Copy screenshot to clipboard'),
+      i18next.t('others:Developer Tools'),
+      i18next.t('others:Open cache dir'),
+      i18next.t('others:Open screenshot dir'),
+      i18next.t('others:Auto adjust'),
+      i18next.t('others:Unlock panel'),
+    ])
+    expect(
+      canvasElement.querySelector(`[aria-label="${i18next.t('others:Volume off')}"]`),
+    ).toBeNull()
+    // the separated alternate carries the badge that marks an alternate action
+    expect(
+      getButton(canvasElement, i18next.t('others:Copy screenshot to clipboard')).querySelector(
+        '.context-icon-badge',
+      ),
+    ).not.toBeNull()
+
+    // right click only: hovering dev tools pops nothing up
+    await userEvent.hover(getButton(canvasElement, i18next.t('others:Developer Tools')))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(document.body.querySelector('.poi-control-alt-portal .bp6-popover')).toBeNull()
+  },
+  render: renderControl,
+} satisfies Story

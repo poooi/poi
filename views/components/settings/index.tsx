@@ -1,10 +1,12 @@
 import { Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
 import { map } from 'lodash'
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
+
+import { SETTINGS_TAB_DISPLAY, subscribeSettingsPage } from './navigation'
 
 export { displayName, icon, name } from './metadata'
 
@@ -29,7 +31,7 @@ const TABS: Array<{
     load: () => require('./gaming').GamingConfig,
   },
   {
-    id: 1,
+    id: SETTINGS_TAB_DISPLAY,
     title: 'Display',
     icon: 'television',
     load: () => require('./display').DisplayConfig,
@@ -211,6 +213,25 @@ const SettingsComponent = () => {
       return next
     })
   }
+
+  // another part of the window (e.g. the control bar's menu) asked for a page
+  useEffect(() => {
+    let scrollTimer = 0
+    const unsubscribe = subscribeSettingsPage(({ tabId, anchor }) => {
+      selectTab(tabId)
+      if (!anchor) return
+      // the page may load on this switch: scroll once it has rendered
+      window.clearTimeout(scrollTimer)
+      scrollTimer = window.setTimeout(() => {
+        document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }, 100)
+    })
+    return () => {
+      window.clearTimeout(scrollTimer)
+      unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // selectTab only calls state setters
 
   return (
     <TabStripFrame ref={frameRef}>
