@@ -89,5 +89,7 @@
   "cert_error_markdown": "\n请求 {{url}} 时发生了证书错误。这可能是因为你正在使用一个带有自签证书的代理，或者你正在遭到中间人攻击。\n\n这个证书由 **{{name}}** 签发，它的 sha256 特征值为 **{{value}}**。\n\n选择 `信任` 将允许所有使用该证书的连接，选择 `无视` 则会拒绝之后所有使用该证书的连接。\n\n如果你的游戏可以正常连接，建议选择 `无视`。\n\n只有在证书的签发者可信（例如你的代理服务提供商）时，才建议选择信任。\n\n如果你在使用带有自签证书的代理，推荐直接导入该代理提供的根证书，而不是在这里允许连接。详情请咨询代理服务提供商。\n",
   "Game view developer tools": "游戏窗口开发者工具",
   "Copy screenshot to clipboard": "截图并复制到剪贴板",
-  "Unlock game view": "解锁游戏窗口"
+  "Unlock game view": "解锁游戏窗口",
+  "Customize control bar": "自定义控制栏…",
+  "Reset control bar": "重置控制栏"
 }

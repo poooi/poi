@@ -1,10 +1,12 @@
 import { Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
 import { map } from 'lodash'
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
+
+import { SETTINGS_TAB_DISPLAY, subscribeSettingsPage } from './navigation'
 
 export { displayName, icon, name } from './metadata'
 
@@ -29,7 +31,7 @@ const TABS: Array<{
     load: () => require('./gaming').GamingConfig,
   },
   {
-    id: 1,
+    id: SETTINGS_TAB_DISPLAY,
     title: 'Display',
     icon: 'television',
     load: () => require('./display').DisplayConfig,
@@ -150,6 +152,9 @@ const SettingsTabs = styled(Tabs as React.ComponentType<React.ComponentProps<typ
 /** Width and height at which the settings nav moves from a top strip to a side rail. */
 const RAIL_MIN_WIDTH = 720
 const RAIL_MAX_HEIGHT = 560
+// how long a settings-page request waits for its anchor to be laid out, and how often it looks
+const ANCHOR_WAIT_MS = 3000
+const ANCHOR_POLL_MS = 50
 
 const TabStripFrame = styled.div`
   height: 100%;
@@ -211,6 +216,33 @@ const SettingsComponent = () => {
       return next
     })
   }
+
+  // another part of the window (e.g. the control bar's menu) asked for a page
+  useEffect(() => {
+    let scrollTimer = 0
+    const unsubscribe = subscribeSettingsPage(({ tabId, anchor }) => {
+      selectTab(tabId)
+      if (!anchor) return
+      // The page may load on this switch, however long that takes: wait until the anchor is
+      // laid out (hidden pages keep a 0px box), giving up after a few seconds.
+      window.clearTimeout(scrollTimer)
+      const deadline = Date.now() + ANCHOR_WAIT_MS
+      const scrollWhenLaidOut = () => {
+        const target = document.getElementById(anchor)
+        if (target && target.getBoundingClientRect().height > 0) {
+          target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        } else if (Date.now() < deadline) {
+          scrollTimer = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+        }
+      }
+      scrollTimer = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+    })
+    return () => {
+      window.clearTimeout(scrollTimer)
+      unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // selectTab only calls state setters
 
   return (
     <TabStripFrame ref={frameRef}>
