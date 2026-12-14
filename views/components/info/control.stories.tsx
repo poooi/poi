@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import React from 'react'
-import { expect, userEvent, waitFor } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
@@ -9,8 +9,10 @@ import i18next from 'views/env-parts/i18next'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
 import { emitRendererEvent, ipcRenderer } from '../../../.storybook/shims/electron'
 import { PoiControl } from './control'
+import { CHEVRON, CONTROL_ACTION_IDS } from './control-layout'
+import { resetControlLayout, saveControlLayout } from './use-control-layout'
 
-// `poi-control` is a 120px flex item in the info bar, widening to 270px.
+// `poi-control` is a flex item in the info bar, 30px per visible button (chevron included).
 const Frame = styled.div`
   align-items: center;
   display: flex;
@@ -115,6 +117,15 @@ export const DefaultToolbar = {
     expectIcon(chevron, 'chevron-left')
     await userEvent.click(chevron)
     expectIcon(chevron, 'chevron-right')
+
+    // Right-clicking the chevron offers the layout shortcuts.
+    await userEvent.pointer({ keys: '[MouseRight]', target: chevron })
+    await waitFor(() =>
+      expect(
+        within(document.body).getByText(i18next.t('others:Customize control bar')),
+      ).toBeInstanceOf(HTMLElement),
+    )
+    await userEvent.keyboard('{Escape}')
   },
   render: renderControl,
 } satisfies Story
@@ -276,6 +287,30 @@ export const CustomLayout = {
     await userEvent.hover(getButton(canvasElement, i18next.t('others:Developer Tools')))
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(document.body.querySelector('.poi-control-alt-portal .bp6-popover')).toBeNull()
+  },
+  render: renderControl,
+} satisfies Story
+
+/** An open drawer that empties closes, so it comes back collapsed. */
+export const EmptiedDrawerCollapses = {
+  play: async ({ canvasElement }) => {
+    const chevronOf = () => {
+      const buttons = canvasElement.querySelectorAll('poi-control button')
+      const last = buttons[buttons.length - 1]
+      if (!(last instanceof HTMLElement)) throw new Error('control bar has no buttons')
+      return last
+    }
+    await userEvent.click(chevronOf())
+    expectIcon(chevronOf(), 'chevron-left')
+
+    // everything pinned: no drawer, so no chevron
+    saveControlLayout({ order: [...CONTROL_ACTION_IDS, CHEVRON], hidden: [], alternate: {} })
+    await waitFor(() =>
+      expect(canvasElement.querySelector('poi-control [data-icon^="chevron"]')).toBeNull(),
+    )
+
+    resetControlLayout()
+    await waitFor(() => expectIcon(chevronOf(), 'chevron-right'))
   },
   render: renderControl,
 } satisfies Story

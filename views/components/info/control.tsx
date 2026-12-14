@@ -3,13 +3,13 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import {
   Button,
+  ContextMenu,
   type IconName,
   Menu,
   MenuDivider,
   MenuItem,
   Popover,
   Position,
-  showContextMenu,
   Tooltip,
 } from '@blueprintjs/core'
 import * as remote from '@electron/remote'
@@ -17,7 +17,7 @@ import { shell, nativeImage, ipcRenderer, type IpcRendererEvent } from 'electron
 import fs from 'fs-extra'
 import { padStart } from 'lodash'
 import path from 'path'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { css, styled } from 'styled-components'
@@ -712,30 +712,33 @@ export const PoiControl = () => {
     if (e.target === e.currentTarget) setTransition(false)
   }
 
-  const handleChevronContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault()
-    showContextMenu({
-      content: (
-        <Menu>
-          <MenuItem
-            icon="settings"
-            text={t('Customize control bar')}
-            onClick={() =>
-              openSettingsPage({
-                tabId: SETTINGS_TAB_DISPLAY,
-                anchor: CONTROL_BAR_SETTINGS_ANCHOR,
-              })
-            }
-          />
-          <MenuDivider />
-          <MenuItem icon="reset" text={t('Reset control bar')} onClick={resetControlLayout} />
-        </Menu>
-      ),
-      targetOffset: { left: e.clientX, top: e.clientY },
-    })
-  }
+  // Declarative rather than showContextMenu(): the imperative menu renders into the calling
+  // realm's document.body, which is the main window even when the bar is portaled into the
+  // isolated game window. ContextMenu uses the BlueprintProvider's portal container instead.
+  const chevronMenu = (
+    <Menu>
+      <MenuItem
+        icon="settings"
+        text={t('Customize control bar')}
+        onClick={() =>
+          openSettingsPage({
+            tabId: SETTINGS_TAB_DISPLAY,
+            anchor: CONTROL_BAR_SETTINGS_ANCHOR,
+          })
+        }
+      />
+      <MenuDivider />
+      <MenuItem icon="reset" text={t('Reset control bar')} onClick={resetControlLayout} />
+    </Menu>
+  )
 
   const hasDrawer = bar.drawer.length > 0
+  // When the drawer empties the chevron goes away; collapse too, so a drawer that comes back
+  // later starts closed. The cleanup runs with the previous hasDrawer before the next paint.
+  useLayoutEffect(() => {
+    if (!hasDrawer) return
+    return () => setExtend(false)
+  }, [hasDrawer])
   const width =
     (bar.pinned.length + (extend && hasDrawer ? bar.drawer.length : 0) + (hasDrawer ? 1 : 0)) *
     BUTTON_WIDTH
@@ -744,10 +747,9 @@ export const PoiControl = () => {
     <PoiControlTag tag="poi-control" $width={width} onTransitionEnd={handleTransitionEnd}>
       <PoiControlInner>{listItems}</PoiControlInner>
       {hasDrawer && (
-        <div>
+        <ContextMenu content={chevronMenu}>
           <Button
             icon={extend ? 'chevron-left' : 'chevron-right'}
-            onContextMenu={handleChevronContextMenu}
             onClick={() => {
               setExtend((e) => !e)
               setTransition(true)
@@ -761,7 +763,7 @@ export const PoiControl = () => {
             }}
             minimal
           />
-        </div>
+        </ContextMenu>
       )}
     </PoiControlTag>
   )

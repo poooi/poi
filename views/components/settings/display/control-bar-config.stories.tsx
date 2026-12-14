@@ -59,6 +59,12 @@ export const EditWithDetails = {
       ]),
     )
 
+    // re-picking the placement a button already has leaves the order alone
+    const before = storedOrder()
+    await userEvent.click(chip(canvasElement, i18next.t('others:Developer Tools')))
+    await userEvent.click(within(canvasElement).getByText(i18next.t('setting:Bar')))
+    expect(storedOrder()).toEqual(before)
+
     await userEvent.click(chip(canvasElement, i18next.t('others:Take a screenshot')))
     await userEvent.click(within(canvasElement).getByText(i18next.t('setting:Separate')))
     await waitFor(() =>

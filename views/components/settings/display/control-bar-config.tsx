@@ -529,7 +529,10 @@ export const ControlBarConfig = () => {
                 value={placementOf(layout, selected)}
                 onValueChange={(value) => {
                   const place = CONTROL_PLACEMENTS.find((p) => p === value)
-                  if (place) save(setControlPlacement(layout, selected, place))
+                  // Re-picking the current placement would re-insert (and so reorder) the item.
+                  if (place && place !== placementOf(layout, selected)) {
+                    save(setControlPlacement(layout, selected, place))
+                  }
                 }}
               />
             </Field>
