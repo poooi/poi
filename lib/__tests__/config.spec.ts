@@ -1,3 +1,4 @@
+import path from 'path'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 import type { ConfigInstance } from '../config'
@@ -24,8 +25,6 @@ vi.mock('../default-config.ts', () => ({ default: { foo: 'bar' } }))
 
 import CSON from 'cson'
 import fs from 'fs-extra'
-
-import { CONFIG_SAVE_DELAY } from '../config'
 
 // The suite exercises arbitrary runtime paths against a mocked default config,
 // so it goes through an untyped view of set/get.
@@ -81,7 +80,7 @@ describe('config', () => {
     const { config, loose } = await loadConfig()
     loose.set('a', 1)
     loose.set('b', 2)
-    await vi.advanceTimersByTimeAsync(CONFIG_SAVE_DELAY)
+    await vi.runOnlyPendingTimersAsync()
 
     expect(fs.writeFile).toHaveBeenCalledTimes(1)
     const [tmpPath, data] = vi.mocked(fs.writeFile).mock.calls[0]
@@ -99,7 +98,7 @@ describe('config', () => {
     expect(fs.writeFile).toHaveBeenCalledTimes(1)
     expect(config.hasPendingSave()).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(CONFIG_SAVE_DELAY)
+    await vi.runOnlyPendingTimersAsync()
     expect(fs.writeFile).toHaveBeenCalledTimes(1)
   })
 
@@ -115,7 +114,7 @@ describe('config', () => {
     expect(fs.renameSync).toHaveBeenCalledWith(tmpPath, expect.stringMatching(/config\.cson$/))
     expect(config.hasPendingSave()).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(CONFIG_SAVE_DELAY)
+    await vi.runOnlyPendingTimersAsync()
     expect(fs.writeFile).not.toHaveBeenCalled()
   })
 
@@ -182,4 +181,19 @@ describe('config', () => {
     expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
     expect(config.hasPendingSave()).toBe(false)
   })
+})
+
+describe('config module shape', () => {
+  // babel-plugin-add-module-exports only sets `module.exports = exports.default` when a module
+  // has no value named exports; `require('./lib/config')` in app.ts and
+  // `remote.require('./lib/config')` in the renderer need the instance itself. Vitest does not
+  // use that Babel pipeline, so assert it directly.
+  it('compiles to module.exports = the config instance', async () => {
+    vi.useRealTimers()
+    const { transformFileAsync } = await import('@babel/core')
+    const result = await transformFileAsync(path.join(__dirname, '..', 'config.ts'), {
+      configFile: path.join(__dirname, '..', '..', 'babel.config.js'),
+    })
+    expect(result?.code).toMatch(/module\.exports = exports\.default/)
+  }, 60_000)
 })

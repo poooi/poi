@@ -16,7 +16,11 @@ const configPath = path.join(EXROOT, 'config.cson')
 // Changes made within this window are written to disk together. The renderer
 // reaches config through @electron/remote, so a synchronous write per set()
 // used to block both processes.
-export const CONFIG_SAVE_DELAY = 500
+// Not exported: this module must stay default-only (plus type exports), or
+// babel-plugin-add-module-exports stops setting `module.exports = exports.default`
+// and `require('./lib/config')` / `remote.require('./lib/config')` no longer
+// return the config instance.
+const CONFIG_SAVE_DELAY = 500
 
 const DEFAULT_CONFIG_PATH_REGEXP = new RegExp(`^[${keys(defaultConfig).join('|')}]`)
 
