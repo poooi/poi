@@ -13,6 +13,11 @@ import { mergeConfig, warn } from './utils'
 const { EXROOT } = global
 const configPath = path.join(EXROOT, 'config.cson')
 
+// Changes made within this window are written to disk together. The renderer
+// reaches config through @electron/remote, so a synchronous write per set()
+// used to block both processes.
+export const CONFIG_SAVE_DELAY = 500
+
 const DEFAULT_CONFIG_PATH_REGEXP = new RegExp(`^[${keys(defaultConfig).join('|')}]`)
 
 export type { Config } from './default-config'
@@ -178,15 +183,127 @@ class PoiConfig {
     }
   }
 
+  private saveTimer: ReturnType<typeof setTimeout> | undefined
+  private dirty = false
+  // Each write takes a number; an async write that has been overtaken by a
+  // newer one (e.g. flushSync() at exit) must not rename its older data over it.
+  private writeSeq = 0
+  private writeChain: Promise<void> = Promise.resolve()
+  private writesInFlight = 0
+
   /**
-   * save current config to file
+   * Schedule a save of the current config. Changes made within
+   * CONFIG_SAVE_DELAY ms are coalesced into one asynchronous, atomic write.
+   * Use flush() or flushSync() when the data must be on disk now.
    */
   save = () => {
+    this.dirty = true
+    if (this.saveTimer) {
+      return
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined
+      void this.flush()
+    }, CONFIG_SAVE_DELAY)
+  }
+
+  /** Whether a change is not on disk yet, including one being written now. */
+  hasPendingSave = () => this.dirty || this.writesInFlight > 0
+
+  /** Write any pending change now; resolves once it is on disk. */
+  flush = (): Promise<void> => {
+    this.clearSaveTimer()
+    this.writeChain = this.writeChain.then(this.writeIfDirty)
+    return this.writeChain
+  }
+
+  /**
+   * Write any pending change synchronously. Only for shutdown paths that
+   * cannot wait for flush(), such as process `exit`.
+   */
+  flushSync = () => {
+    this.clearSaveTimer()
+    if (!this.dirty) {
+      return
+    }
+    this.dirty = false
+    const seq = ++this.writeSeq
+    const tmpPath = getTmpPath(seq)
+    const data = this.serialize()
     try {
-      fs.writeFileSync(configPath, CSON.stringify(this.configData, undefined, 2))
+      fs.writeFileSync(tmpPath, data)
+      try {
+        fs.renameSync(tmpPath, configPath)
+      } catch (e) {
+        // The target may be locked (antivirus, an editor) on Windows: fall
+        // back to writing it in place rather than losing the change.
+        warn('Config: atomic replace failed, writing in place', e)
+        fs.writeFileSync(configPath, data)
+        removeQuietlySync(tmpPath)
+      }
     } catch (e) {
+      this.dirty = true
       console.warn(e)
     }
+  }
+
+  private clearSaveTimer = () => {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer)
+      this.saveTimer = undefined
+    }
+  }
+
+  private serialize = () => CSON.stringify(this.configData, undefined, 2)
+
+  private writeIfDirty = async () => {
+    if (!this.dirty) {
+      return
+    }
+    this.dirty = false
+    const seq = ++this.writeSeq
+    const tmpPath = getTmpPath(seq)
+    const data = this.serialize()
+    this.writesInFlight += 1
+    try {
+      await fs.writeFile(tmpPath, data)
+      if (seq !== this.writeSeq) {
+        // A newer write already replaced the file.
+        await removeQuietly(tmpPath)
+        return
+      }
+      try {
+        await fs.rename(tmpPath, configPath)
+      } catch (e) {
+        warn('Config: atomic replace failed, writing in place', e)
+        await fs.writeFile(configPath, data)
+        await removeQuietly(tmpPath)
+      }
+    } catch (e) {
+      // Keep the change pending so the next save or the exit flush retries it.
+      this.dirty = true
+      console.warn(e)
+    } finally {
+      this.writesInFlight -= 1
+    }
+  }
+}
+
+const getTmpPath = (seq: number) => `${configPath}.${process.pid}.${seq}.tmp`
+
+const removeQuietly = async (file: string) => {
+  try {
+    await fs.remove(file)
+  } catch (_e) {
+    // a stray temp file is harmless
+  }
+}
+
+const removeQuietlySync = (file: string) => {
+  try {
+    fs.removeSync(file)
+  } catch (_e) {
+    // a stray temp file is harmless
   }
 }
 

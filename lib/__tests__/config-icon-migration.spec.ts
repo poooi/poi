@@ -8,6 +8,7 @@ vi.mock('fs-extra', () => {
   const fs = {
     accessSync: vi.fn(),
     writeFileSync: vi.fn(),
+    renameSync: vi.fn(),
     constants: {},
   }
   return { ...fs, default: fs }
@@ -37,6 +38,9 @@ describe('stored icon settings at startup', () => {
     expect(config.get('poi.appearance.resourceIcons')).toBe(resource)
     expect(config.get('poi.appearance')).not.toHaveProperty('svgicon')
     if ('svgicon' in appearance) {
+      // The migration only schedules a save; write it out now.
+      expect(config.hasPendingSave()).toBe(true)
+      config.flushSync()
       expect(fs.writeFileSync).toHaveBeenCalled()
       expect(CSON.stringify).toHaveBeenCalledWith(
         expect.objectContaining({
