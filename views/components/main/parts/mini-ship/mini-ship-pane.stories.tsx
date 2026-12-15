@@ -125,10 +125,14 @@ const getDeck = (canvasElement: HTMLElement, index: number): HTMLElement => {
   return deck
 }
 
+// a hidden deck keeps its stat bar laid out and hides the ship list with content-visibility
+const deckVisibility = (deck: HTMLElement) =>
+  deck.lastElementChild ? getComputedStyle(deck.lastElementChild).contentVisibility : undefined
+
 const expectDeckVisible = async (canvasElement: HTMLElement, index: number) => {
   const deck = getDeck(canvasElement, index)
   await waitFor(() => {
-    expect(getComputedStyle(deck).contentVisibility).toBe('visible')
+    expect(deckVisibility(deck)).toBe('visible')
   })
   return deck
 }
@@ -201,8 +205,8 @@ export const FleetOneMixedStatus = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'II' }))
     await waitFor(() => expect(getStore('ui.activeFleetId')).toBe(1))
     await waitFor(() => {
-      expect(getComputedStyle(secondDeck).contentVisibility).toBe('visible')
-      expect(getComputedStyle(firstDeck).contentVisibility).toBe('hidden')
+      expect(deckVisibility(secondDeck)).toBe('visible')
+      expect(deckVisibility(firstDeck)).toBe('hidden')
     })
     expect(within(secondDeck).getByText(i18next.t('resources:伊19改'))).toBeVisible()
     expect(within(firstDeck).queryByText(i18next.t('resources:伊19改'))).toBeNull()

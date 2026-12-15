@@ -85,7 +85,13 @@ export const ShipDeck = styled.div.withConfig({
   ${({ active }) =>
     !active &&
     css`
-      content-visibility: hidden;
+      /*
+       * the fleet stat bar stays laid out (it is cheap) so its height is known before the
+       * deck slides in: every bar is held to the tallest one (FleetStatHeightScope)
+       */
+      & > :not(.fleet-stat) {
+        content-visibility: hidden;
+      }
     `}
 `
 

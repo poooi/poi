@@ -96,8 +96,32 @@ const expectImagesLoaded = async (root: ParentNode) => {
   }
 }
 
-// Every deck stays mounted; only the active one is rendered, the rest are
-// hidden by content-visibility rather than unmounted.
+// Every deck stays mounted; only the active one is rendered, the rest have their ship list
+// hidden by content-visibility rather than unmounted (the light stat bar stays laid out).
+const deckVisibility = (deck: HTMLElement) =>
+  deck.lastElementChild ? getComputedStyle(deck.lastElementChild).contentVisibility : undefined
+
+// Every fleet's stat bar takes the tallest one's height, so the ship list starts at the same
+// spot on every fleet tab however each bar wraps. Returns each bar's own content height.
+const expectStatBarsAligned = async (canvasElement: HTMLElement) => {
+  const measure = () =>
+    [0, 1, 2, 3].map((index) => {
+      const stat = getDeck(canvasElement, index).querySelector<HTMLElement>('.fleet-stat')
+      if (!stat?.firstElementChild) throw new Error(`fleet stat ${index} was not rendered`)
+      return {
+        bar: stat.getBoundingClientRect().height,
+        content: stat.firstElementChild.getBoundingClientRect().height,
+      }
+    })
+  await waitFor(() => {
+    const heights = measure()
+    const tallest = Math.max(...heights.map(({ content }) => content))
+    expect(tallest).toBeGreaterThan(0)
+    for (const { bar } of heights) expect(bar).toBeCloseTo(tallest, 1)
+  })
+  return measure().map(({ content }) => content)
+}
+
 const expectActiveDeck = async (
   canvasElement: HTMLElement,
   activeIndex: number,
@@ -107,7 +131,7 @@ const expectActiveDeck = async (
   await waitFor(
     () => {
       for (let index = 0; index < 5; index += 1) {
-        expect(getComputedStyle(getDeck(canvasElement, index)).contentVisibility).toBe(
+        expect(deckVisibility(getDeck(canvasElement, index))).toBe(
           index === activeIndex ? 'visible' : 'hidden',
         )
       }
@@ -135,6 +159,7 @@ export const FourFleetsAndLBAC = {
   },
   play: async ({ canvasElement }) => {
     await expectActiveDeck(canvasElement, 0)
+    await expectStatBarsAligned(canvasElement)
 
     const firstDeck = getDeck(canvasElement, 0)
     expect(within(firstDeck).getByText(i18next.t('resources:秋月改'))).toBeVisible()
@@ -191,6 +216,7 @@ export const CombinedFleet = {
 
     const firstDeck = getDeck(canvasElement, 0)
     expect(within(firstDeck).getAllByText(i18next.t('main:ComFl')).length).toBeGreaterThan(0)
+    await expectStatBarsAligned(canvasElement)
     expect(firstDeck.querySelectorAll('.combined-fleet-mark').length).toBeGreaterThan(0)
 
     // The escort fleet is part of the same combined fleet, so it keeps the marks.
@@ -207,6 +233,34 @@ export const CombinedFleet = {
     <Frame>
       <ShipView />
     </Frame>
+  ),
+} satisfies Story
+
+const NarrowFrame = styled(Frame)`
+  width: 300px;
+`
+
+// At this width the combined fleet's extra tag and totals wrap the first two fleets' stat bars
+// onto more lines than the others; the ship lists must still start at the same height.
+export const NarrowCombinedFleet = {
+  parameters: {
+    portState: combinedFleetState,
+  },
+  play: async ({ canvasElement }) => {
+    await expectActiveDeck(canvasElement, 0)
+    const contentHeights = await expectStatBarsAligned(canvasElement)
+    expect(new Set(contentHeights.map(Math.round)).size).toBeGreaterThan(1)
+
+    const listTop = (index: number) =>
+      getDeck(canvasElement, index).querySelector('.ship-details')?.getBoundingClientRect().top
+    const firstTop = listTop(0)
+    await clickFleet(canvasElement, 2)
+    expect(listTop(2)).toBeCloseTo(firstTop ?? 0, 1)
+  },
+  render: () => (
+    <NarrowFrame>
+      <ShipView />
+    </NarrowFrame>
   ),
 } satisfies Story
 
