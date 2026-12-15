@@ -9,6 +9,7 @@ import i18next from 'views/env-parts/i18next'
 
 import { createMockFleet } from '../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { expectStatBarsAligned } from '../../../.storybook/helpers/fleet-stat'
 import { reactClass as ShipView } from './index'
 
 const Frame = styled.div`
@@ -100,27 +101,6 @@ const expectImagesLoaded = async (root: ParentNode) => {
 // hidden by content-visibility rather than unmounted (the light stat bar stays laid out).
 const deckVisibility = (deck: HTMLElement) =>
   deck.lastElementChild ? getComputedStyle(deck.lastElementChild).contentVisibility : undefined
-
-// Every fleet's stat bar takes the tallest one's height, so the ship list starts at the same
-// spot on every fleet tab however each bar wraps. Returns each bar's own content height.
-const expectStatBarsAligned = async (canvasElement: HTMLElement) => {
-  const measure = () =>
-    [0, 1, 2, 3].map((index) => {
-      const stat = getDeck(canvasElement, index).querySelector<HTMLElement>('.fleet-stat')
-      if (!stat?.firstElementChild) throw new Error(`fleet stat ${index} was not rendered`)
-      return {
-        bar: stat.getBoundingClientRect().height,
-        content: stat.firstElementChild.getBoundingClientRect().height,
-      }
-    })
-  await waitFor(() => {
-    const heights = measure()
-    const tallest = Math.max(...heights.map(({ content }) => content))
-    expect(tallest).toBeGreaterThan(0)
-    for (const { bar } of heights) expect(bar).toBeCloseTo(tallest, 1)
-  })
-  return measure().map(({ content }) => content)
-}
 
 const expectActiveDeck = async (
   canvasElement: HTMLElement,

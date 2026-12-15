@@ -10,6 +10,7 @@ import { RepairDockState } from 'views/utils/game-utils'
 
 import { createMockFleet, createMockRepairDock } from '../../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../../.storybook/fixtures/presets'
+import { expectStatBarsAligned } from '../../../../../.storybook/helpers/fleet-stat'
 import { MiniShip } from './index'
 
 // HP renders as separate "now" and " / max" spans inside `.ship-hp`
@@ -275,25 +276,6 @@ const setOverviewFleetDetail = (enabled: boolean) =>
     }),
   )
 
-// every fleet's stat bar is held to the tallest one's height; returns that height
-const expectStatBarsAligned = async (canvasElement: HTMLElement) => {
-  let tallest = 0
-  await waitFor(() => {
-    const heights = [0, 1, 2, 3].map((index) => {
-      const stat = getDeck(canvasElement, index).querySelector<HTMLElement>('.fleet-stat')
-      if (!stat?.firstElementChild) throw new Error(`fleet stat ${index} was not rendered`)
-      return {
-        bar: stat.getBoundingClientRect().height,
-        content: stat.firstElementChild.getBoundingClientRect().height,
-      }
-    })
-    tallest = Math.max(...heights.map(({ content }) => content))
-    expect(tallest).toBeGreaterThan(0)
-    for (const { bar } of heights) expect(bar).toBeCloseTo(tallest, 1)
-  })
-  return tallest
-}
-
 // Switching between the one-line and the detailed stat bar swaps the measured element; the
 // shared height must follow the new one both ways instead of keeping the old layout's height.
 export const ToggleOverviewFleetDetail = {
@@ -302,20 +284,20 @@ export const ToggleOverviewFleetDetail = {
   },
   play: async ({ canvasElement }) => {
     try {
-      const oneLine = await expectStatBarsAligned(canvasElement)
+      const oneLine = Math.max(...(await expectStatBarsAligned(canvasElement)))
 
       setOverviewFleetDetail(true)
       await waitFor(() =>
         expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).not.toBeNull(),
       )
-      const detailed = await expectStatBarsAligned(canvasElement)
+      const detailed = Math.max(...(await expectStatBarsAligned(canvasElement)))
       expect(detailed).toBeGreaterThan(oneLine)
 
       setOverviewFleetDetail(false)
       await waitFor(() =>
         expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).toBeNull(),
       )
-      expect(await expectStatBarsAligned(canvasElement)).toBeCloseTo(oneLine, 1)
+      expect(Math.max(...(await expectStatBarsAligned(canvasElement)))).toBeCloseTo(oneLine, 1)
     } finally {
       setOverviewFleetDetail(false)
     }
