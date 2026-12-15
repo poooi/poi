@@ -100,9 +100,9 @@ const useSharedHeight = <T extends HTMLElement>() => {
   const scope = useContext(FleetStatHeightContext)
   const report = scope?.report
   const key = useId()
-  const ref = useRef<T>(null)
+  // a callback ref, so the observer follows a new node when the layout switches (mini ↔ full)
+  const [el, ref] = useState<T | null>(null)
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el || !report) return
     const update = () => {
       const height = el.getBoundingClientRect().height
@@ -116,7 +116,7 @@ const useSharedHeight = <T extends HTMLElement>() => {
       observer.disconnect()
       report(key, null)
     }
-  }, [key, report])
+  }, [el, key, report])
   return { ref, minHeight: scope?.minHeight }
 }
 

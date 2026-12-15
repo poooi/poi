@@ -3,8 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
-import { getStore } from 'views/create-store'
+import { dispatch, getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
+import { createConfigAction } from 'views/redux/actions'
 import { RepairDockState } from 'views/utils/game-utils'
 
 import { createMockFleet, createMockRepairDock } from '../../../../../.storybook/fixtures/builders'
@@ -258,6 +259,66 @@ export const MultiFleetSwitch = {
     expect(within(landbaseDeck).getByText(i18next.t('main:Sortie'))).toBeVisible()
     expect(within(landbaseDeck).getByText(i18next.t('main:Defense'))).toBeVisible()
     expect(landbaseDeck.querySelectorAll('.ship-tile')).toHaveLength(2)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+const setOverviewFleetDetail = (enabled: boolean) =>
+  dispatch(
+    createConfigAction({
+      path: 'poi.appearance',
+      value: { ...getStore('config.poi.appearance'), enableOverviewFleetDetail: enabled },
+    }),
+  )
+
+// every fleet's stat bar is held to the tallest one's height; returns that height
+const expectStatBarsAligned = async (canvasElement: HTMLElement) => {
+  let tallest = 0
+  await waitFor(() => {
+    const heights = [0, 1, 2, 3].map((index) => {
+      const stat = getDeck(canvasElement, index).querySelector<HTMLElement>('.fleet-stat')
+      if (!stat?.firstElementChild) throw new Error(`fleet stat ${index} was not rendered`)
+      return {
+        bar: stat.getBoundingClientRect().height,
+        content: stat.firstElementChild.getBoundingClientRect().height,
+      }
+    })
+    tallest = Math.max(...heights.map(({ content }) => content))
+    expect(tallest).toBeGreaterThan(0)
+    for (const { bar } of heights) expect(bar).toBeCloseTo(tallest, 1)
+  })
+  return tallest
+}
+
+// Switching between the one-line and the detailed stat bar swaps the measured element; the
+// shared height must follow the new one both ways instead of keeping the old layout's height.
+export const ToggleOverviewFleetDetail = {
+  parameters: {
+    portState: createPresetPortState(multiFleetOverrides),
+  },
+  play: async ({ canvasElement }) => {
+    try {
+      const oneLine = await expectStatBarsAligned(canvasElement)
+
+      setOverviewFleetDetail(true)
+      await waitFor(() =>
+        expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).not.toBeNull(),
+      )
+      const detailed = await expectStatBarsAligned(canvasElement)
+      expect(detailed).toBeGreaterThan(oneLine)
+
+      setOverviewFleetDetail(false)
+      await waitFor(() =>
+        expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).toBeNull(),
+      )
+      expect(await expectStatBarsAligned(canvasElement)).toBeCloseTo(oneLine, 1)
+    } finally {
+      setOverviewFleetDetail(false)
+    }
   },
   render: (args) => (
     <Frame width={300}>
