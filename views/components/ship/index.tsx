@@ -8,7 +8,7 @@ import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
-import { FleetStat } from 'views/components/ship-parts/fleet-stat'
+import { FleetStat, FleetStatHeightScope } from 'views/components/ship-parts/fleet-stat'
 import { FleetSwitchBar, FleetSwitchButton } from 'views/components/ship-parts/fleet-switch'
 import { ShipContextMenuHint } from 'views/components/ship-parts/ship-context-menu'
 import {
@@ -240,30 +240,32 @@ const ShipView: FC = () => {
         </FleetSwitchBar>
         <ResizeSensor onResize={handleResize}>
           <ShipTabContent className="ship-tab-container ship-tab-content">
-            {times(4).map((i) => (
+            <FleetStatHeightScope>
+              {times(4).map((i) => (
+                <ShipDeck
+                  className="ship-deck"
+                  onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(i)}
+                  key={i}
+                  transition={enableTransition && (activeFleetId === i || prevFleetId === i)}
+                  active={activeFleetId === i || prevFleetId === i}
+                  left={activeFleetId > i}
+                  right={activeFleetId < i}
+                >
+                  <FleetShipView fleetId={i} enableAvatar={enableAvatar} width={width} />
+                </ShipDeck>
+              ))}
               <ShipDeck
-                className="ship-deck"
-                onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(i)}
-                key={i}
-                transition={enableTransition && (activeFleetId === i || prevFleetId === i)}
-                active={activeFleetId === i || prevFleetId === i}
-                left={activeFleetId > i}
-                right={activeFleetId < i}
+                className="ship-deck ship-lbac"
+                onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(4)}
+                key={4}
+                transition={enableTransition && (activeFleetId === 4 || prevFleetId === 4)}
+                active={activeFleetId === 4 || prevFleetId === 4}
+                left={activeFleetId > 4}
+                right={activeFleetId < 4}
               >
-                <FleetShipView fleetId={i} enableAvatar={enableAvatar} width={width} />
+                <LBView enableAvatar={enableAvatar} width={width} />
               </ShipDeck>
-            ))}
-            <ShipDeck
-              className="ship-deck ship-lbac"
-              onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(4)}
-              key={4}
-              transition={enableTransition && (activeFleetId === 4 || prevFleetId === 4)}
-              active={activeFleetId === 4 || prevFleetId === 4}
-              left={activeFleetId > 4}
-              right={activeFleetId < 4}
-            >
-              <LBView enableAvatar={enableAvatar} width={width} />
-            </ShipDeck>
+            </FleetStatHeightScope>
           </ShipTabContent>
         </ResizeSensor>
       </ShipCard>

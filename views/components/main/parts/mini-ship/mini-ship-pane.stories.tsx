@@ -3,12 +3,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
-import { getStore } from 'views/create-store'
+import { dispatch, getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
+import { createConfigAction } from 'views/redux/actions'
 import { RepairDockState } from 'views/utils/game-utils'
 
 import { createMockFleet, createMockRepairDock } from '../../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../../.storybook/fixtures/presets'
+import { expectStatBarsAligned } from '../../../../../.storybook/helpers/fleet-stat'
 import { MiniShip } from './index'
 
 // HP renders as separate "now" and " / max" spans inside `.ship-hp`
@@ -125,10 +127,14 @@ const getDeck = (canvasElement: HTMLElement, index: number): HTMLElement => {
   return deck
 }
 
+// a hidden deck keeps its stat bar laid out and hides the ship list with content-visibility
+const deckVisibility = (deck: HTMLElement) =>
+  deck.lastElementChild ? getComputedStyle(deck.lastElementChild).contentVisibility : undefined
+
 const expectDeckVisible = async (canvasElement: HTMLElement, index: number) => {
   const deck = getDeck(canvasElement, index)
   await waitFor(() => {
-    expect(getComputedStyle(deck).contentVisibility).toBe('visible')
+    expect(deckVisibility(deck)).toBe('visible')
   })
   return deck
 }
@@ -201,8 +207,8 @@ export const FleetOneMixedStatus = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'II' }))
     await waitFor(() => expect(getStore('ui.activeFleetId')).toBe(1))
     await waitFor(() => {
-      expect(getComputedStyle(secondDeck).contentVisibility).toBe('visible')
-      expect(getComputedStyle(firstDeck).contentVisibility).toBe('hidden')
+      expect(deckVisibility(secondDeck)).toBe('visible')
+      expect(deckVisibility(firstDeck)).toBe('hidden')
     })
     expect(within(secondDeck).getByText(i18next.t('resources:伊19改'))).toBeVisible()
     expect(within(firstDeck).queryByText(i18next.t('resources:伊19改'))).toBeNull()
@@ -254,6 +260,47 @@ export const MultiFleetSwitch = {
     expect(within(landbaseDeck).getByText(i18next.t('main:Sortie'))).toBeVisible()
     expect(within(landbaseDeck).getByText(i18next.t('main:Defense'))).toBeVisible()
     expect(landbaseDeck.querySelectorAll('.ship-tile')).toHaveLength(2)
+  },
+  render: (args) => (
+    <Frame width={300}>
+      <MiniShip {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+const setOverviewFleetDetail = (enabled: boolean) =>
+  dispatch(
+    createConfigAction({
+      path: 'poi.appearance',
+      value: { ...getStore('config.poi.appearance'), enableOverviewFleetDetail: enabled },
+    }),
+  )
+
+// Switching between the one-line and the detailed stat bar swaps the measured element; the
+// shared height must follow the new one both ways instead of keeping the old layout's height.
+export const ToggleOverviewFleetDetail = {
+  parameters: {
+    portState: createPresetPortState(multiFleetOverrides),
+  },
+  play: async ({ canvasElement }) => {
+    try {
+      const oneLine = Math.max(...(await expectStatBarsAligned(canvasElement)))
+
+      setOverviewFleetDetail(true)
+      await waitFor(() =>
+        expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).not.toBeNull(),
+      )
+      const detailed = Math.max(...(await expectStatBarsAligned(canvasElement)))
+      expect(detailed).toBeGreaterThan(oneLine)
+
+      setOverviewFleetDetail(false)
+      await waitFor(() =>
+        expect(canvasElement.querySelector('.fleet-stat .expedition-timer')).toBeNull(),
+      )
+      expect(Math.max(...(await expectStatBarsAligned(canvasElement)))).toBeCloseTo(oneLine, 1)
+    } finally {
+      setOverviewFleetDetail(false)
+    }
   },
   render: (args) => (
     <Frame width={300}>

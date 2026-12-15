@@ -4,7 +4,17 @@ import type { ShipData } from 'views/utils/selectors'
 
 import { Classes, Colors, Icon, Position, Tooltip } from '@blueprintjs/core'
 import path from 'path'
-import React, { memo, useCallback, useId, useMemo, useRef } from 'react'
+import React, {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
@@ -51,7 +61,64 @@ const FleetStats = styled.div`
   margin-top: 5px;
   text-align: center;
   width: 100%;
+  flex-shrink: 0;
 `
+
+interface FleetStatHeightContextValue {
+  minHeight: number
+  report: (key: string, height: number | null) => void
+}
+
+const FleetStatHeightContext = createContext<FleetStatHeightContextValue | null>(null)
+
+/**
+ * Fleet decks are stacked on top of each other, so each deck's ship list starts wherever its
+ * own stat bar ends. The bar wraps differently per fleet (the combined fleet tag, the fighter
+ * power range), so every bar inside this scope is held to the tallest one's height, and the
+ * ship list starts at the same spot on every fleet tab.
+ */
+export const FleetStatHeightScope = ({ children }: { children: React.ReactNode }) => {
+  const [heights, setHeights] = useState<Record<string, number>>({})
+  const report = useCallback((key: string, height: number | null) => {
+    setHeights((prev) => {
+      if (height == null) {
+        if (!(key in prev)) return prev
+        const rest = { ...prev }
+        delete rest[key]
+        return rest
+      }
+      return prev[key] === height ? prev : { ...prev, [key]: height }
+    })
+  }, [])
+  const minHeight = Math.max(0, ...Object.values(heights))
+  const value = useMemo(() => ({ minHeight, report }), [minHeight, report])
+  return <FleetStatHeightContext.Provider value={value}>{children}</FleetStatHeightContext.Provider>
+}
+
+// reports the content's natural height to the scope and takes back the tallest one
+const useSharedHeight = <T extends HTMLElement>() => {
+  const scope = useContext(FleetStatHeightContext)
+  const report = scope?.report
+  const key = useId()
+  // a callback ref, so the observer follows a new node when the layout switches (mini ↔ full)
+  const [el, ref] = useState<T | null>(null)
+  useLayoutEffect(() => {
+    if (!el || !report) return
+    const update = () => {
+      const height = el.getBoundingClientRect().height
+      // an element that has not been laid out yet has nothing to share
+      if (height > 0) report(key, height)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      report(key, null)
+    }
+  }, [el, key, report])
+  return { ref, minHeight: scope?.minHeight }
+}
 
 // the full layout: a line of fleet totals, then the resting/expedition timer and alerts
 const StatLines = styled.div`
@@ -126,7 +193,9 @@ const DamageAlert = styled.span`
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px;
+
+  /* no vertical padding: the pill must not be taller than the text line around it */
+  padding: 0 8px;
   border-radius: 999px;
   font-weight: 500;
   background: rgb(231 106 110 / 0.16);
@@ -485,11 +554,12 @@ export const FleetStat = memo(({ fleetId, isMini, isMainView = false }: FleetSta
 
   const timerId = useId()
   const heavilyDamaged = shipsData.filter(isHeavilyDamaged).length
+  const { ref, minHeight } = useSharedHeight<HTMLDivElement>()
 
   return (
-    <FleetStats className="fleet-stat">
+    <FleetStats className="fleet-stat" style={minHeight ? { minHeight } : undefined}>
       {isMini ? (
-        <MiniStatLine>
+        <MiniStatLine ref={ref}>
           {combined && (
             <CombinedTag className="combined-fleet-mark" title={t('main:Combined Fleet (Fleet)')}>
               {t('main:ComFl')}
@@ -525,7 +595,7 @@ export const FleetStat = memo(({ fleetId, isMini, isMainView = false }: FleetSta
           )}
         </MiniStatLine>
       ) : (
-        <StatLines>
+        <StatLines ref={ref}>
           <StatLine>
             {combined && (
               <CombinedTag className="combined-fleet-mark" title={t('main:Combined Fleet (Fleet)')}>

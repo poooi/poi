@@ -16,6 +16,11 @@ rendering. Applied in `views/components/tab-area/tab-contents-union.tsx`
 (`PoiTabChildPositioner`) and `views/components/ship-parts/styled-components.tsx` (`ShipDeck`),
 replacing the older `& > div { display: none }`.
 
+`ShipDeck` hides its children except `.fleet-stat`, not the deck itself: the stat bar stays laid
+out in hidden decks so `FleetStatHeightScope` (`ship-parts/fleet-stat.tsx`) can hold every
+fleet's bar to the tallest one. Decks are stacked absolutely, so without that each fleet tab's
+ship list would start at a different height wherever its bar wraps differently.
+
 Also deferred by the user: performance fixes that change visuals — backdrop-filter blur,
 text-shadows, mask-image, `transition: all`, tooltip count. Do not "clean these up" without
 asking.

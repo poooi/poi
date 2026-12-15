@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } fro
 import { useDispatch, useSelector } from 'react-redux'
 import { createSelector } from 'reselect'
 import { styled } from 'styled-components'
+import { FleetStatHeightScope } from 'views/components/ship-parts/fleet-stat'
 import { FleetSwitchBar, FleetSwitchButton } from 'views/components/ship-parts/fleet-switch'
 import { ShipDeck, ShipTabContent } from 'views/components/ship-parts/styled-components'
 import { getStore } from 'views/create-store'
@@ -144,30 +145,32 @@ export const MiniShip = ({ editable }: { editable?: boolean }) => {
       </FleetSwitchBar>
       <ResizeSensor onResize={handleResize}>
         <ShipTabContent className="miniship-fleet-content">
-          {FLEET_INDICES.map((i) => (
+          <FleetStatHeightScope>
+            {FLEET_INDICES.map((i) => (
+              <ShipDeck
+                className="ship-deck"
+                onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(i)}
+                key={i}
+                transition={enableTransition && (activeFleetId === i || prevFleetId === i)}
+                active={activeFleetId === i || prevFleetId === i}
+                left={activeFleetId > i}
+                right={activeFleetId < i}
+              >
+                <PaneBodyMini key={i} fleetId={i} />
+              </ShipDeck>
+            ))}
             <ShipDeck
               className="ship-deck"
-              onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(i)}
-              key={i}
-              transition={enableTransition && (activeFleetId === i || prevFleetId === i)}
-              active={activeFleetId === i || prevFleetId === i}
-              left={activeFleetId > i}
-              right={activeFleetId < i}
+              onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(4)}
+              key={4}
+              transition={enableTransition && (activeFleetId === 4 || prevFleetId === 4)}
+              active={activeFleetId === 4 || prevFleetId === 4}
+              left={activeFleetId > 4}
+              right={activeFleetId < 4}
             >
-              <PaneBodyMini key={i} fleetId={i} />
+              <LBViewMini />
             </ShipDeck>
-          ))}
-          <ShipDeck
-            className="ship-deck"
-            onTransitionEnd={(e) => e.target === e.currentTarget && handleTransitionEnd(4)}
-            key={4}
-            transition={enableTransition && (activeFleetId === 4 || prevFleetId === 4)}
-            active={activeFleetId === 4 || prevFleetId === 4}
-            left={activeFleetId > 4}
-            right={activeFleetId < 4}
-          >
-            <LBViewMini />
-          </ShipDeck>
+          </FleetStatHeightScope>
         </ShipTabContent>
       </ResizeSensor>
     </CardWrapper>

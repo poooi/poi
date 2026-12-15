@@ -9,6 +9,7 @@ import i18next from 'views/env-parts/i18next'
 
 import { createMockFleet } from '../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
+import { expectStatBarsAligned } from '../../../.storybook/helpers/fleet-stat'
 import { reactClass as ShipView } from './index'
 
 const Frame = styled.div`
@@ -96,8 +97,11 @@ const expectImagesLoaded = async (root: ParentNode) => {
   }
 }
 
-// Every deck stays mounted; only the active one is rendered, the rest are
-// hidden by content-visibility rather than unmounted.
+// Every deck stays mounted; only the active one is rendered, the rest have their ship list
+// hidden by content-visibility rather than unmounted (the light stat bar stays laid out).
+const deckVisibility = (deck: HTMLElement) =>
+  deck.lastElementChild ? getComputedStyle(deck.lastElementChild).contentVisibility : undefined
+
 const expectActiveDeck = async (
   canvasElement: HTMLElement,
   activeIndex: number,
@@ -107,7 +111,7 @@ const expectActiveDeck = async (
   await waitFor(
     () => {
       for (let index = 0; index < 5; index += 1) {
-        expect(getComputedStyle(getDeck(canvasElement, index)).contentVisibility).toBe(
+        expect(deckVisibility(getDeck(canvasElement, index))).toBe(
           index === activeIndex ? 'visible' : 'hidden',
         )
       }
@@ -135,6 +139,7 @@ export const FourFleetsAndLBAC = {
   },
   play: async ({ canvasElement }) => {
     await expectActiveDeck(canvasElement, 0)
+    await expectStatBarsAligned(canvasElement)
 
     const firstDeck = getDeck(canvasElement, 0)
     expect(within(firstDeck).getByText(i18next.t('resources:秋月改'))).toBeVisible()
@@ -191,6 +196,7 @@ export const CombinedFleet = {
 
     const firstDeck = getDeck(canvasElement, 0)
     expect(within(firstDeck).getAllByText(i18next.t('main:ComFl')).length).toBeGreaterThan(0)
+    await expectStatBarsAligned(canvasElement)
     expect(firstDeck.querySelectorAll('.combined-fleet-mark').length).toBeGreaterThan(0)
 
     // The escort fleet is part of the same combined fleet, so it keeps the marks.
@@ -207,6 +213,34 @@ export const CombinedFleet = {
     <Frame>
       <ShipView />
     </Frame>
+  ),
+} satisfies Story
+
+const NarrowFrame = styled(Frame)`
+  width: 300px;
+`
+
+// At this width the combined fleet's extra tag and totals wrap the first two fleets' stat bars
+// onto more lines than the others; the ship lists must still start at the same height.
+export const NarrowCombinedFleet = {
+  parameters: {
+    portState: combinedFleetState,
+  },
+  play: async ({ canvasElement }) => {
+    await expectActiveDeck(canvasElement, 0)
+    const contentHeights = await expectStatBarsAligned(canvasElement)
+    expect(new Set(contentHeights.map(Math.round)).size).toBeGreaterThan(1)
+
+    const listTop = (index: number) =>
+      getDeck(canvasElement, index).querySelector('.ship-details')?.getBoundingClientRect().top
+    const firstTop = listTop(0)
+    await clickFleet(canvasElement, 2)
+    expect(listTop(2)).toBeCloseTo(firstTop ?? 0, 1)
+  },
+  render: () => (
+    <NarrowFrame>
+      <ShipView />
+    </NarrowFrame>
   ),
 } satisfies Story
 
