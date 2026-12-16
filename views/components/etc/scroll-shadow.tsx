@@ -54,6 +54,9 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
   const probeRef = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(true)
   const [bottom, setBottom] = useState(true)
+  // the container's own box still paints while its content is skipped, so a shadow kept from
+  // before would glow on a pane nobody sees (e.g. at the edge of a hidden fleet deck)
+  const [rendered, setRendered] = useState(true)
 
   // Observers live for the component's lifetime; setState already skips unchanged values, so
   // they need no current state and are not rebuilt each time a shadow toggles.
@@ -93,6 +96,7 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
     // a list that mounted hidden, or grew while hidden, and overflows when shown would get no
     // entry. Observing again once the content renders delivers a fresh entry for each sentinel.
     const probeObserver = new IntersectionObserver(([entry]) => {
+      setRendered(entry.isIntersecting)
       if (!entry.isIntersecting || !skipped) {
         return
       }
@@ -113,7 +117,12 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
   }, [])
 
   return (
-    <Container className={className} $top={!top} $bottom={!bottom} ref={rootRef}>
+    <Container
+      className={className}
+      $top={rendered && !top}
+      $bottom={rendered && !bottom}
+      ref={rootRef}
+    >
       <RenderProbe ref={probeRef} />
       <TopSentinel ref={topSentinelRef} />
       {children}

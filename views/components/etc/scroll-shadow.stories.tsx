@@ -233,7 +233,7 @@ const skipHost = (canvasElement: HTMLElement, testId: string) => {
 }
 
 /**
- * A skipped scroller must not light its shadows (its sentinels report as not intersecting), and
+ * A skipped scroller must not show any shadow (its sentinels report as not intersecting), and
  * must show the right ones once rendered again: the state it had before, or a fresh one when it
  * mounted skipped or its content changed meanwhile.
  */
@@ -247,26 +247,27 @@ export const SkippedContentKeepsState = {
     const mountedHidden = skipHost(canvasElement, 'mounted-hidden-host')
     const grows = skipHost(canvasElement, 'grows-host')
     await expectShadows(short.scroller, false, false)
-    await expectShadows(long.scroller, false, true)
     await expectShadows(grows.scroller, false, false)
     await settleObservers()
     await expectShadows(mountedHidden.scroller, false, false)
+    // scrolled part way, so both edges are clipped
+    long.scroller.scrollTop = (long.scroller.scrollHeight - long.scroller.clientHeight) / 2
+    await expectShadows(long.scroller, true, true)
 
     for (const host of [short, long, grows]) host.setSkipped(true)
     // overflowing now, while nothing about it is rendered
     const lastRow = grows.scroller.children[grows.scroller.children.length - 2]
     for (let i = 0; i < 20; i++) lastRow.after(lastRow.cloneNode(true))
     await settleObservers()
-    await expectShadows(short.scroller, false, false)
-    await expectShadows(long.scroller, false, true)
-    await expectShadows(grows.scroller, false, false)
+    // the container's box still paints while skipped: no shadow may glow on it
+    for (const host of [short, long, grows]) await expectShadows(host.scroller, false, false)
 
     for (const host of [short, long, mountedHidden, grows]) host.setSkipped(false)
     await expectShadows(mountedHidden.scroller, false, true)
     await expectShadows(grows.scroller, false, true)
     await settleObservers()
     await expectShadows(short.scroller, false, false)
-    await expectShadows(long.scroller, false, true)
+    await expectShadows(long.scroller, true, true)
   },
   render: () => <SkipHarness />,
 } satisfies Story
