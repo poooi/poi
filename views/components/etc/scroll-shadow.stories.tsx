@@ -76,16 +76,33 @@ const expectShadows = async (
   bottom: boolean,
 ): Promise<void> => {
   await waitFor(() => {
+    // the shadow eases in and out (0.3s after 0.1s): judge it only once it has come to rest, so
+    // a shadow that has just started to appear cannot pass for no shadow
+    expect(scroller.getAnimations()).toHaveLength(0)
     expect(hasTopShadow(scroller)).toBe(top)
     expect(hasBottomShadow(scroller)).toBe(bottom)
   })
 }
 
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+/**
+ * Wait until ScrollShadow has handled every intersection change so far. Short content never
+ * changes state, so there is no target value to wait on before checking that no shadow appeared.
+ */
 const settleObservers = async (): Promise<void> => {
-  // IntersectionObserver delivery and the 0.3s+0.1s shadow transition both run
-  // outside the assertion frame. Short content never changes state, so there is
-  // no target attribute to wait on before checking that no shadow appeared.
-  await new Promise<void>((resolve) => setTimeout(resolve, 500))
+  // All of a document's observers are notified in one task, in creation order, so a new
+  // observer's first entry arrives after any entry already pending for ScrollShadow's.
+  await new Promise<void>((resolve) => {
+    const observer = new IntersectionObserver(() => {
+      observer.disconnect()
+      resolve()
+    })
+    observer.observe(document.body)
+  })
+  // React commits the state, then the style change starts any shadow transition
+  await nextFrame()
+  await nextFrame()
 }
 
 const meta = {
