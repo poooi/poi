@@ -172,3 +172,51 @@ export const HorizontalOverflow = {
   },
   render: (args) => <ScrollerHarness>{args.children}</ScrollerHarness>,
 } satisfies Story
+
+const HiddenHarness = () => (
+  <div style={{ display: 'flex', gap: 12 }}>
+    <div data-testid="short-host">
+      <Scroller>
+        <Rows count={2} />
+      </Scroller>
+    </div>
+    <div data-testid="long-host">
+      <Scroller>
+        <Rows count={24} />
+      </Scroller>
+    </div>
+  </div>
+)
+
+const hostScroller = (canvasElement: HTMLElement, testId: string): HTMLElement => {
+  const scroller = within(canvasElement).getByTestId(testId).firstElementChild
+  if (!(scroller instanceof HTMLElement)) throw new Error('scroll shadow container not rendered')
+  return scroller
+}
+
+/**
+ * An inactive fleet deck skips its ship list with `content-visibility: hidden`. The sentinels
+ * then report as not intersecting, which must not light the shadows on content that does not
+ * overflow, nor lose the real state once the list is shown again.
+ */
+export const SkippedContentKeepsState = {
+  play: async ({ canvasElement }) => {
+    const short = hostScroller(canvasElement, 'short-host')
+    const long = hostScroller(canvasElement, 'long-host')
+    await expectShadows(short, false, false)
+    await expectShadows(long, false, true)
+
+    short.style.contentVisibility = 'hidden'
+    long.style.contentVisibility = 'hidden'
+    await settleObservers()
+    await expectShadows(short, false, false)
+    await expectShadows(long, false, true)
+
+    short.style.contentVisibility = ''
+    long.style.contentVisibility = ''
+    await settleObservers()
+    await expectShadows(short, false, false)
+    await expectShadows(long, false, true)
+  },
+  render: () => <HiddenHarness />,
+} satisfies Story

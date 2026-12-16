@@ -56,11 +56,19 @@ const ScrollShadow: React.FC<ScrollShadowProps> = ({ children, className }) => {
     const options = {
       root: rootRef.current,
     }
-    const topObserver = new IntersectionObserver(([entry]) => setTop(entry.isIntersecting), options)
-    const bottomObserver = new IntersectionObserver(
-      ([entry]) => setBottom(entry.isIntersecting),
-      options,
-    )
+    // A sentinel whose content is skipped (e.g. a hidden fleet deck's `content-visibility: hidden`)
+    // reports as not intersecting, which would light both shadows on a pane nobody sees and
+    // leave them fading out as it slides in. Keep the last real state until it is rendered again.
+    const track =
+      (set: (value: boolean) => void) =>
+      ([entry]: IntersectionObserverEntry[]) => {
+        if (entry.target.checkVisibility?.() === false) {
+          return
+        }
+        set(entry.isIntersecting)
+      }
+    const topObserver = new IntersectionObserver(track(setTop), options)
+    const bottomObserver = new IntersectionObserver(track(setBottom), options)
 
     topObserver.observe(topSentinelRef.current)
     bottomObserver.observe(bottomSentinelRef.current)
