@@ -9,9 +9,9 @@ vi.mock('fs-extra', () => {
     writeFileSync: vi.fn(),
     renameSync: vi.fn(),
     removeSync: vi.fn(),
+    statSync: vi.fn(() => ({ mode: 0o100600 })),
+    chmodSync: vi.fn(),
     writeFile: vi.fn(async () => undefined),
-    rename: vi.fn(async () => undefined),
-    remove: vi.fn(async () => undefined),
     constants: {},
   }
   return { ...fs, default: fs }
@@ -87,8 +87,16 @@ describe('config', () => {
     expect(isTmpPath(tmpPath)).toBe(true)
     expect(String(tmpPath).includes(global.EXROOT)).toBe(true)
     expect(JSON.parse(String(data))).toEqual({ foo: 'bar', a: 1, b: 2 })
-    expect(fs.rename).toHaveBeenCalledWith(tmpPath, expect.stringMatching(/config\.cson$/))
+    expect(fs.renameSync).toHaveBeenCalledWith(tmpPath, expect.stringMatching(/config\.cson$/))
     expect(config.hasPendingSave()).toBe(false)
+  })
+
+  it('keeps the existing file mode across the atomic replace', async () => {
+    const { config, loose } = await loadConfig()
+    loose.set('a', 1)
+    await config.flush()
+    const [tmpPath] = vi.mocked(fs.writeFile).mock.calls[0]
+    expect(fs.chmodSync).toHaveBeenCalledWith(tmpPath, 0o600)
   })
 
   it('flush() writes pending changes without waiting for the timer', async () => {
@@ -149,8 +157,10 @@ describe('config', () => {
     finishWrite()
     await flushed
 
-    expect(fs.rename).not.toHaveBeenCalled()
-    expect(fs.remove).toHaveBeenCalledWith(vi.mocked(fs.writeFile).mock.calls[0][0])
+    const asyncTmpPath = vi.mocked(fs.writeFile).mock.calls[0][0]
+    expect(fs.renameSync).toHaveBeenCalledTimes(1)
+    expect(fs.renameSync).not.toHaveBeenCalledWith(asyncTmpPath, expect.anything())
+    expect(fs.removeSync).toHaveBeenCalledWith(asyncTmpPath)
     expect(JSON.parse(String(vi.mocked(fs.writeFileSync).mock.calls[0][1]))).toEqual({
       foo: 'bar',
       a: 2,
@@ -159,11 +169,13 @@ describe('config', () => {
 
   it('writes in place when the atomic replace fails', async () => {
     const { config, loose } = await loadConfig()
-    vi.mocked(fs.rename).mockRejectedValueOnce(new Error('EPERM'))
+    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
+      throw new Error('EPERM')
+    })
     loose.set('a', 1)
     await config.flush()
 
-    const direct = vi.mocked(fs.writeFile).mock.calls.find(([file]) => isConfigPath(file))
+    const direct = vi.mocked(fs.writeFileSync).mock.calls.find(([file]) => isConfigPath(file))
     expect(direct).toBeDefined()
     expect(JSON.parse(String(direct?.[1]))).toEqual({ foo: 'bar', a: 1 })
     expect(config.hasPendingSave()).toBe(false)
@@ -179,6 +191,66 @@ describe('config', () => {
 
     config.flushSync()
     expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
+    expect(config.hasPendingSave()).toBe(false)
+  })
+})
+
+describe('config save failures', () => {
+  it('keeps the change pending when serializing fails, and later saves still work', async () => {
+    const { config, loose } = await loadConfig()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(CSON.stringify).mockImplementationOnce(() => {
+      throw new TypeError('Converting circular structure')
+    })
+    loose.set('a', 1)
+    await expect(config.flush()).resolves.toBeUndefined()
+    expect(config.hasPendingSave()).toBe(true)
+    expect(fs.writeFile).not.toHaveBeenCalled()
+
+    loose.set('b', 2)
+    await config.flush()
+    expect(fs.writeFile).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(vi.mocked(fs.writeFile).mock.calls[0][1]))).toEqual({
+      foo: 'bar',
+      a: 1,
+      b: 2,
+    })
+    expect(config.hasPendingSave()).toBe(false)
+  })
+
+  it('does not throw from flushSync() when serializing fails', async () => {
+    const { config, loose } = await loadConfig()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(CSON.stringify).mockImplementationOnce(() => {
+      throw new TypeError('Converting circular structure')
+    })
+    loose.set('a', 1)
+    expect(() => config.flushSync()).not.toThrow()
+    expect(config.hasPendingSave()).toBe(true)
+  })
+
+  it('flushSync() writes the current config while an async write is in flight', async () => {
+    const { config, loose } = await loadConfig()
+    let finishWrite = () => {}
+    vi.mocked(fs.writeFile).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishWrite = resolve)),
+    )
+    loose.set('a', 1)
+    const flushed = config.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(config.hasPendingSave()).toBe(true)
+
+    // Nothing changed since the async write started, but it is not on disk yet.
+    config.flushSync()
+    expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(vi.mocked(fs.writeFileSync).mock.calls[0][1]))).toEqual({
+      foo: 'bar',
+      a: 1,
+    })
+
+    finishWrite()
+    await flushed
+    expect(fs.renameSync).toHaveBeenCalledTimes(1)
     expect(config.hasPendingSave()).toBe(false)
   })
 })

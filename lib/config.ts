@@ -217,34 +217,28 @@ class PoiConfig {
   /** Write any pending change now; resolves once it is on disk. */
   flush = (): Promise<void> => {
     this.clearSaveTimer()
-    this.writeChain = this.writeChain.then(this.writeIfDirty)
+    // A failed write must not reject the chain for every later save.
+    this.writeChain = this.writeChain.catch(noop).then(this.writeIfDirty)
     return this.writeChain
   }
 
   /**
-   * Write any pending change synchronously. Only for shutdown paths that
-   * cannot wait for flush(), such as process `exit`.
+   * Write the current config synchronously, including when an async write is
+   * still in flight. Only for shutdown paths that cannot wait for flush(),
+   * such as process `exit`.
    */
   flushSync = () => {
     this.clearSaveTimer()
-    if (!this.dirty) {
+    if (!this.hasPendingSave()) {
       return
     }
     this.dirty = false
-    const seq = ++this.writeSeq
-    const tmpPath = getTmpPath(seq)
-    const data = this.serialize()
+    // Bumping the sequence makes any in-flight async write drop its older data.
+    const tmpPath = getTmpPath(++this.writeSeq)
     try {
+      const data = this.serialize()
       fs.writeFileSync(tmpPath, data)
-      try {
-        fs.renameSync(tmpPath, configPath)
-      } catch (e) {
-        // The target may be locked (antivirus, an editor) on Windows: fall
-        // back to writing it in place rather than losing the change.
-        warn('Config: atomic replace failed, writing in place', e)
-        fs.writeFileSync(configPath, data)
-        removeQuietlySync(tmpPath)
-      }
+      replaceConfigSync(tmpPath, data)
     } catch (e) {
       this.dirty = true
       console.warn(e)
@@ -267,22 +261,20 @@ class PoiConfig {
     this.dirty = false
     const seq = ++this.writeSeq
     const tmpPath = getTmpPath(seq)
-    const data = this.serialize()
     this.writesInFlight += 1
     try {
+      // Inside the try: a value CSON cannot stringify (e.g. a circular object
+      // from a plugin) must keep the change pending, not lose it.
+      const data = this.serialize()
+      // Only the bulk data write is async. The overtaken check and the rename
+      // then run in one synchronous step, so a flushSync() cannot land between
+      // them and be replaced by this older snapshot.
       await fs.writeFile(tmpPath, data)
       if (seq !== this.writeSeq) {
-        // A newer write already replaced the file.
-        await removeQuietly(tmpPath)
+        removeQuietlySync(tmpPath)
         return
       }
-      try {
-        await fs.rename(tmpPath, configPath)
-      } catch (e) {
-        warn('Config: atomic replace failed, writing in place', e)
-        await fs.writeFile(configPath, data)
-        await removeQuietly(tmpPath)
-      }
+      replaceConfigSync(tmpPath, data)
     } catch (e) {
       // Keep the change pending so the next save or the exit flush retries it.
       this.dirty = true
@@ -293,13 +285,30 @@ class PoiConfig {
   }
 }
 
+const noop = () => {}
+
 const getTmpPath = (seq: number) => `${configPath}.${process.pid}.${seq}.tmp`
 
-const removeQuietly = async (file: string) => {
+/**
+ * Move a fully written temp file over config.cson. Throws only if both the
+ * atomic replace and the in-place fallback fail.
+ */
+const replaceConfigSync = (tmpPath: string, data: string) => {
+  // rename() gives config.cson the temp file's mode; keep a mode the user
+  // restricted by hand (it can hold proxy credentials).
   try {
-    await fs.remove(file)
+    fs.chmodSync(tmpPath, fs.statSync(configPath).mode & 0o777)
   } catch (_e) {
-    // a stray temp file is harmless
+    // no existing file, or a platform without POSIX modes
+  }
+  try {
+    fs.renameSync(tmpPath, configPath)
+  } catch (e) {
+    // The target may be locked (antivirus, an editor) on Windows: fall back
+    // to writing it in place rather than losing the change.
+    warn('Config: atomic replace failed, writing in place', e)
+    fs.writeFileSync(configPath, data)
+    removeQuietlySync(tmpPath)
   }
 }
 
