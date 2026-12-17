@@ -156,3 +156,22 @@ export const WithEquipment = {
     expect(canvas.getByText(i18next.t('resources:四式水中聴音機'))).toBeVisible()
   },
 } satisfies Story
+
+export const NoEquipmentFitted = {
+  args: {
+    shipId: 6,
+    showEquipment: true,
+  },
+  parameters: {
+    portState: createPresetPortState({
+      info: { ships: { 6: { api_slot: [-1, -1, -1, -1, -1], api_slot_ex: 0 } } },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const card = getCard(canvasElement)
+
+    // nothing fitted: no equipment section, not even its divider
+    expect(within(card).getByText(i18next.t('resources:伊19改'))).toBeVisible()
+    expect(card.querySelector('.slotitems-mini')).toBeNull()
+  },
+} satisfies Story

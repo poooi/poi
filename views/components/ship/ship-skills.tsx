@@ -98,9 +98,9 @@ export const AACITypeDetail = ({ id }: { id: number }) => {
         ))}
       </div>
       <div className="aaci-effect muted">
-        <span>{t('main:Shot down', { count: AACITable[id]?.fixed })}</span>
+        <span>{t('main:Shot down', { count: AACITable[id]?.fixed ?? 0 })}</span>
         {' · '}
-        <span>{t('main:Modifier', { count: AACITable[id]?.modifier })}</span>
+        <span>{t('main:Modifier', { count: AACITable[id]?.modifier ?? 0 })}</span>
       </div>
     </>
   )

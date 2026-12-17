@@ -7,7 +7,10 @@ import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { MaterialIcon } from 'views/components/etc/icon'
 import { MiniSlotitems } from 'views/components/main/parts/mini-ship/mini-slotitems'
-import { shipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
+import {
+  shipRowDataSelectorFactory,
+  slotitemsDataSelectorFactory,
+} from 'views/components/ship-parts/selector-factories'
 import { getShipLabelIntent, useDescribeShipLabel } from 'views/components/ship-parts/statuslabel'
 import { AACITable } from 'views/utils/combat/aaci'
 import { getSpeedLabel } from 'views/utils/game-utils'
@@ -130,6 +133,11 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
   const { AACIs, maxShotdown } = useShipAACI(shipId)
   const AAPB = useShipAAPB(shipId)
   const { asw, eligible: OASW } = useShipOASW(shipId)
+  // empty slots come through as undefined entries: a ship with none fitted lists nothing
+  const equipSelector = useMemo(() => slotitemsDataSelectorFactory(shipId), [shipId])
+  const hasEquipment = useSelector(
+    (state: RootState) => !!showEquipment && !!equipSelector(state).equipsData?.some(Boolean),
+  )
 
   if (!ship) return null
 
@@ -256,7 +264,7 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
         </>
       )}
 
-      {showEquipment && (
+      {hasEquipment && (
         <>
           <Divider />
           <MiniSlotitems shipId={shipId} />
