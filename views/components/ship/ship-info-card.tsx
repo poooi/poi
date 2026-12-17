@@ -7,7 +7,6 @@ import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { MaterialIcon } from 'views/components/etc/icon'
 import { MiniSlotitems } from 'views/components/main/parts/mini-ship/mini-slotitems'
-import { CondPill, ExpBar, HpBar, SupplyBar } from 'views/components/ship-parts/gauges'
 import { shipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { getShipLabelIntent, useDescribeShipLabel } from 'views/components/ship-parts/statuslabel'
 import { AACITable } from 'views/utils/combat/aaci'
@@ -16,8 +15,10 @@ import { resolveTime } from 'views/utils/tools'
 
 import { AACITypeDetail, useShipAACI, useShipAAPB, useShipOASW } from './ship-skills'
 
-// Everything about one ship, in the one tooltip both ship panels show for it. It reads top to
-// bottom in a fixed order (who, condition, supply, skills, equipment) and drops what is empty.
+// Everything about one ship, in the one card both ship panels show for it. It reads top to bottom
+// in a fixed order (who, condition, supply, skills, equipment) and drops what is empty. The row
+// already draws the HP, supply and exp bars and the morale pill, so the card gives numbers and
+// words only.
 const Card = styled.div`
   padding: 10px 12px;
   display: flex;
@@ -31,12 +32,6 @@ const Card = styled.div`
 
   .muted {
     opacity: 0.7;
-  }
-
-  /* the row's exp bar darkens the avatar behind it; here it sits on the tooltip's own surface */
-  .exp-bar {
-    border-radius: 2px;
-    background-color: rgb(128 128 128 / 0.25);
   }
 
   .material-icon {
@@ -70,22 +65,33 @@ const Divider = styled.div`
   opacity: 0.15;
 `
 
-const Grid = styled.div`
+// label on the left, value on the right, numbers lined up
+const StatGrid = styled.div`
   display: grid;
-  grid-template-columns: auto minmax(64px, 1fr) auto;
-  gap: 6px 10px;
+  grid-template-columns: auto auto;
+  gap: 4px 16px;
   align-items: center;
   font-variant-numeric: tabular-nums;
 
-  .span {
-    grid-column: 2 / 4;
-    justify-self: start;
+  > :nth-child(even) {
+    justify-self: end;
   }
 `
 
+const SkillGrid = styled.div`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  font-variant-numeric: tabular-nums;
+`
+
 const SkillName = styled.span`
-  align-self: start;
   font-weight: 600;
+`
+
+// what resupplying it costs
+const Cost = styled.span`
+  opacity: 0.7;
 `
 
 const Labels = styled.div`
@@ -95,7 +101,7 @@ const Labels = styled.div`
 `
 
 // How both panels open the card. A hover popover, not a tooltip: a tooltip's surface inverts the
-// page theme, which would leave the card's theme-aware tags, morale pill and gauges unreadable.
+// page theme, which would leave the card's theme-aware tags unreadable.
 export const SHIP_CARD_POPOVER_PROPS = {
   interactionKind: PopoverInteractionKind.HOVER_TARGET_ONLY,
   hoverOpenDelay: 300,
@@ -128,7 +134,7 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
   if (!ship) return null
 
   const level = ship.api_lv ?? 0
-  const [totalExp = 0, nextExp = 0, expPercent = 0] = ship.api_exp ?? []
+  const [totalExp = 0, nextExp = 0] = ship.api_exp ?? []
   const nowHp = ship.api_nowhp ?? 0
   const maxHp = ship.api_maxhp ?? 1
   const fuel = ship.api_fuel ?? 0
@@ -166,13 +172,10 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
         {remodel && <span>{remodel}</span>}
       </SubLine>
       {(totalExp > 0 || nextExp > 0) && (
-        <>
-          <ExpBar percent={expPercent} />
-          <SubLine className="muted">
-            <span>{nextExp > 0 && t('main:NextExp', { nextExp })}</span>
-            <span>{totalExp > 0 && t('main:TotalExp', { exp: totalExp })}</span>
-          </SubLine>
-        </>
+        <SubLine className="muted">
+          <span>{nextExp > 0 && t('main:NextExp', { nextExp })}</span>
+          <span>{totalExp > 0 && t('main:TotalExp', { exp: totalExp })}</span>
+        </SubLine>
       )}
       {!!labelStatus?.length && (
         <Labels>
@@ -185,44 +188,49 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
       )}
 
       <Divider />
-      <Grid className="ship-info-stats">
+      <StatGrid className="ship-info-stats">
         <span className="muted">{t('main:HP')}</span>
-        <HpBar percent={(nowHp / maxHp) * 100} />
         <span>
           {nowHp} / {maxHp}
         </span>
         {repairTime > 0 && (
           <>
             <span className="muted">{t('main:Repair Time')}</span>
-            <span className="span">{resolveTime(repairTime / 1000)}</span>
+            <span>{resolveTime(repairTime / 1000)}</span>
           </>
         )}
         <span className="muted">{t('main:Morale')}</span>
-        <span className="span">
-          <CondPill cond={ship.api_cond ?? 49} compact />
-        </span>
+        <span>{ship.api_cond ?? 49}</span>
         <MaterialIcon materialId={1} className="material-icon" />
-        <SupplyBar percent={(fuel / fuelMax) * 100} horizontal />
         <span>
           {fuel} / {fuelMax}
-          {fuelCost > 0 && ` (-${fuelCost})`}
+          {fuelCost > 0 && (
+            <>
+              {' '}
+              <Cost>(-{fuelCost})</Cost>
+            </>
+          )}
         </span>
         <MaterialIcon materialId={2} className="material-icon" />
-        <SupplyBar percent={(ammo / ammoMax) * 100} horizontal />
         <span>
           {ammo} / {ammoMax}
-          {ammoCost > 0 && ` (-${ammoCost})`}
+          {ammoCost > 0 && (
+            <>
+              {' '}
+              <Cost>(-{ammoCost})</Cost>
+            </>
+          )}
         </span>
-      </Grid>
+      </StatGrid>
 
       {hasSkills && (
         <>
           <Divider />
-          <Grid className="ship-info-skills">
+          <SkillGrid className="ship-info-skills">
             {AACIs.length > 0 && (
               <>
                 <SkillName>{t('main:AACI')}</SkillName>
-                <div className="span">
+                <div>
                   {AACIs.map((id) => (
                     <AACITypeDetail key={id} id={id} />
                   ))}
@@ -235,16 +243,16 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
             {AAPB > 0 && (
               <>
                 <SkillName>{t('main:AAPB')}</SkillName>
-                <span className="span">{`${AAPB.toFixed(2)}%`}</span>
+                <span>{`${AAPB.toFixed(2)}%`}</span>
               </>
             )}
             {OASW && (
               <>
                 <SkillName>{t('main:OASW')}</SkillName>
-                <span className="span">{t('main:OASW Eligible', { asw })}</span>
+                <span>{t('main:OASW Eligible', { asw })}</span>
               </>
             )}
-          </Grid>
+          </SkillGrid>
         </>
       )}
 
