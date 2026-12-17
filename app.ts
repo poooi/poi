@@ -10,6 +10,7 @@ import type * as analyticsType from './lib/analytics'
 // eslint-disable-next-line import-x/no-rename-default
 import type configType from './lib/config'
 import type * as kcsResourceType from './lib/kcs-resource'
+import type * as mcpServiceType from './lib/mcp-service'
 import type * as sentryType from './lib/sentry'
 import type shortcutType from './lib/shortcut'
 import type * as touchbarType from './lib/touchbar'
@@ -395,6 +396,10 @@ function initializePrimaryInstance() {
             }
           : undefined,
       initializeAnalytics: initAnalytics,
+      initializeMcpServer: () => {
+        const { initMcpService }: typeof mcpServiceType = require('./lib/mcp-service')
+        initMcpService(config, app.getVersion())
+      },
     })
 
     if (config.get('poi.window.isMaximized', false)) {

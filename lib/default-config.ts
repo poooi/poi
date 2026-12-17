@@ -86,6 +86,13 @@ interface PoiShortcut {
   search: string
 }
 
+interface PoiMcp {
+  enabled: boolean
+  port: number
+  // Generated on first start; empty means not generated yet.
+  token: string
+}
+
 interface PoiUpdate {
   beta: boolean
   enable: boolean
@@ -242,6 +249,7 @@ interface Poi {
   window: PoiWindow
   shortcut: PoiShortcut
   update: PoiUpdate
+  mcp: PoiMcp
   webview: PoiWebview
   layout: PoiLayout
   // No default value: a missing layout means the classic bar.
@@ -375,6 +383,11 @@ const defaultConfig: Config = {
     update: {
       beta: false,
       enable: true,
+    },
+    mcp: {
+      enabled: false,
+      port: 17251,
+      token: '',
     },
     webview: {
       useFixedResolution: true,
