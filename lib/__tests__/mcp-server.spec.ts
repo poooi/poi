@@ -1,7 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { request } from 'http'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { McpQuery } from '../mcp-bridge-contract'
 
 import { startMcpServer, type RunningMcpServer } from '../mcp-server'
 
@@ -53,6 +55,11 @@ const rawPost = (
     )
   })
 
+const textOf = (content: unknown): string => {
+  const [first]: unknown[] = Array.isArray(content) ? content : []
+  return typeof first === 'object' && first !== null && 'text' in first ? String(first.text) : ''
+}
+
 const connectClient = async (server: RunningMcpServer, token = TOKEN) => {
   const client = new Client({ name: 'mcp-server-spec', version: '0.0.0' })
   const transport = new StreamableHTTPClientTransport(new URL(server.url), {
@@ -64,9 +71,13 @@ const connectClient = async (server: RunningMcpServer, token = TOKEN) => {
 
 describe('poi MCP server', () => {
   let server: RunningMcpServer
+  const queryImpl = vi.fn(async (name: string): Promise<unknown> => ({ answered: name }))
+  // The fake answers every query with a marker; the real DTOs are covered by the queries spec.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+  const query = queryImpl as unknown as McpQuery
 
   beforeEach(async () => {
-    server = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3' })
+    server = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3', query })
   })
 
   afterEach(async () => {
@@ -84,7 +95,15 @@ describe('poi MCP server', () => {
       expect(client.getServerVersion()).toMatchObject({ name: 'poi', version: '1.2.3' })
 
       const { tools } = await client.listTools()
-      expect(tools.map((tool) => tool.name)).toEqual(['ping'])
+      expect(tools.map((tool) => tool.name)).toEqual([
+        'ping',
+        'get_admiral',
+        'get_resources',
+        'get_fleets',
+        'get_docks',
+        'get_quests',
+      ])
+      expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
 
       const result = await client.callTool({ name: 'ping' })
       expect(result.content).toEqual([{ type: 'text', text: expect.any(String) }])
@@ -93,6 +112,50 @@ describe('poi MCP server', () => {
       expect(payload).toMatchObject({ ok: true, version: '1.2.3' })
     } finally {
       await client.close()
+    }
+  })
+
+  it('answers data tools through the store query', async () => {
+    const client = await connectClient(server)
+    try {
+      const pairs = [
+        ['get_admiral', 'admiral'],
+        ['get_resources', 'resources'],
+        ['get_fleets', 'fleets'],
+        ['get_docks', 'docks'],
+        ['get_quests', 'quests'],
+      ]
+      for (const [tool, name] of pairs) {
+        const result = await client.callTool({ name: tool })
+        expect(result.isError).toBeFalsy()
+        expect(JSON.parse(textOf(result.content))).toEqual({ answered: name })
+      }
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('reports a failed store query as a tool error', async () => {
+    queryImpl.mockRejectedValueOnce(new Error('poi main window is not available'))
+    const client = await connectClient(server)
+    try {
+      const result = await client.callTool({ name: 'get_fleets' })
+      expect(result.isError).toBe(true)
+      expect(textOf(result.content)).toBe('poi main window is not available')
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('reports data tools as unavailable without a store query', async () => {
+    const bare = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3' })
+    const client = await connectClient(bare)
+    try {
+      const result = await client.callTool({ name: 'get_admiral' })
+      expect(result.isError).toBe(true)
+    } finally {
+      await client.close()
+      await bare.close()
     }
   })
 

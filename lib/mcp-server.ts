@@ -7,6 +7,8 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
 import { randomUUID, timingSafeEqual } from 'crypto'
 import { createServer } from 'http'
 
+import type { McpQuery, McpQueryName } from './mcp-bridge-contract'
+
 // Loopback only: the server must never be reachable from another machine.
 export const MCP_HOST = '127.0.0.1'
 export const MCP_PATH = '/mcp'
@@ -20,6 +22,8 @@ export interface McpServerOptions {
   token: string
   /** poi version, reported to clients. */
   version: string
+  /** Reads store data from the renderer. Without it, data tools report an error. */
+  query?: McpQuery
 }
 
 export interface RunningMcpServer {
@@ -28,7 +32,45 @@ export interface RunningMcpServer {
   close: () => Promise<void>
 }
 
-const createPoiMcpServer = (version: string): McpServer => {
+const DATA_TOOLS: { name: string; query: McpQueryName; title: string; description: string }[] = [
+  {
+    name: 'get_admiral',
+    query: 'admiral',
+    title: 'Admiral',
+    description:
+      'Admiral nickname, level, experience, and ship/equipment counts against their caps.',
+  },
+  {
+    name: 'get_resources',
+    query: 'resources',
+    title: 'Resources',
+    description:
+      'Fuel, ammo, steel, bauxite, instant construction, instant repair (buckets), development and improvement materials.',
+  },
+  {
+    name: 'get_fleets',
+    query: 'fleets',
+    title: 'Fleets',
+    description:
+      'Every fleet with its expedition (state, mission, ISO return time) and ships: name, type, level, HP, morale, fuel, ammo, and whether the ship is in a repair dock.',
+  },
+  {
+    name: 'get_docks',
+    query: 'docks',
+    title: 'Docks',
+    description:
+      'Repair and construction docks: state (locked, empty, busy, done), the ship in each, and ISO completion times.',
+  },
+  {
+    name: 'get_quests',
+    query: 'quests',
+    title: 'Active quests',
+    description:
+      "Quests in the active list: id, title, in-game progress (started, 50%, 80%, complete) and poi's own per-goal counters where poi tracks the quest.",
+  },
+]
+
+const createPoiMcpServer = (version: string, query: McpQuery | undefined): McpServer => {
   const server = new McpServer({ name: 'poi', version })
 
   server.registerTool(
@@ -47,6 +89,29 @@ const createPoiMcpServer = (version: string): McpServer => {
       ],
     }),
   )
+
+  for (const tool of DATA_TOOLS) {
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        annotations: { readOnlyHint: true },
+      },
+      async () => {
+        if (!query) {
+          return { isError: true, content: [{ type: 'text', text: 'poi data is not available' }] }
+        }
+        try {
+          const result = await query(tool.query)
+          return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e)
+          return { isError: true, content: [{ type: 'text', text: message }] }
+        }
+      },
+    )
+  }
 
   return server
 }
@@ -104,6 +169,7 @@ export const startMcpServer = ({
   port,
   token,
   version,
+  query,
 }: McpServerOptions): Promise<RunningMcpServer> => {
   if (!token) {
     return Promise.reject(new Error('MCP server needs a non-empty token'))
@@ -177,7 +243,7 @@ export const startMcpServer = ({
     transport.onclose = () => {
       if (transport.sessionId) sessions.delete(transport.sessionId)
     }
-    await createPoiMcpServer(version).connect(transport)
+    await createPoiMcpServer(version, query).connect(transport)
     await transport.handleRequest(req, res, body)
   }
 

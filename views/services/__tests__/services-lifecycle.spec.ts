@@ -92,6 +92,7 @@ const loadServices = async () => {
     'sortie-unused-slot-check',
     'event-sortie-check',
     'battle-notify',
+    'mcp-bridge',
     'window-pin',
   ]) {
     vi.doMock(`views/services/${service}`, () => ({}))
