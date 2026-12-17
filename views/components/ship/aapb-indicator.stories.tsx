@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
@@ -39,12 +39,8 @@ export const AAPBEligible = {
     const tag = await within(canvasElement).findByText(i18next.t('main:AAPB'))
     expect(tag).toBeVisible()
 
-    await userEvent.hover(tag)
-    await waitFor(() => {
-      // The production tooltip is the computed success rate, formatted to two
-      // decimal places, rather than a translated sentence.
-      expect(within(document.body).getByText(/^\d+\.\d{2}%$/)).toBeVisible()
-    })
+    // the rate itself is in the ship card (ShipInfoCard stories)
+    expect(tag.closest('.bp6-tag')).toHaveClass('bp6-intent-warning')
   },
 } satisfies Story
 

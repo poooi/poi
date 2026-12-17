@@ -111,13 +111,16 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+// the status tag is an icon: its tile's ship card puts the label into words
 const hoverStatusLabel = async (tag: Element | undefined, expected: string) => {
   expect(tag).toBeInstanceOf(HTMLElement)
   if (!(tag instanceof HTMLElement)) return
   await userEvent.hover(tag)
   await waitFor(() => {
-    expect(within(document.body).getByText(expected)).toBeVisible()
+    const cards = Array.from(document.body.querySelectorAll<HTMLElement>('.ship-info-card'))
+    expect(cards.some((card) => card.textContent?.includes(expected))).toBe(true)
   })
+  await userEvent.unhover(tag)
 }
 
 const getDeck = (canvasElement: HTMLElement, index: number): HTMLElement => {
@@ -186,14 +189,14 @@ export const FleetOneMixedStatus = {
     await hoverStatusLabel(statusTags[0], i18next.t('main:Repairing'))
     await hoverStatusLabel(statusTags[1], i18next.t('main:Resupply Needed'))
 
-    // Hovering a ship tile opens the compact slotitem summary.
+    // Hovering a ship tile opens its ship card, which lists the equipment too.
     const shipTile = firstDeck.querySelector('.ship-tile')
     expect(shipTile).toBeInstanceOf(HTMLElement)
     if (shipTile instanceof HTMLElement) {
       await userEvent.hover(shipTile)
       await waitFor(
         () => {
-          expect(document.body.querySelector('.ship-pop')).toBeInstanceOf(HTMLElement)
+          expect(document.body.querySelector('.ship-info-card')).toBeInstanceOf(HTMLElement)
           expect(
             within(document.body).getByText(i18next.t('resources:13号対空電探改')),
           ).toBeVisible()

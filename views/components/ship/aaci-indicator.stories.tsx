@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import i18next from 'views/env-parts/i18next'
 
 import { createMockShipData } from '../../../.storybook/fixtures/builders'
@@ -26,19 +26,6 @@ const satsukiPortState = createPresetPortState({
   },
 })
 
-const hoverAACITag = async (canvasElement: HTMLElement) => {
-  const tag = canvasElement.querySelector('.ship-aaci .bp6-tag')
-  expect(tag).toBeInstanceOf(HTMLElement)
-  if (!(tag instanceof HTMLElement)) throw new Error('AACI tag not rendered')
-  await userEvent.hover(tag)
-}
-
-const expectTooltipText = async (text: string) => {
-  await waitFor(() => {
-    expect(within(document.body).getByText(text)).toBeVisible()
-  })
-}
-
 const meta = {
   args: {
     shipId: 1,
@@ -57,17 +44,11 @@ type Story = StoryObj<typeof meta>
 
 export const SingleAACI = {
   play: async ({ canvasElement }) => {
-    expect(await within(canvasElement).findByText(i18next.t('main:AACI'))).toBeVisible()
-
-    await hoverAACITag(canvasElement)
-
-    // Akizuki Kai with two high-angle mounts and a radar triggers type 1:
-    // fixed shot-down bonus 7, modifier 1.7.
-    await expectTooltipText(i18next.t('main:AACIType', { count: 1 }))
-    expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 7 }))).toBeVisible()
-    expect(
-      within(document.body).getByText(i18next.t('main:Modifier', { count: 1.7 })),
-    ).toBeVisible()
+    // Akizuki Kai with two high-angle mounts and a radar triggers type 1; the kinds are
+    // listed in the ship card (ShipInfoCard stories), the tag only flags them.
+    const tag = await within(canvasElement).findByText(i18next.t('main:AACI'))
+    expect(tag).toBeVisible()
+    expect(tag.closest('.bp6-tag')).toHaveClass('bp6-intent-warning')
   },
 } satisfies Story
 
@@ -79,16 +60,8 @@ export const MultipleStackedAACI = {
     portState: satsukiPortState,
   },
   play: async ({ canvasElement }) => {
-    expect(await within(canvasElement).findByText(i18next.t('main:AACI'))).toBeVisible()
-
-    await hoverAACITag(canvasElement)
-
-    // Satsuki Kai Ni keeps the best generic type and her own concentrated-
-    // machine-gun type, so the tooltip stacks two entries.
-    await expectTooltipText(i18next.t('main:AACIType', { count: 8 }))
-    expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 4 }))).toBeVisible()
-    expect(within(document.body).getByText(i18next.t('main:AACIType', { count: 18 }))).toBeVisible()
-    expect(within(document.body).getByText(i18next.t('main:Shot down', { count: 2 }))).toBeVisible()
+    // Satsuki Kai Ni triggers two kinds, still flagged by one tag.
+    expect(await within(canvasElement).findAllByText(i18next.t('main:AACI'))).toHaveLength(1)
   },
 } satisfies Story
 

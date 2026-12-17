@@ -213,6 +213,14 @@ const hoverHitTestedTooltip = async (
   return hoverTooltip(hit, matcher)
 }
 
+// Everything in the row but the slots opens the one ship card: a real cursor over any field
+// lands on the card's hover zone.
+const hoverShipCard = async (target: Element | null, matcher: TextMatch): Promise<HTMLElement> => {
+  const tooltip = await hoverHitTestedTooltip(target, '.ship-card-zone', matcher)
+  expect(tooltip.querySelector('.ship-info-card')).toBeInstanceOf(HTMLElement)
+  return tooltip
+}
+
 export const HealthySparkled = {
   parameters: {
     portState: healthyState,
@@ -237,31 +245,22 @@ export const HealthySparkled = {
     // Sparkled, fully supplied and untagged: no status label is shown.
     expect(row.querySelectorAll('.status-label .bp6-tag')).toHaveLength(0)
 
-    // HP, experience and condition each expose their own detail tooltip. Resolve
-    // each target through elementFromPoint so the always-mounted repair overlay
-    // cannot silently cover the field tooltip.
-    const hpTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-hp'),
-      '.ship-hp',
-      i18next.t('main:HP'),
-    )
-    expect(hpTip.textContent).toContain('37 / 37')
-
-    const expTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-exp'),
-      '.ship-exp',
-      i18next.t('main:NextExp', { nextExp: 29011 }),
-    )
-    expect(expTip.textContent).toContain(i18next.t('main:Lv', { level: 99 }))
-    expect(expTip.textContent).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
-    expect(expTip.textContent).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
-
-    const condTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-cond'),
-      '.ship-cond',
-      i18next.t('main:Morale'),
-    )
-    expect(condTip.textContent).toContain('85')
+    // HP, experience, morale, supply and skills all live in the one ship card, whichever
+    // field the cursor is over.
+    for (const field of ['.ship-hp', '.ship-exp', '.ship-cond', '.ship-fb']) {
+      await hoverShipCard(row.querySelector(field), i18next.t('resources:秋月改'))
+    }
+    const card = await hoverShipCard(row.querySelector('.ship-hp'), i18next.t('main:HP'))
+    const text = card.textContent ?? ''
+    expect(text).toContain('37 / 37')
+    expect(text).toContain(i18next.t('main:Lv', { level: 99 }))
+    expect(text).toContain(i18next.t('main:TotalExp', { exp: 822489 }))
+    expect(text).toContain(i18next.t('main:NextExp', { nextExp: 29011 }))
+    expect(text).toContain(i18next.t('main:Morale'))
+    expect(text).toContain('20 / 20')
+    expect(text).toContain(i18next.t('main:AACIType', { count: 1 }))
+    expect(text).toContain(i18next.t('main:OASW Eligible', { asw: 105 }))
+    expect(text).not.toContain(i18next.t('main:Repair Time'))
 
     await expectImagesLoaded(row)
   },
@@ -291,38 +290,27 @@ export const HeavyDamage = {
 
     const statusTags = row.querySelectorAll('.status-label .bp6-tag')
     expect(statusTags).toHaveLength(1)
-    const statusTip = await hoverTooltip(statusTags[0], i18next.t('main:Resupply Needed'))
-    expect(statusTip.textContent).toContain(i18next.t('main:Resupply Needed'))
-    expect(statusTip.textContent).toContain(getEventShipTagDescription())
+    // the tag is an icon; the card puts every label into words
+    const card = await hoverShipCard(statusTags[0], i18next.t('main:Resupply Needed'))
+    const text = card.textContent ?? ''
+    expect(text).toContain(getEventShipTagDescription())
+    expect(text).toContain('12 / 98')
+    expect(text).not.toContain(i18next.t('main:Repair Time'))
 
-    // The disabled repair overlay must not intercept the damaged row's fields.
-    const hpTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-hp'),
-      '.ship-hp',
-      i18next.t('main:HP'),
-    )
-    expect(hpTip.textContent).toContain('12 / 98')
-    expect(hpTip.textContent).not.toContain(i18next.t('main:Repair Time'))
-
-    const condTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-cond'),
-      '.ship-cond',
-      i18next.t('main:Morale'),
-    )
-    expect(condTip.textContent).toContain('20')
-
-    // Fuel / ammo tooltips include the resupply penalty for a Lv.125 ship.
-    const [fuelBar, ammoBar] = Array.from(row.querySelectorAll('.ship-fb-item'))
-    const fuelTip = await hoverTooltip(fuelBar, /40 \/ 290/)
-    expect(fuelTip.textContent).toContain('(-212)')
-    const ammoTip = await hoverTooltip(ammoBar, /30 \/ 350/)
-    expect(ammoTip.textContent).toContain('(-272)')
+    // Fuel / ammo include the resupply penalty for a Lv.125 ship.
+    expect(text).toContain('40 / 290 (-212)')
+    expect(text).toContain('30 / 350 (-272)')
 
     // Five main slots plus a real damecon in the ex-slot.
     const containers = row.querySelectorAll('.ship-slot .slotitem-container')
     expect(containers).toHaveLength(6)
     expect(containers[5]?.classList.contains('exslot')).toBe(true)
-    await hoverTooltip(containers[5], i18next.t('resources:応急修理要員'))
+    // the slots sit outside the ship card's zone and keep their own equipment card
+    await hoverHitTestedTooltip(
+      containers[5],
+      '.slotitem-container',
+      i18next.t('resources:応急修理要員'),
+    )
 
     await expectImagesLoaded(row)
   },
@@ -354,37 +342,13 @@ export const RepairingAndResupplyNeeded = {
 
     const statusTags = row.querySelectorAll('.status-label .bp6-tag')
     expect(statusTags).toHaveLength(1)
-    const statusTip = await hoverTooltip(statusTags[0], i18next.t('main:Repairing'))
-    expect(statusTip.textContent).toContain(i18next.t('main:Repairing'))
-    expect(statusTip.textContent).toContain(i18next.t('main:Resupply Needed'))
-
-    // Damaged rows keep both the field-specific details and the repair time.
-    // HP and condition are hit-tested above the overlay, while the progress bar
-    // still exposes the overlay itself.
-    const hpTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-hp'),
-      '.ship-hp',
-      i18next.t('main:HP'),
-    )
-    expect(hpTip.textContent).toContain('60 / 81')
-    expect(hpTip.textContent).toContain(i18next.t('main:Repair Time'))
-    expect(hpTip.textContent).toContain('01:30:00')
-
-    const condTip = await hoverHitTestedTooltip(
-      row.querySelector('.ship-cond'),
-      '.ship-cond',
-      i18next.t('main:Morale'),
-    )
-    expect(condTip.textContent).toContain('49')
-    expect(condTip.textContent).toContain(i18next.t('main:Repair Time'))
-    expect(condTip.textContent).toContain('01:30:00')
-
-    const repairTip = await hoverHitTestedTooltip(
-      row.querySelector('.hp-progress'),
-      '.ship-stat',
-      '01:30:00',
-    )
-    expect(repairTip.textContent).toContain(i18next.t('main:Repair Time'))
+    // The repair time is shown once, in the card, beside HP and morale.
+    const card = await hoverShipCard(row.querySelector('.hp-progress'), '01:30:00')
+    const text = card.textContent ?? ''
+    expect(text).toContain(i18next.t('main:Repairing'))
+    expect(text).toContain(i18next.t('main:Resupply Needed'))
+    expect(text).toContain('60 / 81')
+    expect(text).toContain(i18next.t('main:Repair Time'))
 
     await expectImagesLoaded(row)
   },
@@ -413,8 +377,7 @@ export const WithShipTag = {
     const statusTags = row.querySelectorAll('.status-label .bp6-tag')
     expect(statusTags).toHaveLength(1)
     expect(getComputedStyle(statusTags[0]).color).toBe('rgb(18, 52, 86)')
-    const tooltip = await hoverTooltip(statusTags[0], getEventShipTagDescription())
-    expect(tooltip.textContent).toContain(getEventShipTagDescription())
+    await hoverShipCard(statusTags[0], getEventShipTagDescription())
 
     await expectImagesLoaded(row)
   },
@@ -447,7 +410,11 @@ export const FiveSlotsPlusExSlot = {
     expect(containers[5]?.classList.contains('exslot')).toBe(true)
     expect(containers[5]?.classList.contains('without-onslot')).toBe(true)
 
-    await hoverTooltip(containers[5], i18next.t('resources:新型高温高圧缶'))
+    await hoverHitTestedTooltip(
+      containers[5],
+      '.slotitem-container',
+      i18next.t('resources:新型高温高圧缶'),
+    )
     await expectImagesLoaded(row)
   },
   render: (args) => (
@@ -467,7 +434,7 @@ export const WithAvatarToggle = {
 
     const [avatarRow, plainRow] = rows
 
-    // Avatar mode is the compact layout: the name moves into the row tooltip.
+    // Avatar mode is the compact layout: the name moves into the ship card.
     expect(avatarRow.querySelector('.ship-avatar')).toBeInstanceOf(HTMLImageElement)
     expect(avatarRow.querySelector('.ship-name')).toBeNull()
     expect(avatarRow.querySelector('.ship-exp')).toBeNull()
@@ -483,9 +450,8 @@ export const WithAvatarToggle = {
       i18next.t('main:NextExp', { nextExp: 29011 }),
     )
 
-    // The compact row's tooltip is the production replacement for the hidden
-    // name / exp columns.
-    const tooltip = await hoverTooltip(
+    // The ship card replaces the hidden name / exp columns.
+    const tooltip = await hoverShipCard(
       avatarRow.querySelector('.ship-basic'),
       i18next.t('resources:秋月改'),
     )
@@ -516,9 +482,9 @@ export const FleetOverview = {
     expect(avatars).toHaveLength(6)
     await expectImagesLoaded(canvasElement)
 
-    // The compact avatar rows hide every name; the tooltip still exposes it.
+    // The compact avatar rows hide every name; the ship card still shows it.
     expect(canvasElement.querySelectorAll('.ship-name')).toHaveLength(0)
-    const tooltip = await hoverTooltip(
+    const tooltip = await hoverShipCard(
       rows[5].querySelector('.ship-basic'),
       i18next.t('resources:伊19改'),
     )

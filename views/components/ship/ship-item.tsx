@@ -1,10 +1,9 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
+import { Intent, Tag } from '@blueprintjs/core'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { MaterialIcon } from 'views/components/etc/icon'
 import { CondPill, HpBar, HpText, SupplyBar } from 'views/components/ship-parts/gauges'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
@@ -12,29 +11,27 @@ import {
   Gradient,
   ShipAvatar,
   ShipBasic,
+  ShipCardZone,
   ShipExpBar,
   ShipFB,
   ShipHP,
-  ShipHPTooltip,
   ShipHPProgress,
   ShipIndicators,
   ShipItem,
   ShipLabel,
   ShipName,
   ShipSlot,
-  ShipStatWToolTip,
   ShipSubText,
-  ShipSubTextTooltip,
   StatusLabelContainer,
   ShipStatusContainer,
 } from 'views/components/ship-parts/styled-components'
 import { getSpeedLabel, getStatusStyle } from 'views/utils/game-utils'
-import { resolveTime } from 'views/utils/tools'
 
 import { shipRowDataSelectorFactory } from '../ship-parts/selector-factories'
 import { AACIIndicator } from './aaci-indicator'
 import { AAPBIndicator } from './aapb-indicator'
 import { OASWIndicator } from './oasw-indicator'
+import { ShipInfoCard } from './ship-info-card'
 import { Slotitems } from './slotitems'
 
 interface ShipRowProps {
@@ -65,58 +62,12 @@ export const ShipRow = memo(
     const apiCond = ship?.api_cond ?? 49
     const apiSoku = ship?.api_soku ?? 0
     const apiStype = $ship?.api_stype ?? 0
-    const apiNdockTime = ship?.api_ndock_time ?? 0
     const apiExp = ship?.api_exp ?? []
     const apiName = $ship?.api_name ?? '??'
     const hpPercentage = (apiNowhp / apiMaxhp) * 100
     const fuelPercentage = (apiFuel / apiFuelMax) * 100
     const ammoPercentage = (apiBull / apiBullMax) * 100
 
-    const fuelTip = (
-      <span>
-        <MaterialIcon materialId={1} className="material-icon" />
-        {apiFuel} / {apiFuelMax}
-        {fuelPercentage < 100 &&
-          ` (-${Math.max(1, Math.floor((apiFuelMax - apiFuel) * (apiLv > 99 ? 0.85 : 1)))})`}
-      </span>
-    )
-    const ammoTip = (
-      <span>
-        <MaterialIcon materialId={2} className="material-icon" />
-        {apiBull} / {apiBullMax}
-        {ammoPercentage < 100 &&
-          ` (-${Math.max(1, Math.floor((apiBullMax - apiBull) * (apiLv > 99 ? 0.85 : 1)))})`}
-      </span>
-    )
-    const repairTip =
-      apiNdockTime > 0 ? (
-        <div>
-          {t('main:Repair Time')}: {resolveTime(apiNdockTime / 1000)}
-        </div>
-      ) : null
-    const hpTip = (
-      <div>
-        <div>
-          {t('main:HP')}: {apiNowhp} / {apiMaxhp}
-        </div>
-        {repairTip}
-      </div>
-    )
-    const expTip = (
-      <div>
-        <div>{t('main:Lv', { level: apiLv || '??' })}</div>
-        {apiExp[0] > 0 && <div>{t('main:TotalExp', { exp: apiExp[0] })}</div>}
-        {apiExp[1] > 0 && <div>{t('main:NextExp', { nextExp: apiExp[1] })}</div>}
-      </div>
-    )
-    const condTip = (
-      <div>
-        <div>
-          {t('main:Morale')}: {apiCond}
-        </div>
-        {repairTip}
-      </div>
-    )
     const shipBasicContent = (
       <>
         <span className="ship-lv">{t('main:Lv', { level: apiLv || '??' })}</span>
@@ -142,112 +93,94 @@ export const ShipRow = memo(
     )
 
     return (
-      <Tooltip
-        position={Position.TOP}
-        disabled={!hideShipName}
-        fill
-        content={
-          <div className="ship-tooltip-info">
-            <div>{apiName ? t(`resources:${apiName}`) : '??'}</div>
-            <div>{t('main:Lv', { level: apiLv || '??' })}</div>
-            {apiExp[0] > 0 && <div>{t('main:TotalExp', { exp: apiExp[0] })}</div>}
-            {apiExp[1] > 0 && <div>{t('main:NextExp', { nextExp: apiExp[1] })}</div>}
-          </div>
-        }
+      <ShipItem
+        className="ship-item"
+        onContextMenu={handleContextMenu}
+        data-master-id={$ship?.api_id}
+        data-ship-id={shipId}
+        avatar={enableAvatar}
+        shipName={!hideShipName}
       >
-        <ShipItem
-          className="ship-item"
-          onContextMenu={handleContextMenu}
-          data-master-id={$ship?.api_id}
-          data-ship-id={shipId}
-          avatar={enableAvatar}
-          shipName={!hideShipName}
+        {enableAvatar && (
+          <>
+            <ShipAvatar
+              mstId={shipMstId}
+              isDamaged={hpPercentage <= 50}
+              height={58}
+              useDefaultBG={false}
+              useFixedWidth={false}
+            />
+            <Gradient color={shipAvatarColor} />
+          </>
+        )}
+
+        <ShipExpBar className="ship-exp-bar" percent={apiExp[2] ?? 0} $avatar={enableAvatar} />
+
+        {!hideShipName && (
+          <ShipBasic className="ship-basic" avatar={enableAvatar}>
+            {shipBasicContent}
+            {!enableAvatar && shipIndicatorsContent}
+          </ShipBasic>
+        )}
+
+        {enableAvatar && (
+          <ShipIndicators className="ship-basic">
+            {hideShipName && shipBasicContent}
+            {shipIndicatorsContent}
+          </ShipIndicators>
+        )}
+
+        {!hideShipName && (
+          <>
+            <ShipName className="ship-name" avatar={enableAvatar}>
+              {apiName ? t(`resources:${apiName}`, { keySeparator: 'chiba' }) : '??'}
+            </ShipName>
+            <ShipSubText className="ship-exp" avatar={enableAvatar}>
+              {t('main:NextExp', { nextExp: apiExp[1] })}
+            </ShipSubText>
+          </>
+        )}
+
+        <ShipHP className="ship-hp" style={labelStatusStyle}>
+          <HpText now={apiNowhp} max={apiMaxhp} />
+        </ShipHP>
+
+        <StatusLabelContainer className="status-label">
+          <StatusLabel label={labelStatus} tooltip={false} />
+        </StatusLabelContainer>
+
+        <ShipStatusContainer className="status-cond" style={labelStatusStyle}>
+          <CondPill cond={apiCond} />
+        </ShipStatusContainer>
+
+        <ShipHPProgress className="hp-progress" style={labelStatusStyle}>
+          <HpBar percent={hpPercentage} />
+        </ShipHPProgress>
+
+        {/* one hover zone over everything but the slots opens the ship card; each slot
+              keeps its own equipment card */}
+        <ShipCardZone
+          className="ship-card-zone"
+          placement="top-start"
+          hoverOpenDelay={300}
+          content={<ShipInfoCard shipId={shipId} />}
         >
-          {enableAvatar && (
-            <>
-              <ShipAvatar
-                mstId={shipMstId}
-                isDamaged={hpPercentage <= 50}
-                height={58}
-                useDefaultBG={false}
-                useFixedWidth={false}
-              />
-              <Gradient color={shipAvatarColor} />
-            </>
-          )}
+          <div />
+        </ShipCardZone>
 
-          <ShipExpBar className="ship-exp-bar" percent={apiExp[2] ?? 0} $avatar={enableAvatar} />
+        <ShipFB className="ship-fb" style={labelStatusStyle}>
+          <span className="ship-fb-item">
+            <SupplyBar percent={fuelPercentage} />
+          </span>
+          <span className="ship-fb-item">
+            <SupplyBar percent={ammoPercentage} />
+          </span>
+        </ShipFB>
 
-          {!hideShipName && (
-            <ShipBasic className="ship-basic" avatar={enableAvatar}>
-              {shipBasicContent}
-              {!enableAvatar && shipIndicatorsContent}
-            </ShipBasic>
-          )}
-
-          {enableAvatar && (
-            <ShipIndicators className="ship-basic">
-              {hideShipName && shipBasicContent}
-              {shipIndicatorsContent}
-            </ShipIndicators>
-          )}
-
-          {!hideShipName && (
-            <>
-              <ShipName className="ship-name" avatar={enableAvatar}>
-                {apiName ? t(`resources:${apiName}`, { keySeparator: 'chiba' }) : '??'}
-              </ShipName>
-              <ShipSubTextTooltip content={expTip} position={Position.TOP} targetTagName="div">
-                <ShipSubText className="ship-exp" avatar={enableAvatar}>
-                  {t('main:NextExp', { nextExp: apiExp[1] })}
-                </ShipSubText>
-              </ShipSubTextTooltip>
-            </>
-          )}
-
-          <ShipHPTooltip content={hpTip} position={Position.TOP}>
-            <ShipHP className="ship-hp" style={labelStatusStyle}>
-              <HpText now={apiNowhp} max={apiMaxhp} />
-            </ShipHP>
-          </ShipHPTooltip>
-
-          <StatusLabelContainer className="status-label">
-            <StatusLabel label={labelStatus} />
-          </StatusLabelContainer>
-
-          <ShipStatusContainer className="status-cond" style={labelStatusStyle}>
-            <Tooltip content={condTip} position={Position.TOP}>
-              <CondPill cond={apiCond} />
-            </Tooltip>
-          </ShipStatusContainer>
-
-          <ShipHPProgress className="hp-progress" style={labelStatusStyle}>
-            <HpBar percent={hpPercentage} />
-          </ShipHPProgress>
-
-          <ShipStatWToolTip
-            position={Position.RIGHT}
-            disabled={apiNdockTime === 0}
-            className="ship-stat"
-            content={`${t('main:Repair Time')}: ${resolveTime(apiNdockTime / 1000)}`}
-          >
-            <div />
-          </ShipStatWToolTip>
-
-          <ShipFB className="ship-fb" style={labelStatusStyle}>
-            <Tooltip className="ship-fb-item" position={Position.RIGHT} content={fuelTip}>
-              <SupplyBar percent={fuelPercentage} />
-            </Tooltip>
-            <Tooltip className="ship-fb-item" position={Position.RIGHT} content={ammoTip}>
-              <SupplyBar percent={ammoPercentage} />
-            </Tooltip>
-          </ShipFB>
-
-          <ShipSlot className="ship-slot" style={labelStatusStyle}>
-            <Slotitems shipId={shipId} />
-          </ShipSlot>
-        </ShipItem>
-      </Tooltip>
+        <ShipSlot className="ship-slot" style={labelStatusStyle}>
+          <Slotitems shipId={shipId} />
+        </ShipSlot>
+      </ShipItem>
     )
   },
 )

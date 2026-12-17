@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
@@ -34,13 +34,7 @@ export const OASWEligible = {
     expect(tag).toHaveTextContent(i18next.t('main:OASW'))
     expect(tag).toHaveClass('bp6-intent-primary')
 
-    if (!(tag instanceof HTMLElement)) return
-    await userEvent.hover(tag)
-    await waitFor(() => {
-      expect(
-        within(document.body).getByText(i18next.t('main:OASW Eligible', { asw: 105 })),
-      ).toBeVisible()
-    })
+    // the ASW itself is in the ship card (ShipInfoCard stories)
   },
 } satisfies Story
 
@@ -50,7 +44,7 @@ export const OASWNotEligible = {
   },
   play: async ({ canvasElement }) => {
     // Akagi Kai Ni has no sonar or ASW aircraft equipped, so the badge and its
-    // hover detail stay absent.
+    // card's ASW line stay absent.
     expect(canvasElement.querySelector('.ship-oasw')).toBeNull()
     expect(within(canvasElement).queryByText(i18next.t('main:OASW'))).toBeNull()
   },

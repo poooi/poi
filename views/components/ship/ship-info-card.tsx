@@ -1,0 +1,249 @@
+import type { RootState } from 'views/redux/reducer-factory'
+
+import { Tag } from '@blueprintjs/core'
+import React, { memo, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
+import { styled } from 'styled-components'
+import { MaterialIcon } from 'views/components/etc/icon'
+import { MiniSlotitems } from 'views/components/main/parts/mini-ship/mini-slotitems'
+import { CondPill, ExpBar, HpBar, SupplyBar } from 'views/components/ship-parts/gauges'
+import { shipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
+import { getShipLabelIntent, useDescribeShipLabel } from 'views/components/ship-parts/statuslabel'
+import { AACITable } from 'views/utils/combat/aaci'
+import { getSpeedLabel } from 'views/utils/game-utils'
+import { resolveTime } from 'views/utils/tools'
+
+import { AACITypeDetail, useShipAACI, useShipAAPB, useShipOASW } from './ship-skills'
+
+// Everything about one ship, in the one tooltip both ship panels show for it. It reads top to
+// bottom in a fixed order (who, condition, supply, skills, equipment) and drops what is empty.
+const Card = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 240px;
+  max-width: 340px;
+  font-size: 13px;
+  text-align: start;
+  white-space: normal;
+
+  .muted {
+    opacity: 0.7;
+  }
+
+  /* the row's exp bar darkens the avatar behind it; here it sits on the tooltip's own surface */
+  .exp-bar {
+    border-radius: 2px;
+    background-color: rgb(128 128 128 / 0.25);
+  }
+
+  .material-icon {
+    width: 16px;
+    height: 16px;
+  }
+`
+
+const Header = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+`
+
+const Name = styled.div`
+  font-size: 15px;
+  font-weight: 600;
+`
+
+const SubLine = styled.div`
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+`
+
+const Divider = styled.div`
+  height: 1px;
+  background: currentcolor;
+  opacity: 0.15;
+`
+
+const Grid = styled.div`
+  display: grid;
+  grid-template-columns: auto minmax(64px, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+
+  .span {
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
+`
+
+const SkillName = styled.span`
+  align-self: start;
+  font-weight: 600;
+`
+
+const Labels = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+`
+
+// what topping up costs: the missing amount, 15% off past Lv. 99, at least 1
+const resupplyCost = (now: number, max: number, level: number) =>
+  now < max ? Math.max(1, Math.floor((max - now) * (level > 99 ? 0.85 : 1))) : 0
+
+interface ShipInfoCardProps {
+  shipId: number
+  /** the mini panel has no slot icons, so its card lists the equipment */
+  showEquipment?: boolean
+}
+
+export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) => {
+  const { t } = useTranslation(['main', 'resources'])
+  const selector = useMemo(() => shipRowDataSelectorFactory(shipId), [shipId])
+  const { ship, $ship, $shipTypes, labelStatus } = useSelector((state: RootState) =>
+    selector(state),
+  )
+  const describeLabel = useDescribeShipLabel()
+  const { AACIs, maxShotdown } = useShipAACI(shipId)
+  const AAPB = useShipAAPB(shipId)
+  const { asw, eligible: OASW } = useShipOASW(shipId)
+
+  if (!ship) return null
+
+  const level = ship.api_lv ?? 0
+  const [totalExp = 0, nextExp = 0, expPercent = 0] = ship.api_exp ?? []
+  const nowHp = ship.api_nowhp ?? 0
+  const maxHp = ship.api_maxhp ?? 1
+  const fuel = ship.api_fuel ?? 0
+  const ammo = ship.api_bull ?? 0
+  const fuelMax = $ship?.api_fuel_max ?? 1
+  const ammoMax = $ship?.api_bull_max ?? 1
+  const fuelCost = resupplyCost(fuel, fuelMax, level)
+  const ammoCost = resupplyCost(ammo, ammoMax, level)
+  const repairTime = ship.api_ndock_time ?? 0
+  const remodelLevel = $ship?.api_afterlv
+  const remodel =
+    remodelLevel && level < remodelLevel
+      ? t('main:RemodelLv', { remodelLevel })
+      : remodelLevel
+        ? t('main:RemodelReady')
+        : ''
+  const shipType = $shipTypes[$ship?.api_stype ?? 0]?.api_name
+  const currentShotdown = Math.max(0, ...AACIs.map((id) => AACITable[id]?.fixed ?? 0))
+  const hasSkills = AACIs.length > 0 || AAPB > 0 || OASW
+
+  return (
+    <Card className="ship-info-card">
+      <Header>
+        <Name className="ship-info-name">
+          {$ship?.api_name ? t(`resources:${$ship.api_name}`, { keySeparator: 'chiba' }) : '??'}
+        </Name>
+        <span className="muted">{t('main:Lv', { level: level || '??' })}</span>
+      </Header>
+      <SubLine className="muted">
+        <span>
+          {shipType ? t(`resources:${shipType}`) : '??'}
+          {' · '}
+          {t(`main:${getSpeedLabel(ship.api_soku ?? 0)}`)}
+        </span>
+        {remodel && <span>{remodel}</span>}
+      </SubLine>
+      {totalExp > 0 && (
+        <>
+          <ExpBar percent={expPercent} />
+          <SubLine className="muted">
+            <span>{nextExp > 0 && t('main:NextExp', { nextExp })}</span>
+            <span>{t('main:TotalExp', { exp: totalExp })}</span>
+          </SubLine>
+        </>
+      )}
+      {!!labelStatus?.length && (
+        <Labels>
+          {labelStatus.map((label) => (
+            <Tag key={label.status} minimal intent={getShipLabelIntent(label.status)}>
+              {describeLabel(label)}
+            </Tag>
+          ))}
+        </Labels>
+      )}
+
+      <Divider />
+      <Grid className="ship-info-stats">
+        <span className="muted">{t('main:HP')}</span>
+        <HpBar percent={(nowHp / maxHp) * 100} />
+        <span>
+          {nowHp} / {maxHp}
+        </span>
+        {repairTime > 0 && (
+          <>
+            <span className="muted">{t('main:Repair Time')}</span>
+            <span className="span">{resolveTime(repairTime / 1000)}</span>
+          </>
+        )}
+        <span className="muted">{t('main:Morale')}</span>
+        <span className="span">
+          <CondPill cond={ship.api_cond ?? 49} compact />
+        </span>
+        <MaterialIcon materialId={1} className="material-icon" />
+        <SupplyBar percent={(fuel / fuelMax) * 100} horizontal />
+        <span>
+          {fuel} / {fuelMax}
+          {fuelCost > 0 && ` (-${fuelCost})`}
+        </span>
+        <MaterialIcon materialId={2} className="material-icon" />
+        <SupplyBar percent={(ammo / ammoMax) * 100} horizontal />
+        <span>
+          {ammo} / {ammoMax}
+          {ammoCost > 0 && ` (-${ammoCost})`}
+        </span>
+      </Grid>
+
+      {hasSkills && (
+        <>
+          <Divider />
+          <Grid className="ship-info-skills">
+            {AACIs.length > 0 && (
+              <>
+                <SkillName>{t('main:AACI')}</SkillName>
+                <div className="span">
+                  {AACIs.map((id) => (
+                    <AACITypeDetail key={id} id={id} />
+                  ))}
+                  {currentShotdown < maxShotdown && (
+                    <div className="muted">{t('main:Max shot down not reached')}</div>
+                  )}
+                </div>
+              </>
+            )}
+            {AAPB > 0 && (
+              <>
+                <SkillName>{t('main:AAPB')}</SkillName>
+                <span className="span">{`${AAPB.toFixed(2)}%`}</span>
+              </>
+            )}
+            {OASW && (
+              <>
+                <SkillName>{t('main:OASW')}</SkillName>
+                <span className="span">{t('main:OASW Eligible', { asw })}</span>
+              </>
+            )}
+          </Grid>
+        </>
+      )}
+
+      {showEquipment && (
+        <>
+          <Divider />
+          <MiniSlotitems shipId={shipId} />
+        </>
+      )}
+    </Card>
+  )
+})
+ShipInfoCard.displayName = 'ShipInfoCard'

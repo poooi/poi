@@ -8,9 +8,9 @@ import { CondPill, HpBar, HpText } from 'views/components/ship-parts/gauges'
 import { miniShipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
+import { ShipInfoCard } from 'views/components/ship/ship-info-card'
 import { getStatusStyle } from 'views/utils/game-utils'
 
-import { MiniSlotitems } from './mini-slotitems'
 import {
   HPProgress,
   MiniExpBar,
@@ -21,11 +21,9 @@ import {
   MiniShipItem,
   MiniShipName,
   MiniStatusLabelContainer,
-  ShipInfo,
   ShipLvAvatar,
   ShipLvText,
   ShipTile,
-  ShipTooltip,
 } from './styled-components'
 
 export const MiniShipRow = memo(
@@ -51,27 +49,14 @@ export const MiniShipRow = memo(
     const apiMaxhp = ship.api_maxhp ?? 1
     const hpPercentage = (apiNowhp / apiMaxhp) * 100
     const level = ship.api_lv
-    const remodelLevel = $ship?.api_afterlv
-    const exp = (ship.api_exp ?? [])[0]
-    const nextExp = (ship.api_exp ?? [])[1]
-    const remodelString =
-      remodelLevel && level < remodelLevel
-        ? t('main:RemodelLv', { remodelLevel })
-        : remodelLevel
-          ? t('main:RemodelReady')
-          : ''
 
     return (
       <ShipTile
         as={Tooltip}
         position={Position.RIGHT_TOP}
-        disabled={ship?.api_slot?.[0] === -1 && ship.api_slot_ex <= 0}
+        hoverOpenDelay={300}
         className="ship-tile"
-        content={
-          <ShipTooltip className="ship-pop">
-            <MiniSlotitems shipId={ship.api_id as number} />
-          </ShipTooltip>
-        }
+        content={<ShipInfoCard shipId={ship.api_id} showEquipment />}
         fill
       >
         <MiniShipItem
@@ -128,7 +113,7 @@ export const MiniShipRow = memo(
             <HpText now={apiNowhp} max={apiMaxhp} compact />
           </MiniShipHP>
           <MiniStatusLabelContainer className="status-label">
-            <StatusLabel label={labelStatus} />
+            <StatusLabel label={labelStatus} tooltip={false} />
           </MiniStatusLabelContainer>
           <MiniShipCond>
             <CondPill cond={ship.api_cond} compact />
@@ -136,30 +121,6 @@ export const MiniShipRow = memo(
           <HPProgress className="hp-progress" style={labelStatusStyle}>
             <HpBar percent={hpPercentage} />
           </HPProgress>
-          <ShipInfo
-            as={Tooltip}
-            className="ship-info"
-            position={Position.TOP_LEFT}
-            content={
-              hideShipName ? (
-                <div className="ship-tooltip-info">
-                  <div>{$ship?.api_name ? t(`resources:${$ship.api_name}`) : '??'}</div>
-                  <div>{level && t('main:Lv', { level })}</div>
-                  {exp > 0 && <div>{t('main:TotalExp', { exp })}</div>}
-                  {nextExp > 0 && <div>{t('main:NextExp', { nextExp })}</div>}
-                  {remodelString && <div>{remodelString}</div>}
-                </div>
-              ) : (
-                <div>
-                  {exp > 0 && <div>{t('main:TotalExp', { exp })}</div>}
-                  {nextExp > 0 && <div>{t('main:NextExp', { nextExp })}</div>}
-                  {remodelString && <div>{remodelString}</div>}
-                </div>
-              )
-            }
-          >
-            <div />
-          </ShipInfo>
         </MiniShipItem>
       </ShipTile>
     )
