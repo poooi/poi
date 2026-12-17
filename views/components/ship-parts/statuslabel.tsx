@@ -76,9 +76,14 @@ export const StatusLabel = memo(({ label: labels, tooltip = true }: StatusLabelP
     <Tag
       minimal
       intent={getShipLabelIntent(primary)}
-      style={
-        primary === ShipLabelStatus.ShipTag && sallyArea ? { color: color[sallyArea - 1] } : {}
-      }
+      style={{
+        // Blueprint caps a tag at its parent's width; the status column is narrower than the
+        // icon tag, which only the tooltip's own wrapper used to hide
+        maxWidth: 'none',
+        ...(primary === ShipLabelStatus.ShipTag && sallyArea
+          ? { color: color[sallyArea - 1] }
+          : {}),
+      }}
     >
       <FontAwesome key={0} name={ICONS[primary] ?? 'tag'} />
     </Tag>

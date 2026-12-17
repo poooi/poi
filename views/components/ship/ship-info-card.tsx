@@ -166,7 +166,9 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
       {!!labelStatus?.length && (
         <Labels>
           {labelStatus.map((label) => (
-            <Tag key={label.status} minimal intent={getShipLabelIntent(label.status)}>
+            // solid, not minimal: in the dark theme the tooltip is light, and a minimal tag's
+            // dark-theme tint barely shows on it
+            <Tag key={label.status} intent={getShipLabelIntent(label.status)}>
               {describeLabel(label)}
             </Tag>
           ))}
