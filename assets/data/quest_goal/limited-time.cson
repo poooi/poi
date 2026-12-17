@@ -10,7 +10,8 @@
 # implemented; check it against the latest maintenance notes before a release.
 # Verified live as of the 2026-11-24 update (wikiwiki 任務/期間限定2, 新着任務):
 # 381 (秋月型演習任務2026, from 2026-11-11) and 369 (鎮守府秋刀魚祭り2026, from
-# 2026-11-24), neither with an end date yet.
+# 2026-11-24), neither with an end date yet. 386 (秋刀魚祭り準備演習) was seen live
+# in a questlist capture on 2026-12-16; its period is unconfirmed.
 # Removed, their period having ended 2026-11-11: 382 (第三十一戦隊) and the
 # Halloween 2026 batch (359, 984–987, 1002, 1038–1040, 1119).
 #
@@ -37,4 +38,16 @@
       [[93, 15, 94, 16, 144, 145, 421, 423, 14, 167, 74, 995, 944, 1055, 1053, 962], 4] #朧/曙/漣/潮/夕立改二/時雨改二/秋月/初月/敷波/磯風/祥鳳/大泊/平安丸/Béarn/Vautour/Mogador
     ]
     required: 4
+    init: 0
+386: #【期間限定任務】秋刀魚祭り準備演習！ seen live 2026-12-16
+  type: 2
+  resetInterval: 1
+  "practice_win_s":
+    # 指定艦を旗艦に、指定艦計4隻以上（旗艦含む）、S勝利を同日中に3回。夕立は改二のみ
+    # Read from the in-game text; not yet checked against wikiwiki.
+    flagshipId: [1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15]
+    escortshipId: [
+      [[1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15], 4] #しまね丸/熊野丸/山汐丸/Béarn/狭霧/天霧/村雨/夕立改二/敷波/大潮/曙
+    ]
+    required: 3
     init: 0
