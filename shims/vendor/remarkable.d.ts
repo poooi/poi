@@ -5,10 +5,8 @@ declare module 'remarkable' {
     [key: string]: unknown
   }
 
-  class Remarkable {
+  export class Remarkable {
     constructor(options?: Options)
     render(source: string): string
   }
-
-  export = Remarkable
 }

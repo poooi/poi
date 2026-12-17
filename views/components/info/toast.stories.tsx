@@ -120,9 +120,7 @@ export const InteractiveTrigger = {
 
     // `window.toast` is the production trigger and forwards the action button.
     await userEvent.click(canvas.getByRole('button', { name: 'Action toast' }))
-    const actionToast = await waitFor(() =>
-      getToast(canvasElement, i18next.t('others:Resources')),
-    )
+    const actionToast = await waitFor(() => getToast(canvasElement, i18next.t('others:Resources')))
     expect(actionToast).toHaveClass('bp6-intent-success')
 
     const action = within(actionToast).getByRole('button', {
@@ -132,18 +130,14 @@ export const InteractiveTrigger = {
     expect(canvas.getByTestId('action-count').textContent).toBe('1')
 
     // Blueprint dismisses the toast asynchronously when its action is clicked.
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.bp6-toast')).toHaveLength(0),
-    )
+    await waitFor(() => expect(canvasElement.querySelectorAll('.bp6-toast')).toHaveLength(0))
 
     // The component ignores empty messages instead of adding an empty toast.
     window.toast('')
     expect(canvasElement.querySelectorAll('.bp6-toast')).toHaveLength(0)
 
     await userEvent.click(canvas.getByRole('button', { name: 'Success toast' }))
-    const successToast = await waitFor(() =>
-      getToast(canvasElement, i18next.t('others:Resources')),
-    )
+    const successToast = await waitFor(() => getToast(canvasElement, i18next.t('others:Resources')))
     expect(successToast).toHaveClass('bp6-intent-success')
   },
   render: () => <ToastHarness />,

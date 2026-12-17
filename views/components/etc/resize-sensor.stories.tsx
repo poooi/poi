@@ -23,10 +23,7 @@ interface ResizeHarnessProps {
   resizable?: boolean
 }
 
-const ResizeHarness = ({
-  initialWidth = InitialWidth,
-  resizable = false,
-}: ResizeHarnessProps) => {
+const ResizeHarness = ({ initialWidth = InitialWidth, resizable = false }: ResizeHarnessProps) => {
   const [width, setWidth] = useState(initialWidth)
   const [reportedWidth, setReportedWidth] = useState<number | null>(null)
 
@@ -40,9 +37,7 @@ const ResizeHarness = ({
     <Stack>
       {resizable ? (
         <Button
-          onClick={() =>
-            setWidth((current) => (current === SmallWidth ? LargeWidth : SmallWidth))
-          }
+          onClick={() => setWidth((current) => (current === SmallWidth ? LargeWidth : SmallWidth))}
           text="Toggle width"
         />
       ) : null}

@@ -63,9 +63,6 @@ export default defineConfig({
         test: {
           name: 'storybook',
           browser: {
-            api: {
-              host: '127.0.0.1',
-            },
             enabled: true,
             headless: true,
             provider: playwright(),
