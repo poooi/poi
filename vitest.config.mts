@@ -54,6 +54,9 @@ export default defineConfig({
           environment: 'node',
           include: ['tests/smoke/**/*.spec.ts'],
           testTimeout: 120_000,
+          // Vitest 5 fails a poll whose callback outlives the timeout; a cold
+          // packaged app can take longer than the 1s default to answer CDP.
+          expect: { poll: { timeout: 10_000 } },
         },
       },
       {
