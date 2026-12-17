@@ -1,6 +1,6 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Position, Tooltip } from '@blueprintjs/core'
+import { Popover, Position } from '@blueprintjs/core'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -8,7 +8,7 @@ import { CondPill, HpBar, HpText } from 'views/components/ship-parts/gauges'
 import { miniShipRowDataSelectorFactory } from 'views/components/ship-parts/selector-factories'
 import { useShipContextMenu } from 'views/components/ship-parts/ship-context-menu'
 import { StatusLabel } from 'views/components/ship-parts/statuslabel'
-import { ShipInfoCard } from 'views/components/ship/ship-info-card'
+import { SHIP_CARD_POPOVER_PROPS, ShipInfoCard } from 'views/components/ship/ship-info-card'
 import { getStatusStyle } from 'views/utils/game-utils'
 
 import {
@@ -52,9 +52,9 @@ export const MiniShipRow = memo(
 
     return (
       <ShipTile
-        as={Tooltip}
+        as={Popover}
+        {...SHIP_CARD_POPOVER_PROPS}
         position={Position.RIGHT_TOP}
-        hoverOpenDelay={300}
         className="ship-tile"
         content={<ShipInfoCard shipId={ship.api_id} showEquipment />}
         fill

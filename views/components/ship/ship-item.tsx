@@ -31,7 +31,7 @@ import { shipRowDataSelectorFactory } from '../ship-parts/selector-factories'
 import { AACIIndicator } from './aaci-indicator'
 import { AAPBIndicator } from './aapb-indicator'
 import { OASWIndicator } from './oasw-indicator'
-import { ShipInfoCard } from './ship-info-card'
+import { SHIP_CARD_POPOVER_PROPS, ShipInfoCard } from './ship-info-card'
 import { Slotitems } from './slotitems'
 
 interface ShipRowProps {
@@ -161,8 +161,8 @@ export const ShipRow = memo(
               keeps its own equipment card */}
         <ShipCardZone
           className="ship-card-zone"
+          {...SHIP_CARD_POPOVER_PROPS}
           placement="top-start"
-          hoverOpenDelay={300}
           content={<ShipInfoCard shipId={shipId} />}
         >
           <div />

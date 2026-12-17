@@ -150,7 +150,7 @@ const expectImagesLoaded = async (root: ParentNode) => {
 const getTooltipContaining = async (matcher: TextMatch): Promise<HTMLElement> => {
   let tooltip: HTMLElement | undefined
   await waitFor(() => {
-    tooltip = Array.from(document.body.querySelectorAll<HTMLElement>('.bp6-tooltip')).find(
+    tooltip = Array.from(document.body.querySelectorAll<HTMLElement>('.bp6-popover')).find(
       (element) => {
         const content = element.querySelector<HTMLElement>('.bp6-popover-content')
         if (!content || content.getClientRects().length === 0) return false

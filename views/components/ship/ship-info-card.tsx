@@ -1,6 +1,6 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
-import { Tag } from '@blueprintjs/core'
+import { PopoverInteractionKind, Tag } from '@blueprintjs/core'
 import React, { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -19,6 +19,7 @@ import { AACITypeDetail, useShipAACI, useShipAAPB, useShipOASW } from './ship-sk
 // Everything about one ship, in the one tooltip both ship panels show for it. It reads top to
 // bottom in a fixed order (who, condition, supply, skills, equipment) and drops what is empty.
 const Card = styled.div`
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -93,6 +94,16 @@ const Labels = styled.div`
   gap: 4px;
 `
 
+// How both panels open the card. A hover popover, not a tooltip: a tooltip's surface inverts the
+// page theme, which would leave the card's theme-aware tags, morale pill and gauges unreadable.
+export const SHIP_CARD_POPOVER_PROPS = {
+  interactionKind: PopoverInteractionKind.HOVER_TARGET_ONLY,
+  hoverOpenDelay: 300,
+  hoverCloseDelay: 0,
+  autoFocus: false,
+  enforceFocus: false,
+} as const
+
 // what topping up costs: the missing amount, 15% off past Lv. 99, at least 1
 const resupplyCost = (now: number, max: number, level: number) =>
   now < max ? Math.max(1, Math.floor((max - now) * (level > 99 ? 0.85 : 1))) : 0
@@ -154,21 +165,19 @@ export const ShipInfoCard = memo(({ shipId, showEquipment }: ShipInfoCardProps) 
         </span>
         {remodel && <span>{remodel}</span>}
       </SubLine>
-      {totalExp > 0 && (
+      {(totalExp > 0 || nextExp > 0) && (
         <>
           <ExpBar percent={expPercent} />
           <SubLine className="muted">
             <span>{nextExp > 0 && t('main:NextExp', { nextExp })}</span>
-            <span>{t('main:TotalExp', { exp: totalExp })}</span>
+            <span>{totalExp > 0 && t('main:TotalExp', { exp: totalExp })}</span>
           </SubLine>
         </>
       )}
       {!!labelStatus?.length && (
         <Labels>
           {labelStatus.map((label) => (
-            // solid, not minimal: in the dark theme the tooltip is light, and a minimal tag's
-            // dark-theme tint barely shows on it
-            <Tag key={label.status} intent={getShipLabelIntent(label.status)}>
+            <Tag key={label.status} minimal intent={getShipLabelIntent(label.status)}>
               {describeLabel(label)}
             </Tag>
           ))}
