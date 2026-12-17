@@ -271,6 +271,21 @@ function initializePrimaryInstance() {
     app.quit()
   })
 
+  // Config saves are batched and asynchronous: hold the quit until the last
+  // one is on disk. Only once, so a failing write cannot block quitting; the
+  // `exit` hook below retries it synchronously, and also covers exits that
+  // skip will-quit (app.exit(), process.exit()).
+  process.once('exit', () => config.flushSync())
+  let configFlushedForQuit = false
+  app.on('will-quit', (event) => {
+    if (configFlushedForQuit || !config.hasPendingSave()) {
+      return
+    }
+    configFlushedForQuit = true
+    event.preventDefault()
+    void config.flush().finally(() => app.quit())
+  })
+
   // Single instance
   app.on('second-instance', () => {
     if (mainWindow) {
