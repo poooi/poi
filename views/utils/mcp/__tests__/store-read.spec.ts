@@ -125,9 +125,24 @@ describe('readStore', () => {
     expect(() => readStore(info, { path: 'shipz' })).toThrow(/Keys there: basic, ships/)
   })
 
-  it('says the game has not loaded when the store is empty', () => {
-    expect(readStore({})).toEqual({ kind: 'sections', path: '', sections: [] })
-    expect(() => readStore({}, { path: 'ships' })).toThrow(/not been loaded/)
+  it('says the game has not loaded, but still lists the sections', () => {
+    expect(readStore(emptyInfo, {}, false)).toMatchObject({ kind: 'sections' })
+    expect(() => readStore(emptyInfo, { path: 'ships' }, false)).toThrow(/not been loaded/)
+  })
+
+  it('returns lists of numbers and named groups whole', () => {
+    expect(readStore(info, { path: 'resources' })).toMatchObject({
+      kind: 'value',
+      shape: 'list',
+      value: info.resources,
+    })
+    const live = { battle: { status: { map: 15 }, lastResult: { rank: 'S' } } }
+    expect(readStore(live, { path: 'battle' })).toEqual({
+      kind: 'value',
+      path: 'battle',
+      shape: 'object',
+      value: live.battle,
+    })
   })
 
   it('never walks into prototype properties', () => {

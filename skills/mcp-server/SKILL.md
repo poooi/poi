@@ -115,7 +115,7 @@ does.
 `get_info`, `get_master_data` and `get_live_state` read any path under `info`, `const`, and a
 tree of the sortie, the plain fields of `battle._status`, the last battle result and
 `timers.cond` (`liveRoot` in `queries.ts`; never the raw packets or the simulator object). They
-are the `info`, `master` and `live` queries, the only ones with arguments. Lists and maps of objects come back a page at a
+are the `info`, `master` and `live` queries, the only ones with arguments. Lists of objects and maps of objects keyed by id come back a page at a
 time (at most 500, default 50); any other value comes back whole, with lists or maps of more
 than 50 entries inside it replaced by `{ $collection, shape, size }` pointers. One answer is at
 most 1,000,000 characters of JSON. Paths only follow own data keys: never `__proto__`,

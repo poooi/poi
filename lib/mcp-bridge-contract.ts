@@ -112,7 +112,7 @@ export interface McpQuests {
   quests: McpQuest[]
 }
 
-/** How a store value is laid out: a list, a map of objects by key, another object, or a scalar. */
+/** How a store value is laid out: a list, a map of objects keyed by id, another object, or a scalar. */
 export type McpStoreShape = 'list' | 'map' | 'object' | 'value'
 
 export interface McpStoreSection {
@@ -162,11 +162,17 @@ export interface McpAaci {
 }
 
 export interface McpShipMorale {
-  /** Morale the game last reported, at the last return to port. */
-  atPort: number
-  /** poi's estimate now: morale recovers 3 every 3 minutes, up to 49. */
+  /** Morale the game last reported, at the last return to port or since (sorties, repairs). */
+  reported: number
+  /**
+   * poi's estimate now: morale recovers 3 every 3 minutes, up to 49. When the game reported it
+   * after the last return to port, when is unknown, so the estimate adds nothing to it.
+   */
   estimate: number
-  /** ISO time the ship reaches 49 again; null when it is already there. */
+  /**
+   * ISO time the ship reaches 49 again; null when it is already there. For a value reported after
+   * the last return to port this is the latest it can be.
+   */
   recoveredAt: string | null
 }
 

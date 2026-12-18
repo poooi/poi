@@ -226,7 +226,8 @@ export const queryPlugins = ({
 }: {
   plugins: Pick<RootState['plugins'][number], PluginFields>[]
 }): McpPlugin[] =>
-  plugins.map((plugin) => ({
+  // Only the main window has plugins; elsewhere the slice is an empty object.
+  (Array.isArray(plugins) ? plugins : []).map((plugin) => ({
     id: plugin.id,
     packageName: plugin.packageName,
     name: plugin.name,
@@ -243,8 +244,9 @@ const QUERIES: {
   fleets: queryFleets,
   docks: queryDocks,
   quests: queryQuests,
-  info: ({ info }, args) => readStore(info, args),
-  master: ({ const: master }, args) => readStore(master, args),
+  // The info slices all exist from the start, empty; the admiral arrives with the first port.
+  info: ({ info }, args) => readStore(info, args, Object.keys(info.basic).length > 0),
+  master: ({ const: master }, args) => readStore(master, args, Object.keys(master).length > 0),
   live: (state, args) => readStore(liveRoot(state), args),
   fleetStats: (state) => queryFleetStats(state),
   plugins: queryPlugins,

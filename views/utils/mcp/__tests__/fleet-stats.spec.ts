@@ -75,22 +75,36 @@ const baseState: McpFleetStatsState = {
 const fleetOneIds = portFixture.body.api_deck_port[0]?.api_ship.filter((id) => id > 0) ?? []
 
 describe('estimateMorale', () => {
-  it('adds 3 for every 3 minutes since the tick, up to 49', () => {
-    expect(estimateMorale(30, TICK, TICK + 7 * 60 * 1000)).toEqual({
-      atPort: 30,
+  const MIN = 60 * 1000
+
+  it('adds 3 for every 3 minutes since the port tick, up to 49', () => {
+    expect(estimateMorale(30, 30, TICK, TICK + 7 * MIN)).toEqual({
+      reported: 30,
       estimate: 36,
-      recoveredAt: new Date(TICK + 21 * 60 * 1000).toISOString(),
+      recoveredAt: new Date(TICK + 21 * MIN).toISOString(),
     })
-    expect(estimateMorale(30, TICK, TICK + 60 * 60 * 1000)).toEqual({
-      atPort: 30,
+    expect(estimateMorale(30, 30, TICK, TICK + 60 * MIN)).toEqual({
+      reported: 30,
       estimate: 49,
       recoveredAt: null,
     })
   })
 
+  it('does not count time again for a value reported after the port', () => {
+    // Port at the tick with 20; a sortie result 15 minutes later reports 35.
+    expect(estimateMorale(35, 20, TICK, TICK + 16 * MIN)).toEqual({
+      reported: 35,
+      estimate: 35,
+      // From the last 3-minute step (15 minutes): 14 to go, 5 steps.
+      recoveredAt: new Date(TICK + 30 * MIN).toISOString(),
+    })
+    // A ship the port did not list yet is treated the same way.
+    expect(estimateMorale(40, undefined, TICK, TICK).estimate).toBe(40)
+  })
+
   it('leaves high morale alone', () => {
-    expect(estimateMorale(85, TICK, TICK + 60 * 60 * 1000)).toEqual({
-      atPort: 85,
+    expect(estimateMorale(85, 85, TICK, TICK + 60 * MIN)).toEqual({
+      reported: 85,
       estimate: 85,
       recoveredAt: null,
     })
@@ -138,10 +152,11 @@ describe('queryFleetStats', () => {
     const state = {
       ...baseState,
       info: { ...info, ships: { ...info.ships, [firstId]: { ...firstShip, api_cond: 19 } } },
+      timers: { cond: { conds: { [firstId]: 19 }, tick: TICK } },
     }
     const [first] = queryFleetStats(state, TICK + 3 * 60 * 1000)
     expect(first?.ships[0]?.morale).toEqual({
-      atPort: 19,
+      reported: 19,
       estimate: 22,
       recoveredAt: new Date(TICK + 30 * 60 * 1000).toISOString(),
     })

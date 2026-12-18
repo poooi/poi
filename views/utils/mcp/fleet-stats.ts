@@ -59,15 +59,35 @@ const toSpeed = (ships: ShipsData): McpFleetSpeed => SPEEDS[getFleetSpeed(ships)
 
 const isoTime = (ms: number): string => new Date(ms).toISOString()
 
-export const estimateMorale = (atPort: number, tick: number, now: number): McpShipMorale => {
-  if (atPort >= FULL_MORALE) return { atPort, estimate: atPort, recoveredAt: null }
+/**
+ * Morale now, by poi's morale timer: at the last return to port the timer stored every ship's
+ * morale (`atPort`) and the moment morale last went up (`tick`); morale goes up 3 every 3 minutes
+ * from there. A later response (sortie, repair) can report a different value without moving the
+ * timer, and its own time is not kept, so that value is taken as it is, and its recovery time
+ * counted from the latest 3-minute step before now: the latest it can be.
+ */
+export const estimateMorale = (
+  reported: number,
+  atPort: number | undefined,
+  tick: number,
+  now: number,
+): McpShipMorale => {
+  if (reported >= FULL_MORALE) return { reported, estimate: reported, recoveredAt: null }
   const steps = Math.max(0, Math.floor((now - tick) / MORALE_STEP_MS))
-  const estimate = Math.min(FULL_MORALE, atPort + steps * 3)
-  const recoveredAt = recoveryEndTime(tick, atPort, FULL_MORALE)
+  if (atPort !== reported) {
+    const lastStep = tick + steps * MORALE_STEP_MS
+    return {
+      reported,
+      estimate: reported,
+      recoveredAt: isoTime(recoveryEndTime(lastStep, reported, FULL_MORALE)),
+    }
+  }
+  const estimate = Math.min(FULL_MORALE, reported + steps * 3)
   return {
-    atPort,
+    reported,
     estimate,
-    recoveredAt: estimate >= FULL_MORALE ? null : isoTime(recoveredAt),
+    recoveredAt:
+      estimate >= FULL_MORALE ? null : isoTime(recoveryEndTime(tick, reported, FULL_MORALE)),
   }
 }
 
@@ -84,7 +104,7 @@ const toAaci = (id: number): McpAaci => {
 const toStatsShip = (
   [ship, $ship]: ShipData,
   equipData: SlotEquips | undefined,
-  tick: number,
+  cond: McpFleetStatsState['timers']['cond'],
   now: number,
 ): McpFleetStatsShip => {
   const gameShip: GameShip = { ...$ship, ...ship }
@@ -96,7 +116,7 @@ const toStatsShip = (
     name: $ship?.api_name ?? null,
     oasw: isOASW(gameShip, equips),
     aaci: getShipAACIs(gameShip, equips).map(toAaci),
-    morale: estimateMorale(ship.api_cond ?? 0, tick, now),
+    morale: estimateMorale(ship.api_cond ?? 0, cond.conds[ship.api_id], cond.tick, now),
   }
 }
 
@@ -145,13 +165,13 @@ export const queryFleetStats = (
   state: McpFleetStatsState,
   now: number = Date.now(),
 ): McpFleetStats[] => {
-  const { tick } = state.timers.cond
+  const { cond } = state.timers
   return state.info.fleets.map((fleet, index): McpFleetStats => {
     const shipsData = fleetShipsDataSelectorFactory(index)(state) ?? []
     const equipsData = fleetShipsEquipDataSelectorFactory(index)(state) ?? []
     const ids = fleetShipsIdSelectorFactory(index)(state) ?? []
     const ships = shipsData.flatMap((pair, slot) =>
-      pair && pair[0] ? [toStatsShip(pair, equipsData[slot], tick, now)] : [],
+      pair && pair[0] ? [toStatsShip(pair, equipsData[slot], cond, now)] : [],
     )
     const escapedShipIds = ids.filter((id) => escapeStatusSelectorFactory(id)(state))
     const recovery = ships.flatMap(({ morale }) =>

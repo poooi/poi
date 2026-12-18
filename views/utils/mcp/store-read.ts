@@ -28,11 +28,17 @@ const isContainer = (value: unknown): value is Container =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   isContainer(value) && !Array.isArray(value)
 
+const ID_KEY = /^\d+$/
+
+/**
+ * What comes back a page at a time: a list of objects, or a map of objects keyed by id (how poi
+ * stores ships, equipment and master data). Lists of numbers and named groups stay whole.
+ */
 const isCollection = (value: unknown): value is Container => {
-  if (Array.isArray(value)) return true
+  if (Array.isArray(value)) return value.length > 0 && value.every(isContainer)
   if (!isRecord(value)) return false
-  const entries = Object.values(value)
-  return entries.length > 0 && entries.every(isContainer)
+  const entries = Object.entries(value)
+  return entries.length > 0 && entries.every(([key, item]) => ID_KEY.test(key) && isContainer(item))
 }
 
 const shapeOf = (value: unknown): McpStoreShape => {
@@ -116,8 +122,16 @@ const listSections = (root: unknown): McpStoreSection[] =>
       }))
     : []
 
-export const readStore = (root: unknown, args: McpStoreReadArgs = {}): McpStoreRead => {
+export const readStore = (
+  root: unknown,
+  args: McpStoreReadArgs = {},
+  /** False before the game first loads, when the store holds only its empty initial state. */
+  loaded = true,
+): McpStoreRead => {
   const path = splitPath(args.path)
+  if (path.length > 0 && !loaded) {
+    throw new Error('poi has no data here yet: the game has not been loaded since poi started.')
+  }
   const result = buildRead(root, path, args)
   const size = JSON.stringify(result).length
   if (size > STORE_READ_MAX_CHARS) {
@@ -132,9 +146,6 @@ export const readStore = (root: unknown, args: McpStoreReadArgs = {}): McpStoreR
 const buildRead = (root: unknown, path: string[], args: McpStoreReadArgs): McpStoreRead => {
   if (path.length === 0) return { kind: 'sections', path: '', sections: listSections(root) }
 
-  if (!isContainer(root) || Object.keys(root).length === 0) {
-    throw new Error('poi has no data here yet: the game has not been loaded since poi started.')
-  }
   const target = resolve(root, path)
   const pathText = path.join('.')
   if (!isCollection(target)) {
