@@ -160,7 +160,7 @@ export type McpStatus =
  */
 export const MCP_COMMAND_CHANNEL = 'mcp::command'
 
-export type McpOperation = 'screenshot' | 'navigation' | 'config' | 'appControl'
+export type McpOperation = 'screenshot' | 'navigation' | 'config' | 'appControl' | 'notifications'
 
 export type McpNavigateTarget = 'overview' | 'fleet' | 'settings' | 'plugin'
 
@@ -204,3 +204,19 @@ export type McpCommand = <C extends McpCommandName>(
   command: C,
   args: McpCommands[C]['args'],
 ) => Promise<McpCommands[C]['result']>
+
+/** Renderer → main: poi showed a notification. Sent only while forwarding is allowed. */
+export const MCP_NOTIFICATION_CHANNEL = 'mcp::notification'
+
+export interface McpNotificationPayload {
+  type: string
+  title: string
+  message: string
+}
+
+export interface McpNotification extends McpNotificationPayload {
+  /** Increasing; pass the last one seen as `after` to get only newer ones. */
+  id: number
+  /** ISO time poi showed it. */
+  time: string
+}

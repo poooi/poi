@@ -1,11 +1,13 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { ResourceUpdatedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import { request } from 'http'
 import { get, set } from 'lodash'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { McpCommand, McpOperation, McpQuery } from '../mcp-bridge-contract'
 
+import { createNotificationFeed } from '../mcp-notifications'
 import { startMcpServer, type McpServerHost, type RunningMcpServer } from '../mcp-server'
 
 const TOKEN = 'test-token-for-mcp-spec'
@@ -97,10 +99,12 @@ describe('poi MCP server', () => {
     readConfig: (path) => get(configData, path),
     writeConfig,
     setAlwaysOnTop,
+    notifications: createNotificationFeed(),
   }
 
   beforeEach(async () => {
     allowed = new Set()
+    host.notifications = createNotificationFeed()
     configData = {
       poi: {
         content: { muted: false, alwaysOnTop: false },
@@ -140,6 +144,8 @@ describe('poi MCP server', () => {
         'set_muted',
         'set_always_on_top',
         'reload_game',
+        'get_notifications',
+        'wait_for_notification',
       ])
       const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint === true)
       expect(readOnly.map((tool) => tool.name)).toEqual([
@@ -151,6 +157,8 @@ describe('poi MCP server', () => {
         'get_quests',
         'take_screenshot',
         'get_config',
+        'get_notifications',
+        'wait_for_notification',
       ])
       const reload = tools.find((tool) => tool.name === 'reload_game')
       expect(reload?.annotations?.destructiveHint).toBe(true)
@@ -208,6 +216,8 @@ describe('poi MCP server', () => {
         { name: 'set_muted', arguments: { muted: true } },
         { name: 'set_always_on_top', arguments: { on: true } },
         { name: 'reload_game', arguments: { confirm: true } },
+        { name: 'get_notifications', arguments: {} },
+        { name: 'wait_for_notification', arguments: { timeoutSeconds: 1 } },
       ]
       for (const call of calls) {
         const result = await client.callTool(call)
@@ -334,6 +344,72 @@ describe('poi MCP server', () => {
       const reload = await client.callTool({ name: 'reload_game', arguments: { confirm: true } })
       expect(reload.isError).toBeFalsy()
       expect(commandImpl).toHaveBeenCalledWith('refreshGame', {})
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('lists and waits for forwarded notifications', async () => {
+    allowed.add('notifications')
+    const expedition = { type: 'expedition', title: 'Expedition', message: 'Fleet 2 is back' }
+    host.notifications.push(expedition)
+    const client = await connectClient(server)
+    try {
+      const listed = await client.callTool({ name: 'get_notifications', arguments: {} })
+      expect(JSON.parse(textOf(listed.content))).toEqual([
+        { ...expedition, id: 1, time: expect.any(String) },
+      ])
+      const newer = await client.callTool({ name: 'get_notifications', arguments: { after: 1 } })
+      expect(JSON.parse(textOf(newer.content))).toEqual([])
+
+      // Without after, waiting skips what is already kept and returns the next new one.
+      const waiting = client.callTool({ name: 'wait_for_notification', arguments: {} })
+      setTimeout(() => host.notifications.push({ ...expedition, message: 'Fleet 3 is back' }), 50)
+      const waited = await waiting
+      expect(JSON.parse(textOf(waited.content))).toMatchObject([
+        { id: 2, message: 'Fleet 3 is back' },
+      ])
+
+      const timedOut = await client.callTool({
+        name: 'wait_for_notification',
+        arguments: { after: 2, timeoutSeconds: 1 },
+      })
+      expect(JSON.parse(textOf(timedOut.content))).toEqual([])
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('serves notifications as a resource clients can subscribe to', async () => {
+    const client = await connectClient(server)
+    try {
+      expect(client.getServerCapabilities()?.resources?.subscribe).toBe(true)
+      const { resources } = await client.listResources()
+      expect(resources.map((r) => r.uri)).toEqual(['poi://notifications'])
+
+      // Reading and subscribing both need the switch.
+      await expect(client.readResource({ uri: 'poi://notifications' })).rejects.toThrow(
+        /turned off/,
+      )
+      await expect(client.subscribeResource({ uri: 'poi://notifications' })).rejects.toThrow(
+        /turned off/,
+      )
+
+      allowed.add('notifications')
+      const updated = new Promise<string>((resolve) => {
+        client.setNotificationHandler(ResourceUpdatedNotificationSchema, (n) => {
+          resolve(n.params.uri)
+        })
+      })
+      await client.subscribeResource({ uri: 'poi://notifications' })
+      host.notifications.push({ type: 'repair', title: 'Docking', message: 'Repair done' })
+      await expect(updated).resolves.toBe('poi://notifications')
+
+      const read = await client.readResource({ uri: 'poi://notifications' })
+      const [first] = read.contents
+      expect(JSON.parse(String(first && 'text' in first ? first.text : ''))).toMatchObject([
+        { id: 1, type: 'repair', message: 'Repair done' },
+      ])
     } finally {
       await client.close()
     }

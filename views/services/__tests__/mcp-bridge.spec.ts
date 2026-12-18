@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
     send: vi.fn(),
     runMcpQuery: vi.fn((): unknown => ({ fuel: 1 })),
     gameRefreshPage: vi.fn(),
+    shownListeners: [] as ((n: { type: string; title: string; message: string }) => void)[],
   }
 })
 
@@ -20,12 +21,24 @@ vi.mock('views/create-store', () => ({
   getStore: () => ({ info: {}, const: {} }),
 }))
 vi.mock('views/services/utils', () => ({ gameRefreshPage: mocks.gameRefreshPage }))
+vi.mock('views/env-parts/notif-center', () => ({
+  default: {
+    onShown: (listener: (n: { type: string; title: string; message: string }) => void) => {
+      mocks.shownListeners.push(listener)
+    },
+  },
+}))
 vi.mock('views/utils/mcp/queries', () => ({
   runMcpQuery: mocks.runMcpQuery,
   isMcpQueryName: (value: unknown) => value === 'resources',
 }))
 
-import { MCP_COMMAND_CHANNEL, MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from 'lib/mcp-bridge-contract'
+import {
+  MCP_COMMAND_CHANNEL,
+  MCP_NOTIFICATION_CHANNEL,
+  MCP_QUERY_CHANNEL,
+  MCP_REPLY_CHANNEL,
+} from 'lib/mcp-bridge-contract'
 
 import { handleMcpQuery } from '../mcp-bridge'
 
@@ -97,6 +110,22 @@ describe('renderer MCP bridge', () => {
       result: { ok: true },
     })
     expect(mocks.gameRefreshPage).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  it('forwards shown notifications to main only while forwarding is on', () => {
+    const allowed = new Map<string, boolean>()
+    vi.stubGlobal('config', { get: (path: string) => allowed.get(path) ?? false })
+    expect(mocks.shownListeners).toHaveLength(1)
+    const [onShown] = mocks.shownListeners
+    const shown = { type: 'expedition', title: 'Expedition', message: 'Fleet 2 is back' }
+
+    onShown?.(shown)
+    expect(mocks.send).not.toHaveBeenCalled()
+
+    allowed.set('poi.mcp.allow.notifications', true)
+    onShown?.(shown)
+    expect(mocks.send).toHaveBeenCalledWith(MCP_NOTIFICATION_CHANNEL, shown)
     vi.unstubAllGlobals()
   })
 })

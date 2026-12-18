@@ -3,12 +3,17 @@ import type { AddressInfo } from 'net'
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
+import {
+  isInitializeRequest,
+  SubscribeRequestSchema,
+  UnsubscribeRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js'
 import { randomUUID, timingSafeEqual } from 'crypto'
 import { createServer } from 'http'
 import { z } from 'zod'
 
 import type { McpCommand, McpOperation, McpQuery, McpQueryName } from './mcp-bridge-contract'
+import type { McpNotificationFeed } from './mcp-notifications'
 
 import {
   checkMcpConfigWrite,
@@ -46,6 +51,8 @@ export interface McpServerHost {
   /** Writes one setting; the server has already checked the path and value. */
   writeConfig: (path: string, value: boolean | number | string) => void
   setAlwaysOnTop: (on: boolean) => void
+  /** Notifications poi showed while forwarding was allowed. */
+  notifications: McpNotificationFeed
 }
 
 export interface RunningMcpServer {
@@ -97,6 +104,11 @@ type ToolResult = {
   content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]
 }
 
+/** The part of the SDK's per-request context the tools use. */
+interface ToolExtra {
+  signal?: AbortSignal
+}
+
 const text = (value: unknown): ToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
 })
@@ -111,7 +123,11 @@ const OPERATION_LABELS: Record<McpOperation, string> = {
   navigation: 'Allow switching tabs and panels',
   config: 'Allow reading and changing settings',
   appControl: 'Allow app control',
+  notifications: 'Forward notifications',
 }
+
+const turnedOff = (operation: McpOperation) =>
+  `This is turned off. The user can turn on "${OPERATION_LABELS[operation]}" in poi's settings (Advanced > MCP server).`
 
 /**
  * Run a tool against the host, turning a missing host, a disallowed operation or a thrown
@@ -121,17 +137,15 @@ const guarded =
   <A>(
     host: McpServerHost | undefined,
     operation: McpOperation | undefined,
-    run: (host: McpServerHost, args: A) => Promise<ToolResult> | ToolResult,
+    run: (host: McpServerHost, args: A, extra: ToolExtra) => Promise<ToolResult> | ToolResult,
   ) =>
-  async (args: A): Promise<ToolResult> => {
+  async (args: A, extra?: ToolExtra): Promise<ToolResult> => {
     if (!host) return failure('poi data is not available')
     if (operation && !host.isAllowed(operation)) {
-      return failure(
-        `This is turned off. The user can turn on "${OPERATION_LABELS[operation]}" in poi's settings (Advanced > MCP server).`,
-      )
+      return failure(turnedOff(operation))
     }
     try {
-      return await run(host, args)
+      return await run(host, args, extra ?? {})
     } catch (e) {
       return failure(e instanceof Error ? e.message : String(e))
     }
@@ -276,6 +290,100 @@ const registerOperationTools = (server: McpServer, host: McpServerHost | undefin
   )
 }
 
+export const NOTIFICATIONS_URI = 'poi://notifications'
+const DEFAULT_WAIT_SECONDS = 45
+const MAX_WAIT_SECONDS = 300
+
+/**
+ * Notifications poi showed: a resource clients can read and subscribe to, and two tools for
+ * clients without subscriptions. All of it needs "Forward notifications".
+ */
+const registerNotifications = (server: McpServer, host: McpServerHost | undefined) => {
+  const readable = (): McpNotificationFeed => {
+    if (!host) throw new Error('poi data is not available')
+    if (!host.isAllowed('notifications')) throw new Error(turnedOff('notifications'))
+    return host.notifications
+  }
+
+  server.registerResource(
+    'notifications',
+    NOTIFICATIONS_URI,
+    {
+      title: 'poi notifications',
+      description:
+        'The last 100 notifications poi showed (expeditions back, repairs and construction done, morale and the like), oldest first. Subscribe to hear about new ones.',
+      mimeType: 'application/json',
+    },
+    (uri) => ({
+      contents: [
+        { uri: uri.href, mimeType: 'application/json', text: JSON.stringify(readable().list()) },
+      ],
+    }),
+  )
+
+  // McpServer does not handle subscriptions itself; one subscription per session at most.
+  let unsubscribe: (() => void) | undefined
+  server.server.registerCapabilities({ resources: { subscribe: true } })
+  server.server.setRequestHandler(SubscribeRequestSchema, (request) => {
+    if (request.params.uri !== NOTIFICATIONS_URI) {
+      throw new Error(`Unknown resource: ${request.params.uri}`)
+    }
+    const feed = readable()
+    unsubscribe ??= feed.subscribe(() => {
+      void server.server.sendResourceUpdated({ uri: NOTIFICATIONS_URI }).catch(() => undefined)
+    })
+    return {}
+  })
+  server.server.setRequestHandler(UnsubscribeRequestSchema, () => {
+    unsubscribe?.()
+    unsubscribe = undefined
+    return {}
+  })
+  server.server.onclose = () => {
+    unsubscribe?.()
+    unsubscribe = undefined
+  }
+
+  server.registerTool(
+    'get_notifications',
+    {
+      title: 'Recent notifications',
+      description:
+        'Notifications poi showed, oldest first, as { id, time, type, title, message }. Pass the last id you saw as after to get only newer ones. Needs "Forward notifications".',
+      inputSchema: { after: z.number().int().min(0).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    guarded(host, 'notifications', (h, { after }: { after?: number }) =>
+      text(h.notifications.list(after)),
+    ),
+  )
+
+  server.registerTool(
+    'wait_for_notification',
+    {
+      title: 'Wait for a notification',
+      description: `Wait until poi shows a notification newer than after (or the next new one, without after), then return the new ones. Returns an empty list after timeoutSeconds (default ${DEFAULT_WAIT_SECONDS}, at most ${MAX_WAIT_SECONDS}; keep it below your client's request timeout). Needs "Forward notifications".`,
+      inputSchema: {
+        after: z.number().int().min(0).optional(),
+        timeoutSeconds: z.number().int().min(1).max(MAX_WAIT_SECONDS).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    guarded(
+      host,
+      'notifications',
+      async (
+        h,
+        {
+          after,
+          timeoutSeconds = DEFAULT_WAIT_SECONDS,
+        }: { after?: number; timeoutSeconds?: number },
+        { signal },
+      ) => text(await h.notifications.wait(after, timeoutSeconds * 1000, signal)),
+    ),
+  )
+}
+
 const createPoiMcpServer = (version: string, host: McpServerHost | undefined): McpServer => {
   const server = new McpServer({ name: 'poi', version })
 
@@ -309,6 +417,7 @@ const createPoiMcpServer = (version: string, host: McpServerHost | undefined): M
   }
 
   registerOperationTools(server, host)
+  registerNotifications(server, host)
 
   return server
 }

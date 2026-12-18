@@ -169,3 +169,26 @@ describe('MCP service lifecycle', () => {
     expect(start).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('forwarded notification payloads', () => {
+  it('keeps the three text fields and trims long text', async () => {
+    const { toNotificationPayload } = await import('../mcp-service')
+    expect(
+      toNotificationPayload({ type: 'repair', title: 'Docking', message: 'done', x: 1 }),
+    ).toEqual({
+      type: 'repair',
+      title: 'Docking',
+      message: 'done',
+    })
+    const long = toNotificationPayload({ type: 't', title: 't', message: 'm'.repeat(5000) })
+    expect(long?.message).toHaveLength(2000)
+  })
+
+  it('drops anything else', async () => {
+    const { toNotificationPayload } = await import('../mcp-service')
+    expect(toNotificationPayload(null)).toBeUndefined()
+    expect(toNotificationPayload('hello')).toBeUndefined()
+    expect(toNotificationPayload({ type: 'x', title: 'y' })).toBeUndefined()
+    expect(toNotificationPayload({ type: 'x', title: 'y', message: 3 })).toBeUndefined()
+  })
+})

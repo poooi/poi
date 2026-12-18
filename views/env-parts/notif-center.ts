@@ -47,6 +47,15 @@ export interface NotifyOptions<T = unknown> {
   icon?: string
 }
 
+/** A notification as poi showed it, after grouping and the user's notification settings. */
+export interface ShownNotification {
+  type: string
+  title: string
+  message: string
+}
+
+type ShownListener = (notification: ShownNotification) => void
+
 interface GroupInfo<T = unknown> {
   notify?: ReturnType<typeof debounce>
   options?: NotifyOptions<T>
@@ -70,6 +79,16 @@ interface GroupInfo<T = unknown> {
  */
 
 class NotificationCenter {
+  _shownListeners = new Set<ShownListener>()
+
+  /** Listen to every notification poi shows. Returns a function that stops listening. */
+  onShown = (listener: ShownListener) => {
+    this._shownListeners.add(listener)
+    return () => {
+      this._shownListeners.delete(listener)
+    }
+  }
+
   notify = <T = unknown>(o: NotifyOptions<T>) => {
     if (!('groupKey' in o) && 'type' in o) o = { ...o, groupKey: o.type }
     const notifyFunc = o.groupKey ? this._buildGroupedNotify<T>(o.groupKey) : this._doNotify<T>
@@ -138,6 +157,13 @@ class NotificationCenter {
         silent: true,
       })
       currentNotif.onclick = () => remote.getCurrentWindow().focus()
+      for (const listener of this._shownListeners) {
+        try {
+          listener({ type, title, message })
+        } catch (e) {
+          console.error('Notification listener failed', e)
+        }
+      }
     }
     if (volume > VOLUME_ZERO) {
       const sound = new Audio(mergedConfig.audio as string)

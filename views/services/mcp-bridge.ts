@@ -3,8 +3,14 @@ import type { McpCapture, McpQueryReply } from 'lib/mcp-bridge-contract'
 import type { McpCommandHost } from 'views/utils/mcp/commands'
 
 import { ipcRenderer } from 'electron'
-import { MCP_COMMAND_CHANNEL, MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from 'lib/mcp-bridge-contract'
+import {
+  MCP_COMMAND_CHANNEL,
+  MCP_NOTIFICATION_CHANNEL,
+  MCP_QUERY_CHANNEL,
+  MCP_REPLY_CHANNEL,
+} from 'lib/mcp-bridge-contract'
 import { dispatch, getStore } from 'views/create-store'
+import notifCenter from 'views/env-parts/notif-center'
 import { gameRefreshPage } from 'views/services/utils'
 import { handleMcpCommand } from 'views/utils/mcp/commands'
 import { isMcpQueryName, runMcpQuery } from 'views/utils/mcp/queries'
@@ -71,4 +77,11 @@ ipcRenderer.on(MCP_COMMAND_CHANNEL, (_event: IpcRendererEvent, request: unknown)
   void handleMcpCommand(request, host).then((reply) => {
     if (reply) ipcRenderer.send(MCP_REPLY_CHANNEL, reply)
   })
+})
+
+// Main checks the switch again; checking here keeps notifications off the IPC when it is off.
+notifCenter.onShown(({ type, title, message }) => {
+  if (host.isAllowed('notifications')) {
+    ipcRenderer.send(MCP_NOTIFICATION_CHANNEL, { type, title, message })
+  }
 })

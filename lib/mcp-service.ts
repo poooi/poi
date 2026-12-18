@@ -2,11 +2,16 @@ import { ipcMain } from 'electron'
 
 import type { ConfigInstance, ConfigPath } from './config'
 import type * as mcpBridgeType from './mcp-bridge'
-import type { McpStatus } from './mcp-bridge-contract'
+import type { McpNotificationPayload, McpStatus } from './mcp-bridge-contract'
 import type * as mcpServerType from './mcp-server'
 import type { RunningMcpServer } from './mcp-server'
 
-import { MCP_GET_STATUS_CHANNEL, MCP_STATUS_CHANNEL } from './mcp-bridge-contract'
+import {
+  MCP_GET_STATUS_CHANNEL,
+  MCP_NOTIFICATION_CHANNEL,
+  MCP_STATUS_CHANNEL,
+} from './mcp-bridge-contract'
+import { createNotificationFeed, type McpNotificationFeed } from './mcp-notifications'
 import { generateMcpToken } from './mcp-token'
 import { error, log } from './utils'
 
@@ -21,6 +26,8 @@ export interface McpServiceOptions {
   start?: typeof mcpServerType.startMcpServer
   /** Called whenever the server's state changes. */
   onStatus?: (status: McpStatus) => void
+  /** Notifications forwarded to clients; kept across server restarts. */
+  notifications?: McpNotificationFeed
 }
 
 // Tool paths are strings checked against the MCP allowlist at run time, which config's
@@ -32,6 +39,7 @@ const checkedPath = (path: string) => path as ConfigPath
 const createHost = (
   config: McpConfig,
   bridge: mcpBridgeType.RendererBridge,
+  notifications: McpNotificationFeed,
 ): mcpServerType.McpServerHost => {
   const setAlwaysOnTop = (on: boolean) => {
     global.mainWindow?.setAlwaysOnTop(on)
@@ -52,12 +60,13 @@ const createHost = (
       config.set(checkedPath(path), value as never)
     },
     setAlwaysOnTop,
+    notifications,
   }
 }
 
 // Loads the SDK lazily and connects the server to the main window's renderer.
 const createLoader =
-  (config: McpConfig): typeof mcpServerType.startMcpServer =>
+  (config: McpConfig, notifications: McpNotificationFeed): typeof mcpServerType.startMcpServer =>
   async (options) => {
     const { createRendererBridge }: typeof mcpBridgeType = require('./mcp-bridge')
     const { startMcpServer }: typeof mcpServerType = require('./mcp-server')
@@ -66,7 +75,10 @@ const createLoader =
       getTarget: () => global.mainWindow?.webContents,
     })
     try {
-      const running = await startMcpServer({ ...options, host: createHost(config, bridge) })
+      const running = await startMcpServer({
+        ...options,
+        host: createHost(config, bridge, notifications),
+      })
       return {
         ...running,
         close: async () => {
@@ -88,7 +100,11 @@ const createLoader =
 export const initMcpService = (
   config: McpConfig,
   version: string,
-  { start = createLoader(config), onStatus }: McpServiceOptions = {},
+  {
+    notifications = createNotificationFeed(),
+    start = createLoader(config, notifications),
+    onStatus,
+  }: McpServiceOptions = {},
 ): McpService => {
   let running: RunningMcpServer | undefined
   let runningKey = ''
@@ -167,9 +183,43 @@ export const initMcpService = (
   }
 }
 
-/** Start the service and report its state to the settings page over IPC. */
+const MAX_NOTIFICATION_TEXT = 2000
+
+/** A notification payload from the renderer, trimmed to plain strings; undefined if malformed. */
+export const toNotificationPayload = (value: unknown): McpNotificationPayload | undefined => {
+  if (typeof value !== 'object' || value === null) return undefined
+  if (!('type' in value) || !('title' in value) || !('message' in value)) return undefined
+  const { type, title, message } = value
+  if (typeof type !== 'string' || typeof title !== 'string' || typeof message !== 'string') {
+    return undefined
+  }
+  return {
+    type: type.slice(0, MAX_NOTIFICATION_TEXT),
+    title: title.slice(0, MAX_NOTIFICATION_TEXT),
+    message: message.slice(0, MAX_NOTIFICATION_TEXT),
+  }
+}
+
+/**
+ * Start the service, report its state to the settings page over IPC, and collect the
+ * notifications the main window forwards while the user allows it.
+ */
 export const runMcpService = (config: McpConfig, version: string): McpService => {
+  const notifications = createNotificationFeed()
+  const forwarding = () => config.get('poi.mcp.allow.notifications', false) === true
+  ipcMain.on(MCP_NOTIFICATION_CHANNEL, (event, value: unknown) => {
+    // Only the main window shows poi's notifications; plugin windows cannot add to the feed.
+    if (event.sender !== global.mainWindow?.webContents || !forwarding()) return
+    const payload = toNotificationPayload(value)
+    if (payload) notifications.push(payload)
+  })
+  // Turning forwarding off forgets what was collected.
+  config.on('config.set', () => {
+    if (!forwarding()) notifications.clear()
+  })
+
   const service = initMcpService(config, version, {
+    notifications,
     onStatus: (status) => {
       const target = global.mainWindow?.webContents
       if (target && !target.isDestroyed()) target.send(MCP_STATUS_CHANNEL, status)
