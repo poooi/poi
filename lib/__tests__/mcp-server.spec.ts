@@ -619,6 +619,40 @@ describe('poi MCP server', () => {
       }
     })
 
+    // With today's SDK nothing between the room check and the session being stored waits on I/O,
+    // so this passes even without counting starting sessions; it guards against SDK changes.
+    it('holds the cap when sessions start at the same time', async () => {
+      const capped = await startMcpServer({
+        port: 0,
+        token: TOKEN,
+        version: '1.2.3',
+        maxSessions: 2,
+      })
+      try {
+        const started = await Promise.all(
+          Array.from({ length: 6 }, () =>
+            rawRpc(capped, {
+              id: 1,
+              method: 'initialize',
+              params: {
+                protocolVersion: '2025-06-18',
+                capabilities: {},
+                clientInfo: { name: 'raw', version: '0' },
+              },
+            }),
+          ),
+        )
+        const ids = started.flatMap((r) => (r.sessionId ? [r.sessionId] : []))
+        const alive = (await Promise.all(ids.map((id) => pingRaw(capped, id)))).filter(
+          (status) => status === 200,
+        )
+        expect(alive.length).toBeGreaterThan(0)
+        expect(alive.length).toBeLessThanOrEqual(2)
+      } finally {
+        await capped.close()
+      }
+    })
+
     it('refuses a new session when every session is in use', async () => {
       const capped = await startMcpServer({
         port: 0,

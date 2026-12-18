@@ -504,6 +504,9 @@ export const startMcpServer = ({
   // Clients often disconnect without ending their session (the SDK client's close() sends no
   // DELETE), so sessions with nothing open are closed after a while, and their number is capped.
   const sessions = new Map<string, Session>()
+  // Sessions still starting: they hold a slot before they reach the map, so connects arriving
+  // together cannot all see room.
+  let starting = 0
   let boundPort = port
 
   const track = (session: Session, res: ServerResponse) => {
@@ -528,7 +531,7 @@ export const startMcpServer = ({
 
   /** Make room for a new session; false when every session is busy. */
   const makeRoom = (): boolean => {
-    if (sessions.size < maxSessions) return true
+    if (sessions.size + starting < maxSessions) return true
     let oldest: Session | undefined
     for (const session of sessions.values()) {
       if (isIdle(session) && (!oldest || session.lastSeen < oldest.lastSeen)) oldest = session
@@ -611,8 +614,13 @@ export const startMcpServer = ({
     transport.onclose = () => {
       if (transport.sessionId) sessions.delete(transport.sessionId)
     }
-    await createPoiMcpServer(version, host).connect(transport)
-    await transport.handleRequest(req, res, body)
+    starting += 1
+    try {
+      await createPoiMcpServer(version, host).connect(transport)
+      await transport.handleRequest(req, res, body)
+    } finally {
+      starting -= 1
+    }
   }
 
   const httpServer: Server = createServer((req, res) => {
