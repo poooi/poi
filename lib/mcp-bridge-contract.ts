@@ -112,13 +112,56 @@ export interface McpQuests {
   quests: McpQuest[]
 }
 
-/** Query name → DTO it answers with. None of the queries take arguments yet. */
+/** How a store value is laid out: a list, a map of objects by key, another object, or a scalar. */
+export type McpStoreShape = 'list' | 'map' | 'object' | 'value'
+
+export interface McpStoreSection {
+  name: string
+  shape: McpStoreShape
+  /** Entries in a list, map or object; null for a scalar. */
+  size: number | null
+}
+
+/** Arguments of a raw store read (`info` and `master` queries). */
+export interface McpStoreReadArgs {
+  /** Dot path below the store root, such as "ships" or "quests.records". Empty lists the top. */
+  path?: string
+  /** Keys to keep in a list or map (ids for most maps, indexes for lists). */
+  ids?: string[]
+  /** Fields to keep in each item. */
+  fields?: string[]
+  /** Case-insensitive text matched against each item's api_name, api_yomi or api_title. */
+  search?: string
+  offset?: number
+  limit?: number
+}
+
+export type McpStoreRead =
+  | { kind: 'sections'; path: ''; sections: McpStoreSection[] }
+  | {
+      kind: 'collection'
+      path: string
+      shape: McpStoreShape
+      /** Entries that matched the filters, before paging. */
+      total: number
+      offset: number
+      /** Offset of the next page; null on the last page. */
+      nextOffset: number | null
+      items: Record<string, unknown>
+    }
+  | { kind: 'value'; path: string; shape: McpStoreShape; value: unknown }
+
+/** Query name → DTO it answers with. */
 export interface McpQueryResults {
   admiral: McpAdmiral
   resources: McpResources
   fleets: McpFleet[]
   docks: McpDocks
   quests: McpQuests
+  /** Raw read of `info`, the player's data. Takes McpStoreReadArgs. */
+  info: McpStoreRead
+  /** Raw read of `const`, the game's master data. Takes McpStoreReadArgs. */
+  master: McpStoreRead
 }
 
 export type McpQueryName = keyof McpQueryResults
@@ -129,17 +172,24 @@ export const MCP_QUERY_NAMES: readonly McpQueryName[] = [
   'fleets',
   'docks',
   'quests',
+  'info',
+  'master',
 ]
 
 export interface McpQueryRequest {
   id: number
   query: McpQueryName
+  /** Only the store reads take arguments. */
+  args?: McpStoreReadArgs
 }
 
 export type McpQueryReply =
   { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string }
 
-export type McpQuery = <Q extends McpQueryName>(query: Q) => Promise<McpQueryResults[Q]>
+export type McpQuery = <Q extends McpQueryName>(
+  query: Q,
+  args?: McpStoreReadArgs,
+) => Promise<McpQueryResults[Q]>
 
 /** Main → renderer: the server's state changed. */
 export const MCP_STATUS_CHANNEL = 'mcp::status'

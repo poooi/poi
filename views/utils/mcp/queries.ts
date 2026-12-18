@@ -13,10 +13,13 @@ import type {
   McpQuests,
   McpRepairDock,
   McpResources,
+  McpStoreReadArgs,
   McpSubgoalProgress,
 } from 'lib/mcp-bridge-contract'
 import type { QuestRecord } from 'views/redux/info/quests/types'
 import type { RootState } from 'views/redux/reducer-factory'
+
+import { readStore } from './store-read'
 
 /**
  * Pure mappers from the redux store to the MCP bridge DTOs. They only read
@@ -191,18 +194,23 @@ export const queryQuests = ({ info }: McpQueryState): McpQuests => {
   return { activeCount: activeNum, capacity: activeCapacity, quests }
 }
 
-const QUERIES: { [Q in McpQueryName]: (state: McpQueryState) => McpQueryResults[Q] } = {
+const QUERIES: {
+  [Q in McpQueryName]: (state: McpQueryState, args: McpStoreReadArgs) => McpQueryResults[Q]
+} = {
   admiral: queryAdmiral,
   resources: queryResources,
   fleets: queryFleets,
   docks: queryDocks,
   quests: queryQuests,
+  info: ({ info }, args) => readStore(info, args),
+  master: ({ const: master }, args) => readStore(master, args),
 }
 
 export const runMcpQuery = <Q extends McpQueryName>(
   query: Q,
   state: McpQueryState,
-): McpQueryResults[Q] => QUERIES[query](state)
+  args: McpStoreReadArgs = {},
+): McpQueryResults[Q] => QUERIES[query](state, args)
 
 export const isMcpQueryName = (value: unknown): value is McpQueryName =>
   typeof value === 'string' && Object.hasOwn(QUERIES, value)

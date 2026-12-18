@@ -25,19 +25,20 @@ Plugin-registered tools are not part of v1.
 
 ## Where things live
 
-| File                                                | Process  | Role                                                                  |
-| --------------------------------------------------- | -------- | --------------------------------------------------------------------- |
-| `lib/mcp-service.ts`                                | main     | Follows `poi.mcp` config; start/stop/restart; status IPC; host wiring |
-| `lib/mcp-server.ts`                                 | main     | HTTP guard, sessions, tools, the notifications resource               |
-| `lib/mcp-bridge.ts`                                 | main     | Request/reply over IPC to the main window's renderer                  |
-| `lib/mcp-bridge-contract.ts`                        | both     | Channels, DTOs, command and operation names. No electron imports      |
-| `lib/mcp-config-access.ts`                          | main     | Which settings clients may read and change                            |
-| `lib/mcp-notifications.ts`                          | main     | In-memory notification list (last 100), wait and subscribe            |
-| `lib/mcp-token.ts`                                  | both     | Token generation, shared by the service and the settings page         |
-| `views/services/mcp-bridge.ts`                      | renderer | Answers queries and commands; forwards shown notifications            |
-| `views/utils/mcp/queries.ts`                        | renderer | Pure store → DTO mappers                                              |
-| `views/utils/mcp/commands.ts`                       | renderer | Commands against an injectable host (testable without the app)        |
-| `views/components/settings/advanced/mcp-config.tsx` | renderer | The settings section                                                  |
+| File                                                | Process  | Role                                                                   |
+| --------------------------------------------------- | -------- | ---------------------------------------------------------------------- |
+| `lib/mcp-service.ts`                                | main     | Follows `poi.mcp` config; start/stop/restart; status IPC; host wiring  |
+| `lib/mcp-server.ts`                                 | main     | HTTP guard, sessions, tools, the notifications resource                |
+| `lib/mcp-bridge.ts`                                 | main     | Request/reply over IPC to the main window's renderer                   |
+| `lib/mcp-bridge-contract.ts`                        | both     | Channels, DTOs, command and operation names. No electron imports       |
+| `lib/mcp-config-access.ts`                          | main     | Which settings clients may read and change                             |
+| `lib/mcp-notifications.ts`                          | main     | In-memory notification list (last 100), wait and subscribe             |
+| `lib/mcp-token.ts`                                  | both     | Token generation, shared by the service and the settings page          |
+| `views/services/mcp-bridge.ts`                      | renderer | Answers queries and commands; forwards shown notifications             |
+| `views/utils/mcp/queries.ts`                        | renderer | Pure store → DTO mappers                                               |
+| `views/utils/mcp/store-read.ts`                     | renderer | Raw, paged reads of `info` / `const` for `get_info`, `get_master_data` |
+| `views/utils/mcp/commands.ts`                       | renderer | Commands against an injectable host (testable without the app)         |
+| `views/components/settings/advanced/mcp-config.tsx` | renderer | The settings section                                                   |
 
 The service starts from `scheduleDeferredMainServices` in `app.ts` and only `require`s the SDK
 once the server is first enabled, so a disabled server costs nothing at startup.
@@ -107,6 +108,17 @@ Add the DTO and its entry in `McpQueryResults` / `MCP_QUERY_NAMES`, a pure mappe
 `DATA_TOOLS` entry. Test the mapper against real response-saver fixtures run through the info
 reducer (see the `redux-api-testing` skill), as `views/utils/mcp/__tests__/queries.spec.ts`
 does.
+
+### Raw store reads
+
+`get_info` and `get_master_data` read any path under `info` and `const` (the `info` and
+`master` queries, the only ones with arguments). Lists and maps of objects come back a page at a
+time (at most 500, default 50); any other value comes back whole, with lists or maps of more
+than 50 entries inside it replaced by `{ $collection, shape, size }` pointers. One answer is at
+most 1,000,000 characters of JSON. Paths only follow own data keys: never `__proto__`,
+`constructor`, `prototype` or a list's `length`. Arguments are checked by zod in main and
+narrowed again by `toStoreReadArgs` in the renderer. They stay read-only like every query;
+prefer a typed DTO tool when a question comes up often enough to deserve one.
 
 ## Config allowlist
 

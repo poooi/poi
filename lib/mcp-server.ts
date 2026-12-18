@@ -116,6 +116,73 @@ const DATA_TOOLS: { name: string; query: McpQueryName; title: string; descriptio
   },
 ]
 
+const STORE_READ_INPUT = {
+  path: z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+      'Dot path below the store root, e.g. "ships" or "quests.records". Leave it out to list the top-level sections with their shape and size.',
+    ),
+  ids: z
+    .array(z.union([z.string(), z.number()]))
+    .max(500)
+    .optional()
+    .describe('Keys to keep in a list or map: ids for most maps, indexes for lists.'),
+  fields: z
+    .array(z.string().max(100))
+    .max(100)
+    .optional()
+    .describe('Fields to keep in each item, e.g. ["api_id", "api_name"].'),
+  search: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Case-insensitive text matched against each item's api_name, api_yomi or api_title."),
+  offset: z.number().int().min(0).optional().describe('Items to skip. Default 0.'),
+  limit: z.number().int().min(1).max(500).optional().describe('Items per page. Default 50.'),
+}
+
+const STORE_READ_HOW =
+  'A list or a map of objects comes back a page at a time ({ total, offset, nextOffset, items keyed by id or index }); anything else comes back whole, with any list or map of more than 50 entries inside it replaced by { $collection: path, size } to read next. Values are the raw kcsapi fields (api_*) as poi stores them.'
+
+const STORE_READ_TOOLS: {
+  name: string
+  query: 'info' | 'master'
+  title: string
+  description: string
+}[] = [
+  {
+    name: 'get_info',
+    query: 'info',
+    title: 'Player data (raw)',
+    description: `Read any part of poi's info store, the player's own data: basic (admiral), ships, fleets, equips, repairs, constructions, resources, maps, quests (records, activeQuests, questGoals), airbase, presets, server, useitems. Ships and equips are keyed by their instance id; join them with get_master_data for names. ${STORE_READ_HOW}`,
+  },
+  {
+    name: 'get_master_data',
+    query: 'master',
+    title: 'Game master data (raw)',
+    description: `Read any part of poi's const store, the game's master data from api_start2: $ships, $shipTypes, $equips, $equipTypes, $mapareas, $maps, $missions, $useitems, $graphs, $shipUpgrades, $exslotEquips and more ("ships" works for "$ships"). Use "search" to find by name. ${STORE_READ_HOW}`,
+  },
+]
+
+const registerStoreReadTools = (server: McpServer, host: McpServerHost | undefined) => {
+  for (const tool of STORE_READ_TOOLS) {
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: STORE_READ_INPUT,
+        annotations: { readOnlyHint: true },
+      },
+      guarded(host, undefined, async (h, { ids, ...args }) =>
+        text(await h.query(tool.query, { ...args, ids: ids?.map(String) })),
+      ),
+    )
+  }
+}
+
 type ToolResult = {
   isError?: boolean
   content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]
@@ -433,6 +500,7 @@ const createPoiMcpServer = (version: string, host: McpServerHost | undefined): M
     )
   }
 
+  registerStoreReadTools(server, host)
   registerOperationTools(server, host)
   registerNotifications(server, host)
 

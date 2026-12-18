@@ -198,6 +198,8 @@ describe('poi MCP server', () => {
         'get_fleets',
         'get_docks',
         'get_quests',
+        'get_info',
+        'get_master_data',
         'take_screenshot',
         'navigate',
         'get_config',
@@ -216,6 +218,8 @@ describe('poi MCP server', () => {
         'get_fleets',
         'get_docks',
         'get_quests',
+        'get_info',
+        'get_master_data',
         'take_screenshot',
         'get_config',
         'get_notifications',
@@ -249,6 +253,43 @@ describe('poi MCP server', () => {
         expect(result.isError).toBeFalsy()
         expect(JSON.parse(textOf(result.content))).toEqual({ answered: name })
       }
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('passes store read arguments through, with ids as strings', async () => {
+    const client = await connectClient(server)
+    try {
+      const info = await client.callTool({
+        name: 'get_info',
+        arguments: { path: 'ships', ids: [1, '2'], fields: ['api_lv'], offset: 0, limit: 10 },
+      })
+      expect(info.isError).toBeFalsy()
+      expect(queryImpl).toHaveBeenLastCalledWith('info', {
+        path: 'ships',
+        ids: ['1', '2'],
+        fields: ['api_lv'],
+        offset: 0,
+        limit: 10,
+      })
+      const master = await client.callTool({
+        name: 'get_master_data',
+        arguments: { path: '$ships', search: 'yamato' },
+      })
+      expect(JSON.parse(textOf(master.content))).toEqual({ answered: 'master' })
+      expect(queryImpl).toHaveBeenLastCalledWith('master', { path: '$ships', search: 'yamato' })
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('refuses a page larger than 500 before asking poi', async () => {
+    const client = await connectClient(server)
+    try {
+      const result = await client.callTool({ name: 'get_info', arguments: { limit: 501 } })
+      expect(result.isError).toBe(true)
+      expect(queryImpl).not.toHaveBeenCalled()
     } finally {
       await client.close()
     }
