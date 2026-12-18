@@ -13,6 +13,7 @@ vi.mock('views/services/scheduler', () => ({
   default: { schedule: () => undefined },
 }))
 
+import { MCP_QUERY_NAMES } from 'lib/mcp-bridge-contract'
 import {
   createAPIGetMemberKdockResponseAction,
   createAPIGetMemberNdockResponseAction,
@@ -32,8 +33,11 @@ import {
   queryFleets,
   queryQuests,
   queryResources,
+  liveRoot,
+  queryPlugins,
   runMcpQuery,
   type McpQueryState,
+  type McpRootState,
 } from '../queries'
 
 const constState = {
@@ -68,6 +72,39 @@ const buildInfo = (): InfoState => {
 }
 
 const baseState: McpQueryState = { info: buildInfo(), const: constState }
+
+const rootState: McpRootState = {
+  ...baseState,
+  sortie: {
+    combinedFlag: 0,
+    sortieStatus: [true, false, false, false],
+    sortieMapId: '15',
+    escapedPos: [],
+    currentNode: 3,
+    dropCount: 0,
+    spotHistory: [1, 3],
+    item: null,
+    itemHistory: [],
+    spAttackCount: {},
+    nextEnemyInfo: [],
+  },
+  timers: { cond: { conds: { 40: 49 }, tick: 1000 } },
+  battle: {
+    _status: {
+      deckId: 0,
+      map: 15,
+      bossCell: 5,
+      currentCell: 3,
+      enemyFormation: 1,
+      colorNo: 4,
+      packet: [{ raw: 'packet' }],
+      battle: null,
+      time: 2000,
+    },
+    result: { valid: true, rank: 'S', boss: false, map: 15, mapCell: 3, dropShipId: 1 },
+  },
+  plugins: [],
+}
 
 const questDetail = (overrides: Partial<APIList>): APIList => ({
   api_bonus_flag: 1,
@@ -233,16 +270,75 @@ describe('MCP store queries', () => {
   })
 
   it('dispatches by query name and rejects unknown names', () => {
-    expect(runMcpQuery('resources', baseState)).toEqual(queryResources(baseState))
+    expect(runMcpQuery('resources', rootState)).toEqual(queryResources(baseState))
     expect(isMcpQueryName('fleets')).toBe(true)
     expect(isMcpQueryName('toString')).toBe(false)
     expect(isMcpQueryName(42)).toBe(false)
   })
 
   it('returns plain JSON', () => {
-    for (const query of ['admiral', 'resources', 'fleets', 'docks', 'quests'] as const) {
-      const result = runMcpQuery(query, baseState)
+    for (const query of MCP_QUERY_NAMES) {
+      const result = runMcpQuery(query, rootState)
       expect(JSON.parse(JSON.stringify(result))).toEqual(result)
     }
+  })
+})
+
+describe('live state', () => {
+  it('holds the sortie, the plain battle fields and the morale timer', () => {
+    const live = liveRoot(rootState)
+    expect(live.sortie).toBe(rootState.sortie)
+    expect(live.battle.status).toEqual({
+      deckId: 0,
+      map: 15,
+      bossCell: 5,
+      currentCell: 3,
+      enemyFormation: 1,
+      colorNo: 4,
+      time: 2000,
+    })
+    expect(live.battle).not.toHaveProperty('status.packet')
+    expect(live.battle.lastResult).toMatchObject({ rank: 'S', dropShipId: 1 })
+    expect(live.morale).toEqual({ conds: { 40: 49 }, tick: 1000 })
+  })
+
+  it('reads through the raw store reader', () => {
+    expect(runMcpQuery('live', rootState, { path: 'battle.lastResult.rank' })).toMatchObject({
+      kind: 'value',
+      value: 'S',
+    })
+  })
+})
+
+describe('live state before the game loads', () => {
+  it('refuses a path but still lists the sections', () => {
+    const before = { ...rootState, info: { ...rootState.info, basic: {} } }
+    expect(runMcpQuery('live', before)).toMatchObject({ kind: 'sections' })
+    expect(() => runMcpQuery('live', before, { path: 'sortie' })).toThrow(/not been loaded/)
+  })
+})
+
+describe('queryPlugins', () => {
+  it('keeps what identifies a plugin and leaves out its local path', () => {
+    const plugin = {
+      id: 'poi-plugin-example',
+      packageName: 'poi-plugin-example',
+      name: 'Example',
+      version: '1.2.0',
+      enabled: true,
+      state: 'loaded' as const,
+      pluginPath: '/somewhere/local/poi-plugin-example',
+      loadError: 'stack with /somewhere/local',
+    }
+    expect(queryPlugins({ plugins: [plugin] })).toEqual([
+      {
+        id: 'poi-plugin-example',
+        packageName: 'poi-plugin-example',
+        name: 'Example',
+        version: '1.2.0',
+        enabled: true,
+        state: 'loaded',
+      },
+    ])
   })
 })

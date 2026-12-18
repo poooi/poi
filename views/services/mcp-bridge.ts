@@ -14,6 +14,7 @@ import notifCenter from 'views/env-parts/notif-center'
 import { gameRefreshPage } from 'views/services/utils'
 import { handleMcpCommand } from 'views/utils/mcp/commands'
 import { isMcpQueryName, runMcpQuery } from 'views/utils/mcp/queries'
+import { toStoreReadArgs } from 'views/utils/mcp/store-read'
 
 /**
  * Answers the MCP server's store queries. The main process owns the server;
@@ -29,7 +30,8 @@ export const handleMcpQuery = (request: unknown): McpQueryReply | undefined => {
     return { id, ok: false, error: `Unknown query: ${String(query)}` }
   }
   try {
-    return { id, ok: true, result: runMcpQuery(query, getStore()) }
+    const args = toStoreReadArgs('args' in request ? request.args : undefined)
+    return { id, ok: true, result: runMcpQuery(query, getStore(), args) }
   } catch (e) {
     return { id, ok: false, error: e instanceof Error ? e.message : String(e) }
   }

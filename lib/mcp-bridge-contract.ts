@@ -112,13 +112,145 @@ export interface McpQuests {
   quests: McpQuest[]
 }
 
-/** Query name → DTO it answers with. None of the queries take arguments yet. */
+/** How a store value is laid out: a list, a map of objects keyed by id, another object, or a scalar. */
+export type McpStoreShape = 'list' | 'map' | 'object' | 'value'
+
+export interface McpStoreSection {
+  name: string
+  shape: McpStoreShape
+  /** Entries in a list, map or object; null for a scalar. */
+  size: number | null
+}
+
+/** Arguments of a raw store read (`info` and `master` queries). */
+export interface McpStoreReadArgs {
+  /** Dot path below the store root, such as "ships" or "quests.records". Empty lists the top. */
+  path?: string
+  /** Keys to keep in a list or map (ids for most maps, indexes for lists). */
+  ids?: string[]
+  /** Fields to keep in each item. */
+  fields?: string[]
+  /** Case-insensitive text matched against each item's api_name, api_yomi or api_title. */
+  search?: string
+  offset?: number
+  limit?: number
+}
+
+export type McpStoreRead =
+  | { kind: 'sections'; path: ''; sections: McpStoreSection[] }
+  | {
+      kind: 'collection'
+      path: string
+      shape: McpStoreShape
+      /** Entries that matched the filters, before paging. */
+      total: number
+      offset: number
+      /** Offset of the next page; null on the last page. */
+      nextOffset: number | null
+      items: Record<string, unknown>
+    }
+  | { kind: 'value'; path: string; shape: McpStoreShape; value: unknown }
+
+export interface McpAaci {
+  /** The game's anti-air cut-in kind id. */
+  id: number
+  /** Planes shot down at least, before the modifier. */
+  fixed: number
+  modifier: number
+  /** Which ships or setups the kind is known as, when poi names it. */
+  names: string[]
+}
+
+export interface McpShipMorale {
+  /** Morale the game last reported, at the last return to port or since (sorties, repairs). */
+  reported: number
+  /**
+   * poi's estimate now: morale recovers 3 every 3 minutes, up to 49. When the game reported it
+   * after the last return to port, when is unknown, so the estimate adds nothing to it.
+   */
+  estimate: number
+  /**
+   * ISO time the ship reaches 49 again; null when it is already there. For a value reported after
+   * the last return to port this is the latest it can be.
+   */
+  recoveredAt: string | null
+}
+
+export interface McpFleetStatsShip {
+  /** Instance id, as in get_info ships. */
+  id: number
+  name: string | null
+  /** Opening anti-submarine attack with the current equipment. */
+  oasw: boolean
+  /** Anti-air cut-ins the current equipment allows, best first. */
+  aaci: McpAaci[]
+  morale: McpShipMorale
+}
+
+export interface McpAirPower {
+  /** Without proficiency bonuses. */
+  basic: number
+  /** Range with proficiency, since its internal value is only known in steps. */
+  min: number
+  max: number
+}
+
+/** Line of sight by formula 33, with node factor 1 to 4. */
+export interface McpLineOfSight {
+  x1: number
+  x2: number
+  x3: number
+  x4: number
+}
+
+export type McpFleetSpeed = 'slow' | 'fast' | 'fast+' | 'fastest' | 'unknown'
+
+export interface McpFleetStatsTotals {
+  speed: McpFleetSpeed
+  airPower: McpAirPower
+  lineOfSight: McpLineOfSight
+}
+
+export interface McpFleetStats extends McpFleetStatsTotals {
+  /** 1-based. */
+  fleet: number
+  name: string | null
+  /** Ships retreated during this sortie, left out of the totals as poi's fleet panel does. */
+  escapedShipIds: number[]
+  /** ISO time every ship is back to 49 morale; null when all are. */
+  moraleRecoveredAt: string | null
+  ships: McpFleetStatsShip[]
+  /** Totals of the main and escort fleet together, on fleet 1 while they are combined. */
+  combined: McpFleetStatsTotals | null
+}
+
+export type McpPluginState = 'not-installed' | 'unloaded' | 'loaded' | 'broken' | 'incompatible'
+
+export interface McpPlugin {
+  /** What navigate takes as "plugin". */
+  id: string
+  packageName: string
+  name: string
+  version: string
+  enabled: boolean
+  state: McpPluginState
+}
+
+/** Query name → DTO it answers with. */
 export interface McpQueryResults {
   admiral: McpAdmiral
   resources: McpResources
   fleets: McpFleet[]
   docks: McpDocks
   quests: McpQuests
+  /** Raw read of `info`, the player's data. Takes McpStoreReadArgs. */
+  info: McpStoreRead
+  /** Raw read of `const`, the game's master data. Takes McpStoreReadArgs. */
+  master: McpStoreRead
+  /** Raw read of the current sortie, the last battle and the morale timer. Takes McpStoreReadArgs. */
+  live: McpStoreRead
+  fleetStats: McpFleetStats[]
+  plugins: McpPlugin[]
 }
 
 export type McpQueryName = keyof McpQueryResults
@@ -129,17 +261,27 @@ export const MCP_QUERY_NAMES: readonly McpQueryName[] = [
   'fleets',
   'docks',
   'quests',
+  'info',
+  'master',
+  'live',
+  'fleetStats',
+  'plugins',
 ]
 
 export interface McpQueryRequest {
   id: number
   query: McpQueryName
+  /** Only the store reads take arguments. */
+  args?: McpStoreReadArgs
 }
 
 export type McpQueryReply =
   { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string }
 
-export type McpQuery = <Q extends McpQueryName>(query: Q) => Promise<McpQueryResults[Q]>
+export type McpQuery = <Q extends McpQueryName>(
+  query: Q,
+  args?: McpStoreReadArgs,
+) => Promise<McpQueryResults[Q]>
 
 /** Main → renderer: the server's state changed. */
 export const MCP_STATUS_CHANNEL = 'mcp::status'

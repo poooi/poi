@@ -11,6 +11,7 @@ import {
   type McpQueryReply,
   type McpQueryRequest,
   type McpQueryResults,
+  type McpStoreReadArgs,
 } from './mcp-bridge-contract'
 
 /** The part of a WebContents the bridge needs: the main window's renderer. */
@@ -96,10 +97,11 @@ export const createRendererBridge = ({
       send(target, id)
     })
 
-  const query: McpQuery = async <Q extends McpQueryName>(name: Q) => {
-    const result = await ask(`"${name}" query`, (target, id) =>
-      target.send(MCP_QUERY_CHANNEL, { id, query: name }),
-    )
+  const query: McpQuery = async <Q extends McpQueryName>(name: Q, args?: McpStoreReadArgs) => {
+    const result = await ask(`"${name}" query`, (target, id) => {
+      const request: McpQueryRequest = args ? { id, query: name, args } : { id, query: name }
+      target.send(MCP_QUERY_CHANNEL, request)
+    })
     // The renderer answers with the DTO for this query name; the IPC channel is
     // the untyped boundary between the two sides of one codebase.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
