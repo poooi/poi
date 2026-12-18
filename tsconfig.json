@@ -12,6 +12,9 @@
     "paths": {
       "views/*": [
         "./views/*"
+      ],
+      "chalk": [
+        "./node_modules/chalk/source/index.d.ts"
       ]
     },
     "typeRoots": [

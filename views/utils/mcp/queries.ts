@@ -180,15 +180,13 @@ const questProgress = (apiState: number, progressFlag: number): McpQuest['progre
 export const queryQuests = ({ info }: McpQueryState): McpQuests => {
   const { activeQuests, records, activeCapacity, activeNum } = info.quests
   const quests = Object.values(activeQuests)
-    .map(
-      ({ detail }): McpQuest => ({
-        id: detail.api_no,
-        title: detail.api_title,
-        detail: detail.api_detail,
-        progress: questProgress(detail.api_state, detail.api_progress_flag),
-        tracking: toTracking(records[detail.api_no]),
-      }),
-    )
+    .map(({ detail }): McpQuest => ({
+      id: detail.api_no,
+      title: detail.api_title,
+      detail: detail.api_detail,
+      progress: questProgress(detail.api_state, detail.api_progress_flag),
+      tracking: toTracking(records[detail.api_no]),
+    }))
     .sort((a, b) => a.id - b.id)
   return { activeCount: activeNum, capacity: activeCapacity, quests }
 }

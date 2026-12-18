@@ -20,9 +20,7 @@ let keyListener: KeyListener | null = null
 
 // the component records a key string, so it only accepts config paths whose value is a shortcut string
 type ShortcutConfigName =
-  | 'poi.shortcut.bosskey'
-  | 'poi.shortcut.bosskey.macos'
-  | 'poi.shortcut.search'
+  'poi.shortcut.bosskey' | 'poi.shortcut.bosskey.macos' | 'poi.shortcut.search'
 
 interface Props {
   configName: ShortcutConfigName

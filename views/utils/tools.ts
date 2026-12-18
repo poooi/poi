@@ -405,4 +405,4 @@ export const loadScript = (path: string, document = window.document): void => {
 export const POPOVER_MODIFIERS: PopoverProps['modifiers'] = {}
 
 export const cjkSpacing = (str: string) =>
-  isString(str) ? pangu.pangu.spacingText(str) : toString(str)
+  isString(str) ? pangu.pangu.spaceText(str) : toString(str)

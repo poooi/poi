@@ -14,10 +14,12 @@ export const overAvatarText = ({
   text-align: end;
   padding-right: 6px;
   color: white;
-  ${fontWeight != null &&
-  css`
-    font-weight: ${fontWeight};
-  `}
+  ${
+    fontWeight != null &&
+    css`
+      font-weight: ${fontWeight};
+    `
+  }
   text-shadow: #000 0 0 ${shadowBlur};
 `
 

@@ -23,7 +23,7 @@ global.LATEST_COMMIT = packageMeta.latestCommit
 // without: process.argv = [path to poi bin, ...args]
 const rawArgv = process.defaultApp ? process.argv.slice(2) : process.argv.slice(1)
 
-const argv = yargs
+const argv = yargs(rawArgv)
   .help('h')
   .alias('h', 'help')
   // .alias('v', 'version')
@@ -37,7 +37,7 @@ const argv = yargs
   .boolean('s')
   .alias('s', 'safe')
   .describe('s', 'Enable safe mode')
-  .parseSync(rawArgv)
+  .parseSync()
 
 // Print Version Info to Console and Exit
 const printVersionAndExit = () => {

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import Remarkable from 'remarkable'
+import { Remarkable } from 'remarkable'
 
 interface MarkdownProps {
   source?: string

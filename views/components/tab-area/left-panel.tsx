@@ -175,7 +175,6 @@ export const LeftPanel = ({
         selectedTabId={isPluginTab(activeMainTab) ? 'plugin' : activeMainTab}
         className="top-nav"
         onChange={handleSelectTab}
-        // @ts-expect-error RefObject<T|null> vs RefObject<T> — React 19 useRef compat
         ref={tabsRef}
       >
         <Tab

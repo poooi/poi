@@ -54,6 +54,13 @@ export default defineConfig({
           environment: 'node',
           include: ['tests/smoke/**/*.spec.ts'],
           testTimeout: 120_000,
+          // Each file launches its own Electron window; running them side by side
+          // on one CI display lets a backgrounded window's throttled frames stall
+          // Playwright's click stability checks.
+          fileParallelism: false,
+          // Vitest 5 fails a poll whose callback outlives the timeout; a cold
+          // packaged app can take longer than the 1s default to answer CDP.
+          expect: { poll: { timeout: 10_000 } },
         },
       },
       {
@@ -63,9 +70,6 @@ export default defineConfig({
         test: {
           name: 'storybook',
           browser: {
-            api: {
-              host: '127.0.0.1',
-            },
             enabled: true,
             headless: true,
             provider: playwright(),

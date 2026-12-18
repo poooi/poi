@@ -3,7 +3,7 @@ import type { RootState } from 'views/redux/reducer-factory'
 
 import { Intent, Position, Tag, Tooltip } from '@blueprintjs/core'
 import _, { map } from 'lodash'
-import memoizeOne from 'memoize-one'
+import { memoizeOne } from 'memoize-one'
 import React from 'react'
 import FontAwesome from 'react-fontawesome'
 import { Trans, useTranslation } from 'react-i18next'
