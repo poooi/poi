@@ -12,9 +12,6 @@
     "paths": {
       "views/*": [
         "./views/*"
-      ],
-      "chalk": [
-        "./node_modules/chalk/source/index.d.ts"
       ]
     },
     "typeRoots": [
@@ -25,7 +22,7 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "importHelpers": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "ignoreDeprecations": "6.0"
   },
   "exclude": [
