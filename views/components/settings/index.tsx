@@ -107,8 +107,10 @@ const SettingsTabs = styled(Tabs as React.ComponentType<React.ComponentProps<typ
     line-height: 1.2;
   }
 
-  /* Blueprint's icon margin assumes a row; stacked, it would pull the icon off the label's center */
-  .bp6-tab-list[data-density='stacked'] .bp6-tab-icon {
+  /* Blueprint's icon margin spaces an icon from a label beside it. Stacked or alone, the margin
+     would pull the icon left of the tab's center. */
+  .bp6-tab-list[data-density='stacked'] .bp6-tab-icon,
+  .bp6-tab-list[data-density='icon'] .bp6-tab-icon {
     margin-right: 0;
   }
 
