@@ -1,3 +1,4 @@
+import { get } from 'lodash'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -40,22 +41,43 @@ describe('MCP config access', () => {
     expect(isMcpConfigPathAllowed(path)).toBe(false)
   })
 
+  const config = {
+    poi: {
+      appearance: { zoom: 1, theme: 'dark' },
+      misc: { language: 'ja-JP' },
+      tabarea: { mainpanelwidth: { px: 0, percent: 60 } },
+      mainpanel: { layout: { lg: [{ i: 'fleet', x: 0 }] } },
+    },
+  }
+  const read = (path: string): unknown => get(config, path)
+
   it('takes a value of the type the setting already holds', () => {
-    expect(checkMcpConfigWrite('poi.appearance.zoom', 1.25, 1)).toBeUndefined()
-    expect(checkMcpConfigWrite('poi.appearance.theme', 'light', 'dark')).toBeUndefined()
-    expect(checkMcpConfigWrite('poi.appearance.zoom', '2', 1)).toMatch(/holds a number/)
-    expect(checkMcpConfigWrite('poi.appearance', true, { zoom: 1 })).toMatch(/holds a object/)
+    expect(checkMcpConfigWrite('poi.appearance.zoom', 1.25, read)).toBeUndefined()
+    expect(checkMcpConfigWrite('poi.appearance.theme', 'light', read)).toBeUndefined()
+    expect(checkMcpConfigWrite('poi.tabarea.mainpanelwidth.percent', 50, read)).toBeUndefined()
+    expect(checkMcpConfigWrite('poi.appearance.zoom', '2', read)).toMatch(/holds a number/)
+    expect(checkMcpConfigWrite('poi.appearance', true, read)).toMatch(/holds a object/)
   })
 
   it('refuses values that are not one plain setting', () => {
-    expect(checkMcpConfigWrite('poi.appearance.zoom', Number.NaN, 1)).toBeDefined()
-    expect(checkMcpConfigWrite('poi.appearance.zoom', { a: 1 }, 1)).toBeDefined()
-    expect(checkMcpConfigWrite('poi.appearance.zoom', null, 1)).toBeDefined()
+    expect(checkMcpConfigWrite('poi.appearance.zoom', Number.NaN, read)).toBeDefined()
+    expect(checkMcpConfigWrite('poi.appearance.zoom', { a: 1 }, read)).toBeDefined()
+    expect(checkMcpConfigWrite('poi.appearance.zoom', null, read)).toBeDefined()
   })
 
   it('only writes true or false to a setting that is not set yet', () => {
-    expect(checkMcpConfigWrite('poi.marriageDelta.enable', true, undefined)).toBeUndefined()
-    expect(checkMcpConfigWrite('poi.marriageDelta.enable', 'yes', undefined)).toBeDefined()
+    expect(checkMcpConfigWrite('poi.marriageDelta.enable', true, read)).toBeUndefined()
+    expect(checkMcpConfigWrite('poi.marriageDelta.enable', 'yes', read)).toBeDefined()
+  })
+
+  it('refuses writes that would turn a setting or list into a group', () => {
+    // An unset child of a string setting, at any depth.
+    expect(checkMcpConfigWrite('poi.misc.language.foo', true, read)).toMatch(/inside a group/)
+    expect(checkMcpConfigWrite('poi.misc.language.foo.bar', true, read)).toMatch(/inside a group/)
+    // lodash reads a string's length, so this looks like a number setting.
+    expect(checkMcpConfigWrite('poi.misc.language.length', 3, read)).toMatch(/inside a group/)
+    // Into a list.
+    expect(checkMcpConfigWrite('poi.mainpanel.layout.lg.0.x', 1, read)).toMatch(/inside a group/)
   })
 
   it('drops keys that name local files when reading a group', () => {

@@ -48,18 +48,33 @@ const isPrimitive = (value: unknown): value is McpConfigValue =>
   typeof value === 'string' ||
   (typeof value === 'number' && Number.isFinite(value))
 
+const isPlainObject = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * Check a write before it reaches config. Only a single setting can change, to a value of the
  * type it already has, so a client cannot replace a whole group or change a setting's shape.
- * Returns an error message, or undefined when the write may go ahead.
+ * `read` returns the config value at a path. Returns an error message, or undefined when the
+ * write may go ahead.
  */
 export const checkMcpConfigWrite = (
   path: string,
   value: unknown,
-  current: unknown,
+  read: (path: string) => unknown,
 ): string | undefined => {
   if (!isMcpConfigPathAllowed(path)) return `"${path}" is not a setting MCP clients may change`
   if (!isPrimitive(value)) return 'value must be a boolean, a finite number or a string'
+  // Writing below a string, number or list would replace it with an object, and lodash reads
+  // through them (a string's "length"), so every level above the setting must be a group of
+  // settings or not exist yet (a group the write creates).
+  const segments = path.split('.')
+  for (let end = 1; end < segments.length; end++) {
+    const ancestor = read(segments.slice(0, end).join('.'))
+    if (ancestor !== undefined && !isPlainObject(ancestor)) {
+      return `"${path}" is not a setting inside a group of settings`
+    }
+  }
+  const current = read(path)
   if (current !== undefined && typeof current !== typeof value) {
     return `"${path}" holds a ${typeof current}, not a ${typeof value}`
   }

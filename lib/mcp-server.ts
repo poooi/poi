@@ -241,7 +241,7 @@ const registerOperationTools = (server: McpServer, host: McpServerHost | undefin
       host,
       'config',
       (h, { path, value }: { path: string; value: boolean | number | string }) => {
-        const problem = checkMcpConfigWrite(path, value, h.readConfig(path))
+        const problem = checkMcpConfigWrite(path, value, h.readConfig)
         if (problem) return failure(problem)
         h.writeConfig(path, value)
         return text({ path, value })

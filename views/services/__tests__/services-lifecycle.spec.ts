@@ -156,6 +156,7 @@ describe('renderer services lifecycle', () => {
       'views/services/sortie-unused-slot-check',
       'views/services/event-sortie-check',
       'views/services/battle-notify',
+      'views/services/mcp-bridge',
       'views/services/window-pin',
     ]) {
       vi.doUnmock(module)
