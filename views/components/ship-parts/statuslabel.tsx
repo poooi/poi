@@ -35,21 +35,14 @@ const initState: FcdShipTagState = {
   fleetname: { 'zh-CN': [], 'zh-TW': [], 'en-US': [], 'ja-JP': [] },
 }
 
-interface StatusLabelProps {
-  label?: ShipLabel[] | null
-}
-
-export const StatusLabel = memo(({ label: labels }: StatusLabelProps) => {
+/** Puts each of a ship's labels into words, e.g. "Retreated" or a ship tag's event map. */
+export const useDescribeShipLabel = () => {
   const { t, i18n } = useTranslation('main')
   const shipTag = useSelector((state: RootState) => state.fcd.shiptag ?? initState, isEqual)
-  const { color, mapname, fleetname } = shipTag
+  const { mapname, fleetname } = shipTag
   const language = i18n.language
 
-  if (!labels?.length) {
-    return null
-  }
-
-  const describe = ({ status, sallyArea }: ShipLabel): string => {
+  return ({ status, sallyArea }: ShipLabel): string => {
     if (status === ShipLabelStatus.ShipTag && sallyArea) {
       const tagIndex = sallyArea - 1
       const name = (fleetname[language] ?? [])[tagIndex] ?? t('main:Ship tag')
@@ -57,11 +50,46 @@ export const StatusLabel = memo(({ label: labels }: StatusLabelProps) => {
     }
     return t(`main:${TEXTS[status]}`)
   }
+}
+
+/** The tag's look for a ship's most significant label. */
+export const getShipLabelIntent = (status: ShipLabelStatus) => INTENTS[status] ?? Intent.NONE
+
+interface StatusLabelProps {
+  label?: ShipLabel[] | null
+  /** off where the labels are already put into words nearby, as in the ship card */
+  tooltip?: boolean
+}
+
+export const StatusLabel = memo(({ label: labels, tooltip = true }: StatusLabelProps) => {
+  const describe = useDescribeShipLabel()
+  const color = useSelector((state: RootState) => state.fcd.shiptag?.color ?? initState.color)
+
+  if (!labels?.length) {
+    return null
+  }
 
   // the first label is the most significant one, it decides how the tag looks
   const [{ status: primary, sallyArea }] = labels
 
-  return (
+  const tag = (
+    <Tag
+      minimal
+      intent={getShipLabelIntent(primary)}
+      style={{
+        // Blueprint caps a tag at its parent's width; the status column is narrower than the
+        // icon tag, which only the tooltip's own wrapper used to hide
+        maxWidth: 'none',
+        ...(primary === ShipLabelStatus.ShipTag && sallyArea
+          ? { color: color[sallyArea - 1] }
+          : {}),
+      }}
+    >
+      <FontAwesome key={0} name={ICONS[primary] ?? 'tag'} />
+    </Tag>
+  )
+
+  return tooltip ? (
     <Tooltip
       position={Position.TOP}
       content={
@@ -72,16 +100,10 @@ export const StatusLabel = memo(({ label: labels }: StatusLabelProps) => {
         </>
       }
     >
-      <Tag
-        minimal
-        intent={INTENTS[primary] ?? Intent.NONE}
-        style={
-          primary === ShipLabelStatus.ShipTag && sallyArea ? { color: color[sallyArea - 1] } : {}
-        }
-      >
-        <FontAwesome key={0} name={ICONS[primary] ?? 'tag'} />
-      </Tag>
+      {tag}
     </Tooltip>
+  ) : (
+    tag
   )
 })
 StatusLabel.displayName = 'StatusLabel'

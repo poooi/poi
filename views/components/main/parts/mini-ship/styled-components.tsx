@@ -65,17 +65,6 @@ export const OnSlot = styled(Tag).withConfig({ shouldForwardProp: (prop) => prop
     `}
 `
 
-export const ShipTooltip = styled.div`
-  font-size: 13px;
-  white-space: nowrap;
-
-  .material-icon {
-    margin-right: auto;
-  }
-`
-
-// The compact 2-row grid of the mini panel; intentionally distinct from the
-// 4-row ship-parts ShipItem.
 export const MiniShipItem = styled.div.withConfig({
   shouldForwardProp: (prop) => !['avatar', 'shipName', 'isLBAC'].includes(prop),
 })<{
@@ -112,18 +101,6 @@ export const ShipLvAvatar = styled.div`
   line-height: 1;
   text-shadow: 0 0 2px rgb(0 0 0 / 1);
   white-space: nowrap;
-`
-
-export const ShipInfo = styled.div`
-  grid-row: 1 / 3;
-  grid-column: 1 / 3;
-  z-index: 100;
-  height: 100%;
-
-  & > div {
-    height: 100%;
-    width: 100%;
-  }
 `
 
 export const MiniShipName = styled.div.withConfig({

@@ -1,4 +1,4 @@
-import { Card, Tag, Tooltip } from '@blueprintjs/core'
+import { Card, Popover, Tag } from '@blueprintjs/core'
 import { css, styled } from 'styled-components'
 import { Avatar } from 'views/components/etc/avatar'
 import ScrollShadow from 'views/components/etc/scroll-shadow'
@@ -284,27 +284,13 @@ export const LBACRange = styled.div.withConfig({ shouldForwardProp: (prop) => pr
 
 export const LBACFP = ShipSubText
 
-export const ShipSubTextTooltip = styled(Tooltip)`
-  grid-column: 2 / 3;
-  grid-row: 4 / 5;
-  z-index: 2;
-`
-
-export const ShipHPTooltip = styled(Tooltip)`
-  grid-column: 3 / 4;
-  grid-row: 2 / 5;
-
-  /* centered between the speed text and the HP bar (6px, at the bottom of row 4); the -3px
-     makes up for the speed text sitting above its row's bottom edge */
-  align-self: center;
-  margin: -3px 0 6px;
-  z-index: 101;
-`
-
-export const ShipStatWToolTip = styled(Tooltip)`
-  grid-column: 3 / 6;
-  grid-row: 2 / 5;
-  z-index: 100;
+// The ship card's hover target: everything in the row but the slot column, laid over the row's
+// own content (the cond and status tags inside it sit at z-index 101). A popover rather than a
+// tooltip: tooltips invert the page theme, while the card's tags and gauges follow it.
+export const ShipCardZone = styled(Popover)`
+  grid-column: 1 / 7;
+  grid-row: 1 / 5;
+  z-index: 102;
   height: 100%;
 
   & > div {
@@ -525,20 +511,6 @@ export const OnSlotMini = styled(Tag).withConfig({ shouldForwardProp: (prop) => 
     css`
       display: none;
     `}
-`
-
-export const AACITypeName = styled.div`
-  &:first-child::before {
-    content: ' - ';
-  }
-
-  &::after {
-    content: ' / ';
-  }
-
-  &:last-child::after {
-    content: '';
-  }
 `
 
 export const ALevel = styled.img`
