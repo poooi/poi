@@ -6,8 +6,16 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
 import { randomUUID, timingSafeEqual } from 'crypto'
 import { createServer } from 'http'
+import { z } from 'zod'
 
-import type { McpQuery, McpQueryName } from './mcp-bridge-contract'
+import type { McpCommand, McpOperation, McpQuery, McpQueryName } from './mcp-bridge-contract'
+
+import {
+  checkMcpConfigWrite,
+  isMcpConfigPathAllowed,
+  MCP_CONFIG_ROOTS,
+  redactMcpConfigValue,
+} from './mcp-config-access'
 
 // Loopback only: the server must never be reachable from another machine.
 export const MCP_HOST = '127.0.0.1'
@@ -22,8 +30,22 @@ export interface McpServerOptions {
   token: string
   /** poi version, reported to clients. */
   version: string
-  /** Reads store data from the renderer. Without it, data tools report an error. */
-  query?: McpQuery
+  /** What the tools act on. Without it, every tool but ping reports that poi is unavailable. */
+  host?: McpServerHost
+}
+
+/** The running poi, as the tools see it. */
+export interface McpServerHost {
+  /** Reads store data from the renderer. */
+  query: McpQuery
+  /** Runs a command in the renderer. */
+  command: McpCommand
+  /** Whether the user has allowed an operation in poi's settings, checked on every call. */
+  isAllowed: (operation: McpOperation) => boolean
+  readConfig: (path: string) => unknown
+  /** Writes one setting; the server has already checked the path and value. */
+  writeConfig: (path: string, value: boolean | number | string) => void
+  setAlwaysOnTop: (on: boolean) => void
 }
 
 export interface RunningMcpServer {
@@ -70,7 +92,191 @@ const DATA_TOOLS: { name: string; query: McpQueryName; title: string; descriptio
   },
 ]
 
-const createPoiMcpServer = (version: string, query: McpQuery | undefined): McpServer => {
+type ToolResult = {
+  isError?: boolean
+  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]
+}
+
+const text = (value: unknown): ToolResult => ({
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+})
+
+const failure = (message: string): ToolResult => ({
+  isError: true,
+  content: [{ type: 'text', text: message }],
+})
+
+const OPERATION_LABELS: Record<McpOperation, string> = {
+  screenshot: 'Allow screenshots',
+  navigation: 'Allow switching tabs and panels',
+  config: 'Allow reading and changing settings',
+  appControl: 'Allow app control',
+}
+
+/**
+ * Run a tool against the host, turning a missing host, a disallowed operation or a thrown
+ * error into a tool error the client can show.
+ */
+const guarded =
+  <A>(
+    host: McpServerHost | undefined,
+    operation: McpOperation | undefined,
+    run: (host: McpServerHost, args: A) => Promise<ToolResult> | ToolResult,
+  ) =>
+  async (args: A): Promise<ToolResult> => {
+    if (!host) return failure('poi data is not available')
+    if (operation && !host.isAllowed(operation)) {
+      return failure(
+        `This is turned off. The user can turn on "${OPERATION_LABELS[operation]}" in poi's settings (Advanced > MCP server).`,
+      )
+    }
+    try {
+      return await run(host, args)
+    } catch (e) {
+      return failure(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+const DATA_URL = /^data:(image\/[a-z]+);base64,(.+)$/
+
+const registerOperationTools = (server: McpServer, host: McpServerHost | undefined) => {
+  server.registerTool(
+    'take_screenshot',
+    {
+      title: 'Screenshot the game',
+      description:
+        'Capture the game area of poi\'s window as a PNG. Needs "Allow screenshots" in poi\'s settings.',
+      annotations: { readOnlyHint: true },
+    },
+    guarded(host, 'screenshot', async (h) => {
+      const capture = await h.command('captureGame', {})
+      const match = DATA_URL.exec(capture.dataURL)
+      if (!match) return failure('poi returned an unreadable screenshot')
+      return {
+        content: [
+          { type: 'image', data: match[2], mimeType: match[1] },
+          { type: 'text', text: JSON.stringify({ width: capture.width, height: capture.height }) },
+        ],
+      }
+    }),
+  )
+
+  server.registerTool(
+    'navigate',
+    {
+      title: 'Show a part of poi',
+      description:
+        'Switch poi\'s tabs: the overview, a fleet (1-based number), settings, or a plugin by id (an unknown id lists the enabled ones). Needs "Allow switching tabs and panels".',
+      inputSchema: {
+        target: z.enum(['overview', 'fleet', 'settings', 'plugin']),
+        fleet: z.number().int().min(1).optional(),
+        plugin: z.string().optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    guarded(
+      host,
+      'navigation',
+      async (
+        h,
+        args: {
+          target: 'overview' | 'fleet' | 'settings' | 'plugin'
+          fleet?: number
+          plugin?: string
+        },
+      ) => text(await h.command('navigate', args)),
+    ),
+  )
+
+  server.registerTool(
+    'get_config',
+    {
+      title: 'Read poi settings',
+      description: `Read poi settings. Without a path, returns every readable group; with one, that setting or group. Readable: ${MCP_CONFIG_ROOTS.join(', ')}. Needs "Allow reading and changing settings".`,
+      inputSchema: { path: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    guarded(host, 'config', (h, { path }: { path?: string }) => {
+      if (path === undefined) {
+        return text(
+          Object.fromEntries(
+            MCP_CONFIG_ROOTS.map((root) => [root, redactMcpConfigValue(h.readConfig(root))]),
+          ),
+        )
+      }
+      if (!isMcpConfigPathAllowed(path)) {
+        return failure(`"${path}" is not a setting MCP clients may read`)
+      }
+      return text({ path, value: redactMcpConfigValue(h.readConfig(path)) ?? null })
+    }),
+  )
+
+  server.registerTool(
+    'set_config',
+    {
+      title: 'Change a poi setting',
+      description:
+        'Change one poi setting to a boolean, number or string of the type it already holds. Only the readable groups listed by get_config can change. Needs "Allow reading and changing settings".',
+      inputSchema: {
+        path: z.string(),
+        value: z.union([z.boolean(), z.number(), z.string()]),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    guarded(
+      host,
+      'config',
+      (h, { path, value }: { path: string; value: boolean | number | string }) => {
+        const problem = checkMcpConfigWrite(path, value, h.readConfig(path))
+        if (problem) return failure(problem)
+        h.writeConfig(path, value)
+        return text({ path, value })
+      },
+    ),
+  )
+
+  server.registerTool(
+    'set_muted',
+    {
+      title: 'Mute or unmute poi',
+      description: 'Mute or unmute the game sound. Needs "Allow app control".',
+      inputSchema: { muted: z.boolean() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    guarded(host, 'appControl', (h, { muted }: { muted: boolean }) => {
+      h.writeConfig('poi.content.muted', muted)
+      return text({ muted })
+    }),
+  )
+
+  server.registerTool(
+    'set_always_on_top',
+    {
+      title: 'Pin poi on top',
+      description: 'Keep poi\'s window above other windows, or stop. Needs "Allow app control".',
+      inputSchema: { on: z.boolean() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    guarded(host, 'appControl', (h, { on }: { on: boolean }) => {
+      h.setAlwaysOnTop(on)
+      return text({ alwaysOnTop: on })
+    }),
+  )
+
+  server.registerTool(
+    'reload_game',
+    {
+      title: 'Reload the game page',
+      description:
+        'Reload the game page, like pressing F5. The game restarts from its title screen and anything unsent is lost, so only do this when the user asks. Pass confirm: true. Needs "Allow app control".',
+      inputSchema: { confirm: z.literal(true) },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    },
+    guarded(host, 'appControl', async (h) => text(await h.command('refreshGame', {}))),
+  )
+}
+
+const createPoiMcpServer = (version: string, host: McpServerHost | undefined): McpServer => {
   const server = new McpServer({ name: 'poi', version })
 
   server.registerTool(
@@ -98,20 +304,11 @@ const createPoiMcpServer = (version: string, query: McpQuery | undefined): McpSe
         description: tool.description,
         annotations: { readOnlyHint: true },
       },
-      async () => {
-        if (!query) {
-          return { isError: true, content: [{ type: 'text', text: 'poi data is not available' }] }
-        }
-        try {
-          const result = await query(tool.query)
-          return { content: [{ type: 'text', text: JSON.stringify(result) }] }
-        } catch (e) {
-          const message = e instanceof Error ? e.message : String(e)
-          return { isError: true, content: [{ type: 'text', text: message }] }
-        }
-      },
+      guarded(host, undefined, async (h) => text(await h.query(tool.query))),
     )
   }
+
+  registerOperationTools(server, host)
 
   return server
 }
@@ -169,7 +366,7 @@ export const startMcpServer = ({
   port,
   token,
   version,
-  query,
+  host,
 }: McpServerOptions): Promise<RunningMcpServer> => {
   if (!token) {
     return Promise.reject(new Error('MCP server needs a non-empty token'))
@@ -243,7 +440,7 @@ export const startMcpServer = ({
     transport.onclose = () => {
       if (transport.sessionId) sessions.delete(transport.sessionId)
     }
-    await createPoiMcpServer(version, query).connect(transport)
+    await createPoiMcpServer(version, host).connect(transport)
     await transport.handleRequest(req, res, body)
   }
 

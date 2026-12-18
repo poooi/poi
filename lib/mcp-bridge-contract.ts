@@ -152,3 +152,55 @@ export type McpStatus =
   | { state: 'starting' }
   | { state: 'running'; url: string }
   | { state: 'error'; message: string }
+
+/**
+ * Commands main may ask the renderer to run, on the same reply channel as queries. Each one
+ * belongs to an allow switch (`poi.mcp.allow.*`), which both sides check before running it.
+ * None of them touch the game: no kcsapi request and no input to the game canvas.
+ */
+export const MCP_COMMAND_CHANNEL = 'mcp::command'
+
+export type McpOperation = 'screenshot' | 'navigation' | 'config' | 'appControl'
+
+export type McpNavigateTarget = 'overview' | 'fleet' | 'settings' | 'plugin'
+
+export interface McpNavigateArgs {
+  target: McpNavigateTarget
+  /** 1-based fleet number, for target "fleet". */
+  fleet?: number
+  /** Plugin id, for target "plugin". */
+  plugin?: string
+}
+
+export interface McpCapture {
+  /** PNG data URL of the game area. */
+  dataURL: string
+  width: number
+  height: number
+}
+
+/** Command name → its arguments and the result the renderer answers with. */
+export interface McpCommands {
+  captureGame: { args: Record<string, never>; result: McpCapture }
+  navigate: { args: McpNavigateArgs; result: { ok: true } }
+  refreshGame: { args: Record<string, never>; result: { ok: true } }
+}
+
+export type McpCommandName = keyof McpCommands
+
+export const MCP_COMMAND_GATES: Record<McpCommandName, McpOperation> = {
+  captureGame: 'screenshot',
+  navigate: 'navigation',
+  refreshGame: 'appControl',
+}
+
+export interface McpCommandRequest<C extends McpCommandName = McpCommandName> {
+  id: number
+  command: C
+  args: McpCommands[C]['args']
+}
+
+export type McpCommand = <C extends McpCommandName>(
+  command: C,
+  args: McpCommands[C]['args'],
+) => Promise<McpCommands[C]['result']>

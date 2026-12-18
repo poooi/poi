@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 
-import type { ConfigInstance } from './config'
+import type { ConfigInstance, ConfigPath } from './config'
 import type * as mcpBridgeType from './mcp-bridge'
 import type { McpStatus } from './mcp-bridge-contract'
 import type * as mcpServerType from './mcp-server'
@@ -23,28 +23,62 @@ export interface McpServiceOptions {
   onStatus?: (status: McpStatus) => void
 }
 
-// Loads the SDK lazily and connects the server to the main window's renderer.
-const loadAndStart: typeof mcpServerType.startMcpServer = async (options) => {
-  const { createRendererBridge }: typeof mcpBridgeType = require('./mcp-bridge')
-  const { startMcpServer }: typeof mcpServerType = require('./mcp-server')
-  const bridge = createRendererBridge({
-    ipc: ipcMain,
-    getTarget: () => global.mainWindow?.webContents,
-  })
-  try {
-    const running = await startMcpServer({ ...options, query: bridge.query })
-    return {
-      ...running,
-      close: async () => {
-        await running.close()
-        bridge.dispose()
-      },
-    }
-  } catch (e) {
-    bridge.dispose()
-    throw e
+// Tool paths are strings checked against the MCP allowlist at run time, which config's
+// compile-time path type cannot express.
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+const checkedPath = (path: string) => path as ConfigPath
+
+/** The host the tools act on: store data and commands from the renderer, config here. */
+const createHost = (
+  config: McpConfig,
+  bridge: mcpBridgeType.RendererBridge,
+): mcpServerType.McpServerHost => {
+  const setAlwaysOnTop = (on: boolean) => {
+    global.mainWindow?.setAlwaysOnTop(on)
+    config.set('poi.content.alwaysOnTop', on)
+  }
+  return {
+    query: bridge.query,
+    command: bridge.command,
+    isAllowed: (operation) => config.get(`poi.mcp.allow.${operation}`, false) === true,
+    readConfig: (path) => config.get(checkedPath(path)),
+    writeConfig: (path, value) => {
+      // The window only follows this setting when it is changed through the menu.
+      if (path === 'poi.content.alwaysOnTop' && typeof value === 'boolean') {
+        setAlwaysOnTop(value)
+        return
+      }
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      config.set(checkedPath(path), value as never)
+    },
+    setAlwaysOnTop,
   }
 }
+
+// Loads the SDK lazily and connects the server to the main window's renderer.
+const createLoader =
+  (config: McpConfig): typeof mcpServerType.startMcpServer =>
+  async (options) => {
+    const { createRendererBridge }: typeof mcpBridgeType = require('./mcp-bridge')
+    const { startMcpServer }: typeof mcpServerType = require('./mcp-server')
+    const bridge = createRendererBridge({
+      ipc: ipcMain,
+      getTarget: () => global.mainWindow?.webContents,
+    })
+    try {
+      const running = await startMcpServer({ ...options, host: createHost(config, bridge) })
+      return {
+        ...running,
+        close: async () => {
+          await running.close()
+          bridge.dispose()
+        },
+      }
+    } catch (e) {
+      bridge.dispose()
+      throw e
+    }
+  }
 
 /**
  * Keep poi's MCP server in step with the `poi.mcp` config: start it when
@@ -54,7 +88,7 @@ const loadAndStart: typeof mcpServerType.startMcpServer = async (options) => {
 export const initMcpService = (
   config: McpConfig,
   version: string,
-  { start = loadAndStart, onStatus }: McpServiceOptions = {},
+  { start = createLoader(config), onStatus }: McpServiceOptions = {},
 ): McpService => {
   let running: RunningMcpServer | undefined
   let runningKey = ''

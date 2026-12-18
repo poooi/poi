@@ -10,17 +10,22 @@ const mocks = vi.hoisted(() => {
     },
     send: vi.fn(),
     runMcpQuery: vi.fn((): unknown => ({ fuel: 1 })),
+    gameRefreshPage: vi.fn(),
   }
 })
 
 vi.mock('electron', () => ({ ipcRenderer: { on: mocks.on, send: mocks.send } }))
-vi.mock('views/create-store', () => ({ getStore: () => ({ info: {}, const: {} }) }))
+vi.mock('views/create-store', () => ({
+  dispatch: vi.fn(),
+  getStore: () => ({ info: {}, const: {} }),
+}))
+vi.mock('views/services/utils', () => ({ gameRefreshPage: mocks.gameRefreshPage }))
 vi.mock('views/utils/mcp/queries', () => ({
   runMcpQuery: mocks.runMcpQuery,
   isMcpQueryName: (value: unknown) => value === 'resources',
 }))
 
-import { MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from 'lib/mcp-bridge-contract'
+import { MCP_COMMAND_CHANNEL, MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from 'lib/mcp-bridge-contract'
 
 import { handleMcpQuery } from '../mcp-bridge'
 
@@ -66,5 +71,32 @@ describe('renderer MCP bridge', () => {
       ok: true,
       result: { fuel: 1 },
     })
+  })
+
+  it('runs commands from main only when their allow switch is on', async () => {
+    const allowed = new Map<string, boolean>()
+    vi.stubGlobal('config', { get: (path: string) => allowed.get(path) ?? false })
+    const listener = mocks.listeners.get(MCP_COMMAND_CHANNEL)
+    expect(listener).toBeTypeOf('function')
+
+    listener?.({}, { id: 2, command: 'refreshGame', args: {} })
+    await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1))
+    expect(mocks.send).toHaveBeenLastCalledWith(MCP_REPLY_CHANNEL, {
+      id: 2,
+      ok: false,
+      error: '"refreshGame" is not allowed in poi\'s MCP settings',
+    })
+    expect(mocks.gameRefreshPage).not.toHaveBeenCalled()
+
+    allowed.set('poi.mcp.allow.appControl', true)
+    listener?.({}, { id: 3, command: 'refreshGame', args: {} })
+    await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2))
+    expect(mocks.send).toHaveBeenLastCalledWith(MCP_REPLY_CHANNEL, {
+      id: 3,
+      ok: true,
+      result: { ok: true },
+    })
+    expect(mocks.gameRefreshPage).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
   })
 })

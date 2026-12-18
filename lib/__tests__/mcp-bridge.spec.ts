@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { McpQueryRequest } from '../mcp-bridge-contract'
+import type { McpCommandRequest, McpQueryRequest } from '../mcp-bridge-contract'
 
 import { createRendererBridge, type BridgeIpc, type BridgeTarget } from '../mcp-bridge'
-import { MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from '../mcp-bridge-contract'
+import { MCP_COMMAND_CHANNEL, MCP_QUERY_CHANNEL, MCP_REPLY_CHANNEL } from '../mcp-bridge-contract'
 
 type ReplyListener = (event: { sender: unknown }, reply: unknown) => void
 
@@ -27,15 +27,16 @@ const createFakeIpc = () => {
 }
 
 const createTarget = (destroyed = false) => {
-  const sent: McpQueryRequest[] = []
+  const sent: (McpQueryRequest | McpCommandRequest)[] = []
+  const channels: string[] = []
   const target: BridgeTarget = {
     send: (channel, request) => {
-      expect(channel).toBe(MCP_QUERY_CHANNEL)
+      channels.push(channel)
       sent.push(request)
     },
     isDestroyed: () => destroyed,
   }
-  return { target, sent }
+  return { target, sent, channels }
 }
 
 describe('MCP renderer bridge', () => {
@@ -53,6 +54,23 @@ describe('MCP renderer bridge', () => {
     emit(target, { id: 1, ok: true, result: { fuel: 1 } })
 
     await expect(pending).resolves.toEqual({ fuel: 1 })
+    bridge.dispose()
+  })
+
+  it('sends commands on their own channel and shares ids with queries', async () => {
+    const { ipc, emit } = createFakeIpc()
+    const { target, sent, channels } = createTarget()
+    const bridge = createRendererBridge({ ipc, getTarget: () => target })
+
+    const query = bridge.query('admiral')
+    const command = bridge.command('navigate', { target: 'fleet', fleet: 2 })
+    expect(channels).toEqual([MCP_QUERY_CHANNEL, MCP_COMMAND_CHANNEL])
+    expect(sent[1]).toEqual({ id: 2, command: 'navigate', args: { target: 'fleet', fleet: 2 } })
+
+    emit(target, { id: 2, ok: false, error: 'not allowed' })
+    emit(target, { id: 1, ok: true, result: { level: 1 } })
+    await expect(command).rejects.toThrow('not allowed')
+    await expect(query).resolves.toEqual({ level: 1 })
     bridge.dispose()
   })
 

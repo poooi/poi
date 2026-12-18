@@ -1,11 +1,12 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { request } from 'http'
+import { get, set } from 'lodash'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { McpQuery } from '../mcp-bridge-contract'
+import type { McpCommand, McpOperation, McpQuery } from '../mcp-bridge-contract'
 
-import { startMcpServer, type RunningMcpServer } from '../mcp-server'
+import { startMcpServer, type McpServerHost, type RunningMcpServer } from '../mcp-server'
 
 const TOKEN = 'test-token-for-mcp-spec'
 
@@ -69,15 +70,45 @@ const connectClient = async (server: RunningMcpServer, token = TOKEN) => {
   return client
 }
 
+// A 1x1 transparent PNG.
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
 describe('poi MCP server', () => {
   let server: RunningMcpServer
+  let allowed: Set<McpOperation>
+  let configData: Record<string, unknown>
   const queryImpl = vi.fn(async (name: string): Promise<unknown> => ({ answered: name }))
-  // The fake answers every query with a marker; the real DTOs are covered by the queries spec.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const query = queryImpl as unknown as McpQuery
+  const commandImpl = vi.fn(async (name: string, args: unknown): Promise<unknown> => {
+    if (name === 'captureGame') {
+      return { dataURL: `data:image/png;base64,${PNG_BASE64}`, width: 1200, height: 720 }
+    }
+    return { ok: true, name, args }
+  })
+  const writeConfig = vi.fn((path: string, value: unknown) => set(configData, path, value))
+  const setAlwaysOnTop = vi.fn()
+  // The fakes answer with markers; the real DTOs and commands have their own specs.
+  const host: McpServerHost = {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    query: queryImpl as unknown as McpQuery,
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    command: commandImpl as unknown as McpCommand,
+    isAllowed: (operation) => allowed.has(operation),
+    readConfig: (path) => get(configData, path),
+    writeConfig,
+    setAlwaysOnTop,
+  }
 
   beforeEach(async () => {
-    server = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3', query })
+    allowed = new Set()
+    configData = {
+      poi: {
+        content: { muted: false, alwaysOnTop: false },
+        appearance: { zoom: 1, theme: 'dark', background: 'C:/private/bg.png' },
+        proxy: { password: 'secret' },
+      },
+    }
+    server = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3', host })
   })
 
   afterEach(async () => {
@@ -102,8 +133,27 @@ describe('poi MCP server', () => {
         'get_fleets',
         'get_docks',
         'get_quests',
+        'take_screenshot',
+        'navigate',
+        'get_config',
+        'set_config',
+        'set_muted',
+        'set_always_on_top',
+        'reload_game',
       ])
-      expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
+      const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint === true)
+      expect(readOnly.map((tool) => tool.name)).toEqual([
+        'ping',
+        'get_admiral',
+        'get_resources',
+        'get_fleets',
+        'get_docks',
+        'get_quests',
+        'take_screenshot',
+        'get_config',
+      ])
+      const reload = tools.find((tool) => tool.name === 'reload_game')
+      expect(reload?.annotations?.destructiveHint).toBe(true)
 
       const result = await client.callTool({ name: 'ping' })
       expect(result.content).toEqual([{ type: 'text', text: expect.any(String) }])
@@ -147,7 +197,149 @@ describe('poi MCP server', () => {
     }
   })
 
-  it('reports data tools as unavailable without a store query', async () => {
+  it('refuses every operation until the user allows it', async () => {
+    const client = await connectClient(server)
+    try {
+      const calls = [
+        { name: 'take_screenshot', arguments: {} },
+        { name: 'navigate', arguments: { target: 'overview' } },
+        { name: 'get_config', arguments: {} },
+        { name: 'set_config', arguments: { path: 'poi.appearance.zoom', value: 2 } },
+        { name: 'set_muted', arguments: { muted: true } },
+        { name: 'set_always_on_top', arguments: { on: true } },
+        { name: 'reload_game', arguments: { confirm: true } },
+      ]
+      for (const call of calls) {
+        const result = await client.callTool(call)
+        expect(result.isError, call.name).toBe(true)
+        expect(textOf(result.content)).toContain('This is turned off')
+      }
+      expect(commandImpl).not.toHaveBeenCalled()
+      expect(writeConfig).not.toHaveBeenCalled()
+      expect(setAlwaysOnTop).not.toHaveBeenCalled()
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('returns the game screenshot as an image', async () => {
+    allowed.add('screenshot')
+    const client = await connectClient(server)
+    try {
+      const result = await client.callTool({ name: 'take_screenshot', arguments: {} })
+      expect(result.isError).toBeFalsy()
+      expect(result.content).toEqual([
+        { type: 'image', data: PNG_BASE64, mimeType: 'image/png' },
+        { type: 'text', text: JSON.stringify({ width: 1200, height: 720 }) },
+      ])
+      expect(commandImpl).toHaveBeenCalledWith('captureGame', {})
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('navigates through the renderer command', async () => {
+    allowed.add('navigation')
+    const client = await connectClient(server)
+    try {
+      const result = await client.callTool({
+        name: 'navigate',
+        arguments: { target: 'fleet', fleet: 2 },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(commandImpl).toHaveBeenCalledWith('navigate', { target: 'fleet', fleet: 2 })
+
+      const bad = await client.callTool({ name: 'navigate', arguments: { target: 'game' } })
+      expect(bad.isError).toBe(true)
+      expect(commandImpl).toHaveBeenCalledTimes(1)
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('reads allowed settings without file paths, and refuses the rest', async () => {
+    allowed.add('config')
+    const client = await connectClient(server)
+    try {
+      const all = await client.callTool({ name: 'get_config', arguments: {} })
+      const groups: Record<string, unknown> = JSON.parse(textOf(all.content))
+      expect(groups['poi.appearance']).toEqual({ zoom: 1, theme: 'dark' })
+      expect(groups['poi.content.muted']).toBe(false)
+      expect(textOf(all.content)).not.toContain('secret')
+      expect(textOf(all.content)).not.toContain('bg.png')
+
+      const one = await client.callTool({
+        name: 'get_config',
+        arguments: { path: 'poi.appearance.theme' },
+      })
+      expect(JSON.parse(textOf(one.content))).toEqual({
+        path: 'poi.appearance.theme',
+        value: 'dark',
+      })
+
+      for (const path of [
+        'poi.proxy.password',
+        'poi.mcp.token',
+        'poi',
+        'poi.appearance.background',
+      ]) {
+        const refused = await client.callTool({ name: 'get_config', arguments: { path } })
+        expect(refused.isError, path).toBe(true)
+      }
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('changes one allowed setting to a value of its own type', async () => {
+    allowed.add('config')
+    const client = await connectClient(server)
+    try {
+      const ok = await client.callTool({
+        name: 'set_config',
+        arguments: { path: 'poi.appearance.zoom', value: 1.5 },
+      })
+      expect(ok.isError).toBeFalsy()
+      expect(writeConfig).toHaveBeenCalledWith('poi.appearance.zoom', 1.5)
+
+      const refused = [
+        { path: 'poi.appearance.zoom', value: 'big' },
+        { path: 'poi.mcp.allow.screenshot', value: true },
+        { path: 'poi.proxy.password', value: 'x' },
+        { path: 'poi.appearance', value: 'x' },
+      ]
+      for (const args of refused) {
+        const result = await client.callTool({ name: 'set_config', arguments: args })
+        expect(result.isError, args.path).toBe(true)
+      }
+      expect(writeConfig).toHaveBeenCalledTimes(1)
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('mutes, pins, and reloads only with confirm', async () => {
+    allowed.add('appControl')
+    const client = await connectClient(server)
+    try {
+      await client.callTool({ name: 'set_muted', arguments: { muted: true } })
+      expect(writeConfig).toHaveBeenCalledWith('poi.content.muted', true)
+      await client.callTool({ name: 'set_always_on_top', arguments: { on: true } })
+      expect(setAlwaysOnTop).toHaveBeenCalledWith(true)
+
+      const unconfirmed = await client.callTool({ name: 'reload_game', arguments: {} })
+      expect(unconfirmed.isError).toBe(true)
+      expect(commandImpl).not.toHaveBeenCalled()
+
+      const reload = await client.callTool({ name: 'reload_game', arguments: { confirm: true } })
+      expect(reload.isError).toBeFalsy()
+      expect(commandImpl).toHaveBeenCalledWith('refreshGame', {})
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('reports data tools as unavailable without a host', async () => {
     const bare = await startMcpServer({ port: 0, token: TOKEN, version: '1.2.3' })
     const client = await connectClient(bare)
     try {
