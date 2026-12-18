@@ -36,6 +36,7 @@ Use `write-stories` when adding stories and `test-stories` when updating their b
 | `visual-verification` | screenshotting poi; confirming a CSS/layout/theme change actually renders                                                                                                                                                |
 | `ui-patterns`         | editing `views/components/**`, `assets/css/**`, `assets/svg/ui/**`; optimizing hidden panes; CSS transitions; blur/vibrancy                                                                                              |
 | `fcd-assets`          | editing `fcd/**`; regenerating ship avatars                                                                                                                                                                              |
+| `mcp-server`          | editing `lib/mcp-*.ts`, `views/utils/mcp/**`, `views/services/mcp-bridge.ts` or the MCP settings section; adding an MCP tool, query or readable setting; testing poi with an MCP client                                  |
 
 ## Repository Overview
 

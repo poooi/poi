@@ -10,6 +10,7 @@ import i18next from 'views/env-parts/i18next'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
 import { AdvancedSettings } from './index'
 import { LimitFps } from './limit-fps'
+import { McpConfig } from './mcp-config'
 
 const Frame = styled.div`
   width: 820px;
@@ -56,7 +57,13 @@ export const AdvancedPage = {
     await userEvent.click(hardwareAcceleration)
     await waitFor(() => expect(getStore('config.poi.misc.disablehwaccel')).toBe(true))
 
-    for (const section of ['Storage', 'System', 'Game access workarounds', 'Privacy']) {
+    for (const section of [
+      'Storage',
+      'System',
+      'Game access workarounds',
+      'Privacy',
+      'MCP server',
+    ]) {
       expect(canvas.getByRole('heading', { name: i18next.t(`setting:${section}`) })).toBeVisible()
     }
   },
@@ -92,6 +99,55 @@ export const ClearDataAsksFirst = {
     <Frame>
       <ModalTrigger />
       <AdvancedSettings />
+    </Frame>
+  ),
+} satisfies Story
+
+/** The MCP server section with the server on: token controls appear, and regenerating asks first. */
+export const McpServerEnabled = {
+  parameters: {
+    portState: createPresetPortState({
+      config: {
+        poi: {
+          mcp: {
+            enabled: true,
+            port: 17251,
+            token: 'story-token',
+            allow: { screenshot: false },
+          },
+        },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(document.body)
+
+    const token = canvas.getByLabelText(i18next.t('setting:Access token'))
+    expect(token).toHaveAttribute('type', 'password')
+    expect(token).toHaveValue('story-token')
+    await userEvent.click(canvas.getByRole('button', { name: i18next.t('setting:Show token') }))
+    expect(token).toHaveAttribute('type', 'text')
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: `${i18next.t('setting:Regenerate token')}…` }),
+    )
+    await waitFor(() =>
+      expect(body.getByText(i18next.t('setting:confirm-regenerate-mcp-token'))).toBeInTheDocument(),
+    )
+    expect(getStore('config.poi.mcp.token')).toBe('story-token')
+    await userEvent.click(body.getByRole('button', { name: i18next.t('others:Confirm') }))
+    await waitFor(() => expect(getStore('config.poi.mcp.token')).toMatch(/^[\w-]{32}$/))
+
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: i18next.t('setting:Allow screenshots') }),
+    )
+    await waitFor(() => expect(getStore('config.poi.mcp.allow.screenshot')).toBe(true))
+  },
+  render: () => (
+    <Frame>
+      <ModalTrigger />
+      <McpConfig />
     </Frame>
   ),
 } satisfies Story

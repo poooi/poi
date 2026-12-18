@@ -80,6 +80,7 @@
     "@fortawesome/free-regular-svg-icons": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@reduxjs/toolkit": "^2.16.0",
     "@sentry/electron": "^4.0.0",
     "@skagami/react-fontawesome": "^1.0.1",
@@ -146,7 +147,8 @@
     "styled-components": "^6.7.0",
     "tslib": "^2.9.1",
     "wanakana": "^5.3.1",
-    "yargs": "^18.2.1"
+    "yargs": "^18.2.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@babel/eslint-parser": "^8.1.8",
