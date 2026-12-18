@@ -107,6 +107,11 @@ const SettingsTabs = styled(Tabs as React.ComponentType<React.ComponentProps<typ
     line-height: 1.2;
   }
 
+  /* Blueprint's icon margin assumes a row; stacked, it would pull the icon off the label's center */
+  .bp6-tab-list[data-density='stacked'] .bp6-tab-icon {
+    margin-right: 0;
+  }
+
   .bp6-tab-list[data-density='icon'] .poi-settings-tab-label {
     display: none;
   }
