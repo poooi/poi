@@ -158,7 +158,7 @@ const STORE_READ_INPUT = {
 }
 
 const STORE_READ_HOW =
-  'A list of objects, or a map of objects keyed by id (ships, equips, master data), comes back a page at a time ({ total, offset, nextOffset, items keyed by id or index }); anything else comes back whole, with any such list or map of more than 50 entries inside it replaced by { $collection: path, size } to read next. Values are the raw kcsapi fields (api_*) as poi stores them.'
+  'A list of objects, or a map of objects keyed by id (ships, equips, master data), comes back a page at a time ({ total, offset, nextOffset, items keyed by id or index }); anything else comes back whole, with any such list or map of more than 50 entries inside it replaced by { $collection: path, shape, size } to read next (lists of numbers stay inline). Values are the raw kcsapi fields (api_*) as poi stores them.'
 
 const STORE_READ_TOOLS: {
   name: string

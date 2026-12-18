@@ -310,6 +310,14 @@ describe('live state', () => {
   })
 })
 
+describe('live state before the game loads', () => {
+  it('refuses a path but still lists the sections', () => {
+    const before = { ...rootState, info: { ...rootState.info, basic: {} } }
+    expect(runMcpQuery('live', before)).toMatchObject({ kind: 'sections' })
+    expect(() => runMcpQuery('live', before, { path: 'sortie' })).toThrow(/not been loaded/)
+  })
+})
+
 describe('queryPlugins', () => {
   it('keeps what identifies a plugin and leaves out its local path', () => {
     const plugin = {

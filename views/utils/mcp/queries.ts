@@ -247,7 +247,7 @@ const QUERIES: {
   // The info slices all exist from the start, empty; the admiral arrives with the first port.
   info: ({ info }, args) => readStore(info, args, Object.keys(info.basic).length > 0),
   master: ({ const: master }, args) => readStore(master, args, Object.keys(master).length > 0),
-  live: (state, args) => readStore(liveRoot(state), args),
+  live: (state, args) => readStore(liveRoot(state), args, Object.keys(state.info.basic).length > 0),
   fleetStats: (state) => queryFleetStats(state),
   plugins: queryPlugins,
 }
