@@ -27,6 +27,9 @@ export const MCP_HOST = '127.0.0.1'
 export const MCP_PATH = '/mcp'
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024
+const SESSION_IDLE_MS = 30 * 60 * 1000
+const SESSION_SWEEP_MS = 60 * 1000
+const MAX_SESSIONS = 32
 
 export interface McpServerOptions {
   /** 0 picks a free port; the bound port is reported in the result. */
@@ -37,6 +40,20 @@ export interface McpServerOptions {
   version: string
   /** What the tools act on. Without it, every tool but ping reports that poi is unavailable. */
   host?: McpServerHost
+  /** A session with no open request for this long is closed. Default 30 minutes. */
+  sessionIdleMs?: number
+  /** How often idle sessions are looked for. Default one minute. */
+  sessionSweepMs?: number
+  /** Most sessions kept at once; a new one replaces the longest-idle. Default 32. */
+  maxSessions?: number
+}
+
+interface Session {
+  transport: StreamableHTTPServerTransport
+  /** When the session last started or finished a request. */
+  lastSeen: number
+  /** Requests still open, including notification streams and waits. */
+  open: number
 }
 
 /** The running poi, as the tools see it. */
@@ -476,13 +493,51 @@ export const startMcpServer = ({
   token,
   version,
   host,
+  sessionIdleMs = SESSION_IDLE_MS,
+  sessionSweepMs = SESSION_SWEEP_MS,
+  maxSessions = MAX_SESSIONS,
 }: McpServerOptions): Promise<RunningMcpServer> => {
   if (!token) {
     return Promise.reject(new Error('MCP server needs a non-empty token'))
   }
 
-  const sessions = new Map<string, StreamableHTTPServerTransport>()
+  // Clients often disconnect without ending their session (the SDK client's close() sends no
+  // DELETE), so sessions with nothing open are closed after a while, and their number is capped.
+  const sessions = new Map<string, Session>()
   let boundPort = port
+
+  const track = (session: Session, res: ServerResponse) => {
+    session.open += 1
+    session.lastSeen = Date.now()
+    res.once('close', () => {
+      session.open -= 1
+      session.lastSeen = Date.now()
+    })
+  }
+
+  const isIdle = (session: Session) => session.open === 0
+
+  const sweep = () => {
+    const cutoff = Date.now() - sessionIdleMs
+    for (const session of sessions.values()) {
+      if (isIdle(session) && session.lastSeen <= cutoff) void session.transport.close()
+    }
+  }
+  const sweeper = setInterval(sweep, sessionSweepMs)
+  sweeper.unref()
+
+  /** Make room for a new session; false when every session is busy. */
+  const makeRoom = (): boolean => {
+    if (sessions.size < maxSessions) return true
+    let oldest: Session | undefined
+    for (const session of sessions.values()) {
+      if (isIdle(session) && (!oldest || session.lastSeen < oldest.lastSeen)) oldest = session
+    }
+    if (!oldest) return false
+    // onclose removes it from the map at once.
+    void oldest.transport.close()
+    return true
+  }
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const allowedHosts = [`${MCP_HOST}:${boundPort}`, `localhost:${boundPort}`]
@@ -508,6 +563,7 @@ export const startMcpServer = ({
     const sessionHeader = req.headers['mcp-session-id']
     const sessionId = typeof sessionHeader === 'string' ? sessionHeader : undefined
     const existing = sessionId ? sessions.get(sessionId) : undefined
+    if (existing) track(existing, res)
     // Per the spec, an unknown session id gets 404 so the client starts a new session.
     if (sessionId && !existing) {
       sendRpcError(res, 404, -32001, 'Session not found')
@@ -519,7 +575,7 @@ export const startMcpServer = ({
         sendRpcError(res, 400, -32000, 'Missing session id')
         return
       }
-      await existing.handleRequest(req, res)
+      await existing.transport.handleRequest(req, res)
       return
     }
 
@@ -532,20 +588,26 @@ export const startMcpServer = ({
     }
 
     if (existing) {
-      await existing.handleRequest(req, res, body)
+      await existing.transport.handleRequest(req, res, body)
       return
     }
     if (!isInitializeRequest(body)) {
       sendRpcError(res, 400, -32000, 'Missing session id')
       return
     }
+    if (!makeRoom()) {
+      sendRpcError(res, 503, -32000, 'Too many open MCP sessions')
+      return
+    }
 
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id) => {
-        sessions.set(id, transport)
+        sessions.set(id, session)
       },
     })
+    const session: Session = { transport, lastSeen: Date.now(), open: 0 }
+    track(session, res)
     transport.onclose = () => {
       if (transport.sessionId) sessions.delete(transport.sessionId)
     }
@@ -560,7 +622,8 @@ export const startMcpServer = ({
   })
 
   const close = async () => {
-    const transports = [...sessions.values()]
+    clearInterval(sweeper)
+    const transports = [...sessions.values()].map((session) => session.transport)
     sessions.clear()
     await Promise.allSettled(transports.map((t) => t.close()))
     await new Promise<void>((resolve) => {
@@ -571,9 +634,12 @@ export const startMcpServer = ({
   }
 
   return new Promise((resolve, reject) => {
-    httpServer.once('error', reject)
+    httpServer.once('error', (e) => {
+      clearInterval(sweeper)
+      reject(e)
+    })
     httpServer.listen(port, MCP_HOST, () => {
-      httpServer.off('error', reject)
+      httpServer.removeAllListeners('error')
       const address: AddressInfo | string | null = httpServer.address()
       boundPort = typeof address === 'object' && address ? address.port : port
       resolve({ port: boundPort, url: `http://${MCP_HOST}:${boundPort}${MCP_PATH}`, close })

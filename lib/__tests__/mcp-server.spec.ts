@@ -58,6 +58,67 @@ const rawPost = (
     )
   })
 
+interface RawSessionResponse {
+  status: number
+  sessionId: string | undefined
+}
+
+// One JSON-RPC message as a client that keeps no stream open: what a client that went away
+// without ending its session leaves behind.
+const rawRpc = (
+  server: RunningMcpServer,
+  message: Record<string, unknown>,
+  sessionId?: string,
+): Promise<RawSessionResponse> =>
+  new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port: server.port,
+        path: '/mcp',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${TOKEN}`,
+          'mcp-protocol-version': '2025-06-18',
+          ...(sessionId ? { 'mcp-session-id': sessionId } : {}),
+        },
+      },
+      (res) => {
+        res.resume()
+        res.on('end', () => {
+          const header = res.headers['mcp-session-id']
+          resolve({
+            status: res.statusCode ?? 0,
+            sessionId: typeof header === 'string' ? header : undefined,
+          })
+        })
+      },
+    )
+    req.on('error', reject)
+    req.end(JSON.stringify({ jsonrpc: '2.0', ...message }))
+  })
+
+const openRawSession = async (server: RunningMcpServer): Promise<string> => {
+  const { sessionId } = await rawRpc(server, {
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'raw', version: '0' },
+    },
+  })
+  if (!sessionId) throw new Error('no session id')
+  return sessionId
+}
+
+const pingRaw = async (server: RunningMcpServer, sessionId: string): Promise<number> =>
+  (await rawRpc(server, { id: 2, method: 'ping' }, sessionId)).status
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const textOf = (content: unknown): string => {
   const [first]: unknown[] = Array.isArray(content) ? content : []
   return typeof first === 'object' && first !== null && 'text' in first ? String(first.text) : ''
@@ -274,7 +335,8 @@ describe('poi MCP server', () => {
       const all = await client.callTool({ name: 'get_config', arguments: {} })
       const groups: Record<string, unknown> = JSON.parse(textOf(all.content))
       expect(groups['poi.appearance']).toEqual({ zoom: 1, theme: 'dark' })
-      expect(groups['poi.content.muted']).toBe(false)
+      // Mute and pin belong to app control, so the settings switch does not reach them.
+      expect(groups).not.toHaveProperty(['poi.content.muted'])
       expect(textOf(all.content)).not.toContain('secret')
       expect(textOf(all.content)).not.toContain('bg.png')
 
@@ -317,6 +379,8 @@ describe('poi MCP server', () => {
         { path: 'poi.mcp.allow.screenshot', value: true },
         { path: 'poi.proxy.password', value: 'x' },
         { path: 'poi.appearance', value: 'x' },
+        { path: 'poi.content.muted', value: true },
+        { path: 'poi.content.alwaysOnTop', value: true },
       ]
       for (const args of refused) {
         const result = await client.callTool({ name: 'set_config', arguments: args })
@@ -495,5 +559,90 @@ describe('poi MCP server', () => {
   it('closes while a client is still connected', async () => {
     await connectClient(server)
     await expect(server.close()).resolves.toBeUndefined()
+  })
+
+  describe('session cleanup', () => {
+    it('closes a session that has had nothing open for a while', async () => {
+      const short = await startMcpServer({
+        port: 0,
+        token: TOKEN,
+        version: '1.2.3',
+        sessionIdleMs: 150,
+        sessionSweepMs: 25,
+      })
+      try {
+        const id = await openRawSession(short)
+        expect(await pingRaw(short, id)).toBe(200)
+        await sleep(300)
+        expect(await pingRaw(short, id)).toBe(404)
+      } finally {
+        await short.close()
+      }
+    })
+
+    it('keeps a connected client, whose stream stays open, however quiet it is', async () => {
+      const short = await startMcpServer({
+        port: 0,
+        token: TOKEN,
+        version: '1.2.3',
+        sessionIdleMs: 150,
+        sessionSweepMs: 25,
+      })
+      const client = await connectClient(short)
+      try {
+        await sleep(300)
+        await expect(client.ping()).resolves.toBeDefined()
+      } finally {
+        await client.close()
+        await short.close()
+      }
+    })
+
+    it('replaces the longest-idle session when the cap is reached', async () => {
+      const capped = await startMcpServer({
+        port: 0,
+        token: TOKEN,
+        version: '1.2.3',
+        maxSessions: 2,
+      })
+      try {
+        const first = await openRawSession(capped)
+        await sleep(10)
+        const second = await openRawSession(capped)
+        await sleep(10)
+        const third = await openRawSession(capped)
+        expect(await pingRaw(capped, first)).toBe(404)
+        expect(await pingRaw(capped, second)).toBe(200)
+        expect(await pingRaw(capped, third)).toBe(200)
+      } finally {
+        await capped.close()
+      }
+    })
+
+    it('refuses a new session when every session is in use', async () => {
+      const capped = await startMcpServer({
+        port: 0,
+        token: TOKEN,
+        version: '1.2.3',
+        maxSessions: 1,
+      })
+      const client = await connectClient(capped)
+      try {
+        const refused = await rawRpc(capped, {
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-06-18',
+            capabilities: {},
+            clientInfo: { name: 'raw', version: '0' },
+          },
+        })
+        expect(refused.status).toBe(503)
+        await expect(client.ping()).resolves.toBeDefined()
+      } finally {
+        await client.close()
+        await capped.close()
+      }
+    })
   })
 })

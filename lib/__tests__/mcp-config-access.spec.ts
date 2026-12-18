@@ -8,15 +8,12 @@ import {
 } from '../mcp-config-access'
 
 describe('MCP config access', () => {
-  it.each([
-    'poi.appearance',
-    'poi.appearance.theme',
-    'poi.content.muted',
-    'poi.notify.expedition.enabled',
-    'poi.misc.language',
-  ])('allows %s', (path) => {
-    expect(isMcpConfigPathAllowed(path)).toBe(true)
-  })
+  it.each(['poi.appearance', 'poi.appearance.theme', 'poi.notify.expedition.enabled'])(
+    'allows %s',
+    (path) => {
+      expect(isMcpConfigPathAllowed(path)).toBe(true)
+    },
+  )
 
   it.each([
     '',
@@ -31,6 +28,9 @@ describe('MCP config access', () => {
     'poi.misc.cache.path',
     'poi.content',
     'poi.content.resizable',
+    'poi.content.muted',
+    'poi.content.alwaysOnTop',
+    'poi.misc.language',
     'poi.appearance.background',
     'poi.notify.expedition.audio',
     'poi.appearanceX',
@@ -44,7 +44,6 @@ describe('MCP config access', () => {
   const config = {
     poi: {
       appearance: { zoom: 1, theme: 'dark' },
-      misc: { language: 'ja-JP' },
       tabarea: { mainpanelwidth: { px: 0, percent: 60 } },
       mainpanel: { layout: { lg: [{ i: 'fleet', x: 0 }] } },
     },
@@ -72,10 +71,12 @@ describe('MCP config access', () => {
 
   it('refuses writes that would turn a setting or list into a group', () => {
     // An unset child of a string setting, at any depth.
-    expect(checkMcpConfigWrite('poi.misc.language.foo', true, read)).toMatch(/inside a group/)
-    expect(checkMcpConfigWrite('poi.misc.language.foo.bar', true, read)).toMatch(/inside a group/)
+    expect(checkMcpConfigWrite('poi.appearance.theme.foo', true, read)).toMatch(/inside a group/)
+    expect(checkMcpConfigWrite('poi.appearance.theme.foo.bar', true, read)).toMatch(
+      /inside a group/,
+    )
     // lodash reads a string's length, so this looks like a number setting.
-    expect(checkMcpConfigWrite('poi.misc.language.length', 3, read)).toMatch(/inside a group/)
+    expect(checkMcpConfigWrite('poi.appearance.theme.length', 3, read)).toMatch(/inside a group/)
     // Into a list.
     expect(checkMcpConfigWrite('poi.mainpanel.layout.lg.0.x', 1, read)).toMatch(/inside a group/)
   })

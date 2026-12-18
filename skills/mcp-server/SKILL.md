@@ -53,6 +53,11 @@ Every HTTP request passes these before it reaches the MCP transport (`startMcpSe
   regenerated in settings.
 - Only the `/mcp` path; an unknown session id gets 404 so the client starts a new session.
 
+Clients often disconnect without ending their session (the SDK client's `close()` sends no
+`DELETE`), so a session with no open request for 30 minutes is closed, and at most 32 are kept:
+a new one replaces the longest-idle, or gets 503 when every session is in use. A connected SDK
+client keeps a stream open, so it is never closed for being quiet.
+
 Never log or return the token: the service logs only the URL, and `poi.mcp` is outside the
 config allowlist.
 
@@ -74,6 +79,9 @@ every call, in main** (the `guarded` helper in `mcp-server.ts`) **and again in t
 for commands (`MCP_COMMAND_GATES` in `handleMcpCommand`). Tools stay listed while their switch
 is off and answer with an error naming the switch, so clients can tell the user what to turn
 on.
+
+Each switch must be the only way to its effect: a tool behind one switch must not reach what
+another switch guards (this is why mute and always-on-top are not in the config allowlist).
 
 Changing a switch does not restart the server. After a failed start (for example the port is
 taken) the next `poi.mcp` change of any kind retries.
@@ -103,8 +111,8 @@ does.
 ## Config allowlist
 
 `MCP_CONFIG_ROOTS` in `lib/mcp-config-access.ts` lists what `get_config` / `set_config` reach:
-appearance, mute, always-on-top, notifications, tab area, transitions, confirmations, main
-panel, auto-switch, the pre-sortie checks, and language. Rules:
+appearance, notifications, tab area, transitions, confirmations, main panel, auto-switch, and
+the pre-sortie checks. Rules:
 
 - **Never add** `proxy`, `poi.mcp` (a client could grant itself switches or read the token),
   `plugin.*` (plugins keep their own secrets there), `poi.update`, `poi.network`,
@@ -113,8 +121,11 @@ panel, auto-switch, the pre-sortie checks, and language. Rules:
   and stripped when a whole group is read.
 - A write changes one setting, to a boolean, finite number or string of the type it already
   holds; an unset setting only takes `true` / `false`.
-- `poi.content.alwaysOnTop` also has to move the window: the host routes it through
-  `setAlwaysOnTop`, since nothing else watches that setting.
+- **Keep out** settings another switch guards (mute and always-on-top belong to app control)
+  and settings that only take effect through their own settings UI (language has no default and
+  only changes live through the language selector).
+- A write may not go below a setting or list: every level above it must be a group of settings
+  or not exist yet, or lodash would replace that setting with an object.
 
 ## Notifications
 

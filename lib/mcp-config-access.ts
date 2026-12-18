@@ -6,10 +6,12 @@
  * the proxy, the MCP settings themselves, plugin settings (plugins keep their own secrets there),
  * update, network, webview and window settings, and the rest of poi.misc.
  */
+// Not here on purpose:
+// - mute and always-on-top: they have their own tools behind "Allow app control", and listing
+//   them here would let the settings switch reach them too;
+// - language: it has no default and only changes live through the settings page.
 export const MCP_CONFIG_ROOTS: readonly string[] = [
   'poi.appearance',
-  'poi.content.muted',
-  'poi.content.alwaysOnTop',
   'poi.notify',
   'poi.tabarea',
   'poi.transition',
@@ -22,7 +24,6 @@ export const MCP_CONFIG_ROOTS: readonly string[] = [
   'poi.mapStartCheck',
   'poi.marriageDelta',
   'poi.modernizationDelta',
-  'poi.misc.language',
 ]
 
 /** Keys that hold a file poi would load (background image, notification sounds). */

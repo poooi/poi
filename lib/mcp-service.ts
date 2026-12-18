@@ -41,6 +41,7 @@ const createHost = (
   bridge: mcpBridgeType.RendererBridge,
   notifications: McpNotificationFeed,
 ): mcpServerType.McpServerHost => {
+  // The window only follows this setting when it changes through the menu, so move it too.
   const setAlwaysOnTop = (on: boolean) => {
     global.mainWindow?.setAlwaysOnTop(on)
     config.set('poi.content.alwaysOnTop', on)
@@ -51,11 +52,6 @@ const createHost = (
     isAllowed: (operation) => config.get(`poi.mcp.allow.${operation}`, false) === true,
     readConfig: (path) => config.get(checkedPath(path)),
     writeConfig: (path, value) => {
-      // The window only follows this setting when it is changed through the menu.
-      if (path === 'poi.content.alwaysOnTop' && typeof value === 'boolean') {
-        setAlwaysOnTop(value)
-        return
-      }
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
       config.set(checkedPath(path), value as never)
     },
