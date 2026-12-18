@@ -141,3 +141,14 @@ export type McpQueryReply =
   | { id: number; ok: false; error: string }
 
 export type McpQuery = <Q extends McpQueryName>(query: Q) => Promise<McpQueryResults[Q]>
+
+/** Main → renderer: the server's state changed. */
+export const MCP_STATUS_CHANNEL = 'mcp::status'
+/** Renderer → main (invoke): the server's current state. */
+export const MCP_GET_STATUS_CHANNEL = 'mcp::get-status'
+
+export type McpStatus =
+  | { state: 'stopped' }
+  | { state: 'starting' }
+  | { state: 'running'; url: string }
+  | { state: 'error'; message: string }

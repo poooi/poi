@@ -1,19 +1,26 @@
-import { randomBytes } from 'crypto'
 import { ipcMain } from 'electron'
 
 import type { ConfigInstance } from './config'
 import type * as mcpBridgeType from './mcp-bridge'
+import type { McpStatus } from './mcp-bridge-contract'
 import type * as mcpServerType from './mcp-server'
 import type { RunningMcpServer } from './mcp-server'
 
+import { MCP_GET_STATUS_CHANNEL, MCP_STATUS_CHANNEL } from './mcp-bridge-contract'
+import { generateMcpToken } from './mcp-token'
 import { error, log } from './utils'
-
-export const generateMcpToken = (): string => randomBytes(24).toString('base64url')
 
 type McpConfig = Pick<ConfigInstance, 'get' | 'set' | 'on' | 'off'>
 
 export interface McpService {
+  getStatus: () => McpStatus
   stop: () => Promise<void>
+}
+
+export interface McpServiceOptions {
+  start?: typeof mcpServerType.startMcpServer
+  /** Called whenever the server's state changes. */
+  onStatus?: (status: McpStatus) => void
 }
 
 // Loads the SDK lazily and connects the server to the main window's renderer.
@@ -47,12 +54,18 @@ const loadAndStart: typeof mcpServerType.startMcpServer = async (options) => {
 export const initMcpService = (
   config: McpConfig,
   version: string,
-  start: typeof mcpServerType.startMcpServer = loadAndStart,
+  { start = loadAndStart, onStatus }: McpServiceOptions = {},
 ): McpService => {
   let running: RunningMcpServer | undefined
   let runningKey = ''
+  let status: McpStatus = { state: 'stopped' }
   // Start and stop run one at a time, in the order the config changed.
   let queue: Promise<void> = Promise.resolve()
+
+  const setStatus = (next: McpStatus) => {
+    status = next
+    onStatus?.(next)
+  }
 
   const stopRunning = async () => {
     if (!running) return
@@ -72,17 +85,24 @@ export const initMcpService = (
       config.set('poi.mcp.token', token)
     }
     const key = enabled ? `${port}\n${token}` : ''
-    if (key === runningKey) return
+    // A failed start stays failed until the next poi.mcp change, which retries it.
+    if (key === runningKey && status.state !== 'error') return
 
     await stopRunning()
-    if (!enabled) return
+    if (!enabled) {
+      if (status.state !== 'stopped') setStatus({ state: 'stopped' })
+      return
+    }
 
+    setStatus({ state: 'starting' })
     try {
       running = await start({ port, token, version })
       runningKey = key
       log(`MCP server listening on ${running.url}`)
+      setStatus({ state: 'running', url: running.url })
     } catch (e) {
       error('Failed to start MCP server', e)
+      setStatus({ state: 'error', message: e instanceof Error ? e.message : String(e) })
     }
   }
 
@@ -101,10 +121,26 @@ export const initMcpService = (
   void sync()
 
   return {
+    getStatus: () => status,
     stop: () => {
       config.off('config.set', onConfigSet)
-      queue = queue.then(stopRunning)
+      queue = queue.then(async () => {
+        await stopRunning()
+        if (status.state !== 'stopped') setStatus({ state: 'stopped' })
+      })
       return queue
     },
   }
+}
+
+/** Start the service and report its state to the settings page over IPC. */
+export const runMcpService = (config: McpConfig, version: string): McpService => {
+  const service = initMcpService(config, version, {
+    onStatus: (status) => {
+      const target = global.mainWindow?.webContents
+      if (target && !target.isDestroyed()) target.send(MCP_STATUS_CHANNEL, status)
+    },
+  })
+  ipcMain.handle(MCP_GET_STATUS_CHANNEL, () => service.getStatus())
+  return service
 }

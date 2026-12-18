@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Section, SettingsPage } from '../components/section'
 import { SwitchRow } from '../components/setting-row'
+import { McpConfig } from './mcp-config'
 import { StorageConfig } from './storage-config'
 
 const isWindows = process.platform === 'win32'
@@ -79,12 +80,13 @@ export const PrivacyConfig = () => {
   )
 }
 
-/** The Advanced tab: storage, system, workarounds and privacy. */
+/** The Advanced tab: storage, system, workarounds, privacy and the MCP server. */
 export const AdvancedSettings = () => (
   <SettingsPage>
     <StorageConfig />
     <SystemConfig />
     <WorkaroundConfig />
     <PrivacyConfig />
+    <McpConfig />
   </SettingsPage>
 )

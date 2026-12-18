@@ -86,11 +86,21 @@ interface PoiShortcut {
   search: string
 }
 
+// Operations an MCP client may run besides reading data; each is off until allowed.
+interface PoiMcpAllow {
+  screenshot: boolean
+  navigation: boolean
+  config: boolean
+  appControl: boolean
+  notifications: boolean
+}
+
 interface PoiMcp {
   enabled: boolean
   port: number
   // Generated on first start; empty means not generated yet.
   token: string
+  allow: PoiMcpAllow
 }
 
 interface PoiUpdate {
@@ -388,6 +398,13 @@ const defaultConfig: Config = {
       enabled: false,
       port: 17251,
       token: '',
+      allow: {
+        screenshot: false,
+        navigation: false,
+        config: false,
+        appControl: false,
+        notifications: false,
+      },
     },
     webview: {
       useFixedResolution: true,

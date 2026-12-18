@@ -397,8 +397,8 @@ function initializePrimaryInstance() {
           : undefined,
       initializeAnalytics: initAnalytics,
       initializeMcpServer: () => {
-        const { initMcpService }: typeof mcpServiceType = require('./lib/mcp-service')
-        initMcpService(config, app.getVersion())
+        const { runMcpService }: typeof mcpServiceType = require('./lib/mcp-service')
+        runMcpService(config, app.getVersion())
       },
     })
 
