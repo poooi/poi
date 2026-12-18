@@ -26,6 +26,7 @@ import './services/sortie-free-slot-check'
 import './services/sortie-unused-slot-check'
 import './services/event-sortie-check'
 import './services/battle-notify'
+import './services/mcp-bridge'
 import type { GameAPIBroadcaster } from 'lib/game-api-broadcaster'
 
 import { isEqual } from 'lodash'

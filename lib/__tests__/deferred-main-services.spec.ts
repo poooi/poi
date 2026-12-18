@@ -13,6 +13,7 @@ describe('deferred main services', () => {
         createPlatformShortcuts: () => order.push('platform shortcuts'),
         initializeTouchbar: () => order.push('touchbar'),
         initializeAnalytics: () => order.push('analytics'),
+        initializeMcpServer: () => order.push('mcp'),
       },
       (callback) => {
         scheduled = callback
@@ -24,7 +25,7 @@ describe('deferred main services', () => {
 
     scheduled?.()
 
-    expect(order).toEqual(['shortcuts', 'platform shortcuts', 'touchbar', 'analytics'])
+    expect(order).toEqual(['shortcuts', 'platform shortcuts', 'touchbar', 'analytics', 'mcp'])
   })
 
   it('keeps later services running when an optional service fails', () => {

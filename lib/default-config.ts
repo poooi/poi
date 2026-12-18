@@ -86,6 +86,23 @@ interface PoiShortcut {
   search: string
 }
 
+// Operations an MCP client may run besides reading data; each is off until allowed.
+interface PoiMcpAllow {
+  screenshot: boolean
+  navigation: boolean
+  config: boolean
+  appControl: boolean
+  notifications: boolean
+}
+
+interface PoiMcp {
+  enabled: boolean
+  port: number
+  // Generated on first start; empty means not generated yet.
+  token: string
+  allow: PoiMcpAllow
+}
+
 interface PoiUpdate {
   beta: boolean
   enable: boolean
@@ -242,6 +259,7 @@ interface Poi {
   window: PoiWindow
   shortcut: PoiShortcut
   update: PoiUpdate
+  mcp: PoiMcp
   webview: PoiWebview
   layout: PoiLayout
   // No default value: a missing layout means the classic bar.
@@ -375,6 +393,18 @@ const defaultConfig: Config = {
     update: {
       beta: false,
       enable: true,
+    },
+    mcp: {
+      enabled: false,
+      port: 17251,
+      token: '',
+      allow: {
+        screenshot: false,
+        navigation: false,
+        config: false,
+        appControl: false,
+        notifications: false,
+      },
     },
     webview: {
       useFixedResolution: true,

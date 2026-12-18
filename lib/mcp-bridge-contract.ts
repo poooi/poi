@@ -1,0 +1,222 @@
+/**
+ * Contract between the MCP server (main process) and the renderer, which owns
+ * the redux store. Main asks with a query name; the renderer runs selectors and
+ * answers with a plain-JSON DTO. Shared by both sides, so it must stay free of
+ * electron and renderer imports.
+ */
+
+export const MCP_QUERY_CHANNEL = 'mcp::query'
+export const MCP_REPLY_CHANNEL = 'mcp::reply'
+
+export interface McpAdmiral {
+  nickname: string | null
+  level: number | null
+  experience: number | null
+  maxShips: number | null
+  maxEquips: number | null
+  shipCount: number
+  equipCount: number
+  fleetCount: number | null
+}
+
+export interface McpResources {
+  fuel: number | null
+  ammo: number | null
+  steel: number | null
+  bauxite: number | null
+  instantConstruction: number | null
+  instantRepair: number | null
+  developmentMaterial: number | null
+  improvementMaterial: number | null
+}
+
+export interface McpGauge {
+  now: number
+  max: number
+}
+
+export interface McpFleetShip {
+  /** Roster id, unique per player. */
+  id: number
+  /** Master ship id. */
+  shipId: number
+  name: string | null
+  type: string | null
+  level: number
+  hp: McpGauge
+  morale: number
+  fuel: McpGauge
+  ammo: McpGauge
+  inRepair: boolean
+}
+
+export type McpExpeditionState = 'none' | 'underway' | 'returned' | 'recalling'
+
+export interface McpExpedition {
+  state: McpExpeditionState
+  missionId: number | null
+  name: string | null
+  /** ISO time, null when no expedition is underway. */
+  returnTime: string | null
+}
+
+export interface McpFleet {
+  id: number
+  name: string | null
+  expedition: McpExpedition
+  ships: McpFleetShip[]
+}
+
+export type McpDockState = 'locked' | 'empty' | 'busy' | 'done'
+
+export interface McpRepairDock {
+  dock: number
+  state: McpDockState
+  shipId: number | null
+  shipName: string | null
+  completeTime: string | null
+}
+
+export interface McpConstructionDock {
+  dock: number
+  state: McpDockState
+  shipName: string | null
+  completeTime: string | null
+}
+
+export interface McpDocks {
+  repair: McpRepairDock[]
+  construction: McpConstructionDock[]
+}
+
+export interface McpSubgoalProgress {
+  goal: string
+  description: string | null
+  count: number
+  required: number
+}
+
+export interface McpQuest {
+  id: number
+  title: string
+  detail: string
+  /** In-game progress: 'started', '50%', '80%' or 'complete'. */
+  progress: 'started' | '50%' | '80%' | 'complete'
+  /** poi's own counters; empty when poi does not track this quest. */
+  tracking: McpSubgoalProgress[]
+}
+
+export interface McpQuests {
+  activeCount: number
+  capacity: number
+  quests: McpQuest[]
+}
+
+/** Query name → DTO it answers with. None of the queries take arguments yet. */
+export interface McpQueryResults {
+  admiral: McpAdmiral
+  resources: McpResources
+  fleets: McpFleet[]
+  docks: McpDocks
+  quests: McpQuests
+}
+
+export type McpQueryName = keyof McpQueryResults
+
+export const MCP_QUERY_NAMES: readonly McpQueryName[] = [
+  'admiral',
+  'resources',
+  'fleets',
+  'docks',
+  'quests',
+]
+
+export interface McpQueryRequest {
+  id: number
+  query: McpQueryName
+}
+
+export type McpQueryReply =
+  | { id: number; ok: true; result: unknown }
+  | { id: number; ok: false; error: string }
+
+export type McpQuery = <Q extends McpQueryName>(query: Q) => Promise<McpQueryResults[Q]>
+
+/** Main → renderer: the server's state changed. */
+export const MCP_STATUS_CHANNEL = 'mcp::status'
+/** Renderer → main (invoke): the server's current state. */
+export const MCP_GET_STATUS_CHANNEL = 'mcp::get-status'
+
+export type McpStatus =
+  | { state: 'stopped' }
+  | { state: 'starting' }
+  | { state: 'running'; url: string }
+  | { state: 'error'; message: string }
+
+/**
+ * Commands main may ask the renderer to run, on the same reply channel as queries. Each one
+ * belongs to an allow switch (`poi.mcp.allow.*`), which both sides check before running it.
+ * None of them touch the game: no kcsapi request and no input to the game canvas.
+ */
+export const MCP_COMMAND_CHANNEL = 'mcp::command'
+
+export type McpOperation = 'screenshot' | 'navigation' | 'config' | 'appControl' | 'notifications'
+
+export type McpNavigateTarget = 'overview' | 'fleet' | 'settings' | 'plugin'
+
+export interface McpNavigateArgs {
+  target: McpNavigateTarget
+  /** 1-based fleet number, for target "fleet". */
+  fleet?: number
+  /** Plugin id, for target "plugin". */
+  plugin?: string
+}
+
+export interface McpCapture {
+  /** PNG data URL of the game area. */
+  dataURL: string
+  width: number
+  height: number
+}
+
+/** Command name → its arguments and the result the renderer answers with. */
+export interface McpCommands {
+  captureGame: { args: Record<string, never>; result: McpCapture }
+  navigate: { args: McpNavigateArgs; result: { ok: true } }
+  refreshGame: { args: Record<string, never>; result: { ok: true } }
+}
+
+export type McpCommandName = keyof McpCommands
+
+export const MCP_COMMAND_GATES: Record<McpCommandName, McpOperation> = {
+  captureGame: 'screenshot',
+  navigate: 'navigation',
+  refreshGame: 'appControl',
+}
+
+export interface McpCommandRequest<C extends McpCommandName = McpCommandName> {
+  id: number
+  command: C
+  args: McpCommands[C]['args']
+}
+
+export type McpCommand = <C extends McpCommandName>(
+  command: C,
+  args: McpCommands[C]['args'],
+) => Promise<McpCommands[C]['result']>
+
+/** Renderer → main: poi showed a notification. Sent only while forwarding is allowed. */
+export const MCP_NOTIFICATION_CHANNEL = 'mcp::notification'
+
+export interface McpNotificationPayload {
+  type: string
+  title: string
+  message: string
+}
+
+export interface McpNotification extends McpNotificationPayload {
+  /** Increasing; pass the last one seen as `after` to get only newer ones. */
+  id: number
+  /** ISO time poi showed it. */
+  time: string
+}
