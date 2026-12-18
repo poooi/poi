@@ -114,6 +114,20 @@ const DATA_TOOLS: { name: string; query: McpQueryName; title: string; descriptio
     description:
       "Quests in the active list: id, title, in-game progress (started, 50%, 80%, complete) and poi's own per-goal counters where poi tracks the quest.",
   },
+  {
+    name: 'get_fleet_stats',
+    query: 'fleetStats',
+    title: 'Fleet stats',
+    description:
+      "What poi works out for each fleet, matching its fleet panel: speed, air power (basic and the min-max range with proficiency), line of sight by formula 33 with node factor 1-4, and the combined fleet's totals on fleet 1 when combined. Ships retreated this sortie are left out of the totals. Per ship: opening anti-sub attack (OASW) eligibility, possible anti-air cut-ins, and morale (last reported, poi's estimate now, and the ISO time it is back to 49).",
+  },
+  {
+    name: 'list_plugins',
+    query: 'plugins',
+    title: 'Plugins',
+    description:
+      "poi's plugins: id (what navigate takes as plugin), package name, name, version, whether the user enabled it, and its load state.",
+  },
 ]
 
 const STORE_READ_INPUT = {
@@ -148,7 +162,7 @@ const STORE_READ_HOW =
 
 const STORE_READ_TOOLS: {
   name: string
-  query: 'info' | 'master'
+  query: 'info' | 'master' | 'live'
   title: string
   description: string
 }[] = [
@@ -163,6 +177,12 @@ const STORE_READ_TOOLS: {
     query: 'master',
     title: 'Game master data (raw)',
     description: `Read any part of poi's const store, the game's master data from api_start2: $ships, $shipTypes, $equips, $equipTypes, $mapareas, $maps, $missions, $useitems, $graphs, $shipUpgrades, $exslotEquips and more ("ships" works for "$ships"). Use "search" to find by name. ${STORE_READ_HOW}`,
+  },
+  {
+    name: 'get_live_state',
+    query: 'live',
+    title: 'Sortie and last battle (raw)',
+    description: `Read what is happening now: sortie (combinedFlag, sortieStatus per fleet, sortieMapId, currentNode, spotHistory of visited nodes, escapedPos, bossSpot, nextEnemyInfo, dropCount, itemHistory, spAttackCount), battle.status (deckId, map, currentCell, bossCell, enemyFormation, time in ms) and battle.lastResult (rank, boss, map, mapCell, enemy, mvp, dropShipId, dropItem, and poi's simulated fleets after the battle), and morale (poi's timer: conds by ship id at the last port and the ms tick they recover from). ${STORE_READ_HOW}`,
   },
 ]
 

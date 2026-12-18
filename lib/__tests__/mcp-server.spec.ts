@@ -198,8 +198,11 @@ describe('poi MCP server', () => {
         'get_fleets',
         'get_docks',
         'get_quests',
+        'get_fleet_stats',
+        'list_plugins',
         'get_info',
         'get_master_data',
+        'get_live_state',
         'take_screenshot',
         'navigate',
         'get_config',
@@ -218,8 +221,11 @@ describe('poi MCP server', () => {
         'get_fleets',
         'get_docks',
         'get_quests',
+        'get_fleet_stats',
+        'list_plugins',
         'get_info',
         'get_master_data',
+        'get_live_state',
         'take_screenshot',
         'get_config',
         'get_notifications',
@@ -247,6 +253,9 @@ describe('poi MCP server', () => {
         ['get_fleets', 'fleets'],
         ['get_docks', 'docks'],
         ['get_quests', 'quests'],
+        ['get_fleet_stats', 'fleetStats'],
+        ['list_plugins', 'plugins'],
+        ['get_live_state', 'live'],
       ]
       for (const [tool, name] of pairs) {
         const result = await client.callTool({ name: tool })

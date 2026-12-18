@@ -6,6 +6,7 @@ import type {
   McpExpedition,
   McpExpeditionState,
   McpFleet,
+  McpPlugin,
   McpFleetShip,
   McpQuest,
   McpQueryName,
@@ -19,6 +20,7 @@ import type {
 import type { QuestRecord } from 'views/redux/info/quests/types'
 import type { RootState } from 'views/redux/reducer-factory'
 
+import { queryFleetStats } from './fleet-stats'
 import { readStore } from './store-read'
 
 /**
@@ -26,6 +28,12 @@ import { readStore } from './store-read'
  * `info` and `const`, and every value they return is plain JSON.
  */
 export type McpQueryState = Pick<RootState, 'info' | 'const'>
+
+/** Everything any query reads; most read only `info` and `const`. */
+export type McpRootState = Pick<
+  RootState,
+  'info' | 'const' | 'sortie' | 'timers' | 'battle' | 'plugins'
+>
 
 const isoTime = (ms: number | undefined): string | null =>
   typeof ms === 'number' && ms > 0 ? new Date(ms).toISOString() : null
@@ -194,8 +202,41 @@ export const queryQuests = ({ info }: McpQueryState): McpQuests => {
   return { activeCount: activeNum, capacity: activeCapacity, quests }
 }
 
+/**
+ * The current sortie, the last battle and the morale timer, as one tree for a raw read. The
+ * battle's own `_status` also holds raw packets and a simulator object, so only its plain fields
+ * are here.
+ */
+export const liveRoot = ({ sortie, battle, timers }: McpRootState) => {
+  const { deckId, map, bossCell, currentCell, enemyFormation, colorNo, time } = battle._status
+  return {
+    sortie,
+    battle: {
+      status: { deckId, map, bossCell, currentCell, enemyFormation, colorNo, time },
+      lastResult: battle.result,
+    },
+    morale: timers.cond,
+  }
+}
+
+type PluginFields = 'id' | 'packageName' | 'name' | 'version' | 'enabled' | 'state'
+
+export const queryPlugins = ({
+  plugins,
+}: {
+  plugins: Pick<RootState['plugins'][number], PluginFields>[]
+}): McpPlugin[] =>
+  plugins.map((plugin) => ({
+    id: plugin.id,
+    packageName: plugin.packageName,
+    name: plugin.name,
+    version: plugin.version,
+    enabled: plugin.enabled,
+    state: plugin.state,
+  }))
+
 const QUERIES: {
-  [Q in McpQueryName]: (state: McpQueryState, args: McpStoreReadArgs) => McpQueryResults[Q]
+  [Q in McpQueryName]: (state: McpRootState, args: McpStoreReadArgs) => McpQueryResults[Q]
 } = {
   admiral: queryAdmiral,
   resources: queryResources,
@@ -204,11 +245,14 @@ const QUERIES: {
   quests: queryQuests,
   info: ({ info }, args) => readStore(info, args),
   master: ({ const: master }, args) => readStore(master, args),
+  live: (state, args) => readStore(liveRoot(state), args),
+  fleetStats: (state) => queryFleetStats(state),
+  plugins: queryPlugins,
 }
 
 export const runMcpQuery = <Q extends McpQueryName>(
   query: Q,
-  state: McpQueryState,
+  state: McpRootState,
   args: McpStoreReadArgs = {},
 ): McpQueryResults[Q] => QUERIES[query](state, args)
 
