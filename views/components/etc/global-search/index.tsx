@@ -323,7 +323,7 @@ const GlobalSearchPanel = ({
   mode,
   setMode,
   initialEquipScope,
-  onClose,
+  initialQuery,
   panelRef,
 }: {
   mode: SearchMode
@@ -334,12 +334,13 @@ const GlobalSearchPanel = ({
    * only ever read once per mount.
    */
   initialEquipScope?: EquipScope
-  onClose: () => void
+  /** Text to open with; read once per mount, like the scope. */
+  initialQuery?: string
   /** the modal panel the results scroll in */
   panelRef: React.RefObject<HTMLDivElement | null>
 }) => {
   const { t } = useTranslation('main')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery ?? '')
   const [tabs, setTabs] = useState<number[] | null>(null)
   const [tag, setTag] = useState<ShipTagFilter>('all')
   const [sortKey, setSortKey] = useState<ShipSortKey>(1)
@@ -571,15 +572,10 @@ const GlobalSearchPanel = ({
   }, [highlightedIndex, mode, searchEquipsFor, shipResults])
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // The IME owns these keys while a candidate window is open, including the
-    // Escape that cancels it. 229 is the legacy signal Chromium still emits for
-    // the same state.
+    // The IME owns these keys while a candidate window is open. 229 is the legacy
+    // signal Chromium still emits for the same state. Escape is PanelModal's.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
 
-    if (e.key === 'Escape') {
-      onClose()
-      return
-    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (resultKeys.length === 0) return
       e.preventDefault()
@@ -884,12 +880,14 @@ export const GlobalSearch = () => {
   const { isOpen, open, close } = modal
   const [mode, setMode] = useState<SearchMode>('ship')
   // Keyed by an ever-increasing serial, bumped on every open: the panel
-  // remounts, so its query, category and slot start clean and the scope is read
-  // straight out of the request — no effect needed to reset any of it, and a
+  // remounts, so its category and slot start clean and the scope and query are
+  // read straight out of the request — no effect needed to reset any of it, and a
   // scoped session cannot leak into the next plain one.
-  const [scopeRequest, setScopeRequest] = useState<{ serial: number; scope?: EquipScope }>({
-    serial: 0,
-  })
+  const [request, setRequest] = useState<{
+    serial: number
+    scope?: EquipScope
+    query?: string
+  }>({ serial: 0 })
   const panelRef = useRef<HTMLDivElement>(null)
   const accelerator = useSelector(
     (state: RootState) => state.config?.poi?.shortcut?.search ?? 'CmdOrCtrl+F',
@@ -902,8 +900,8 @@ export const GlobalSearch = () => {
       // be rejected here rather than trusted — same guard changeMode applies to
       // the segmented control's own onValueChange.
       if (event.mode && isSearchMode(event.mode)) setMode(event.mode)
-      const scope = event.scope
-      setScopeRequest((prev) => ({ serial: prev.serial + 1, scope }))
+      const { scope, query } = event
+      setRequest((prev) => ({ serial: prev.serial + 1, scope, query }))
       open()
     },
     [open],
@@ -919,11 +917,11 @@ export const GlobalSearch = () => {
   return (
     <PanelModal modal={modal} className="global-search-backdrop" panelRef={panelRef}>
       <GlobalSearchPanel
-        key={scopeRequest.serial}
+        key={request.serial}
         mode={mode}
         setMode={setMode}
-        initialEquipScope={scopeRequest.scope}
-        onClose={close}
+        initialEquipScope={request.scope}
+        initialQuery={request.query}
         panelRef={panelRef}
       />
     </PanelModal>

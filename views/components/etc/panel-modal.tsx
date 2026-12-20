@@ -120,6 +120,13 @@ const CloseSlot = styled.div`
 
 export const MODAL_CLOSE_ROOM = '34px'
 
+/**
+ * Open modals, bottom to top. They stack in the order they were opened (each is
+ * appended to the panel area as it mounts), and Escape dismisses only the top one:
+ * a search opened from the quest detail returns to it.
+ */
+const openModals: symbol[] = []
+
 type Presence = 'closed' | 'open' | 'closing'
 
 export interface PanelModalState {
@@ -187,14 +194,19 @@ export const PanelModal = ({
 
   useEffect(() => {
     if (!isOpen) return
+    const self = Symbol('panel-modal')
+    openModals.push(self)
     const handleKeyDown = (e: KeyboardEvent) => {
       // An open IME candidate window consumes Escape itself; dismissing the
       // panel here would also throw away the text being composed.
       if (e.isComposing || e.keyCode === 229) return
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && openModals.at(-1) === self) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      openModals.splice(openModals.indexOf(self), 1)
+    }
   }, [isOpen, onClose])
 
   if (presence === 'closed') return null

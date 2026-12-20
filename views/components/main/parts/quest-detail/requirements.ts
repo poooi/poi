@@ -23,10 +23,22 @@ import { shipRemodelSources } from 'views/utils/selectors/base'
  * same fleet on four maps says so once.
  */
 
+/** A ship named in a line, which the player can look up in their roster. */
+export interface ShipPart {
+  text: string
+  /** the ship's own name, without the "or later" `text` may add */
+  ship: string
+}
+
+export type RequirementPart = string | ShipPart
+
 export interface RequirementLine {
   label: string
-  text: string
+  parts: RequirementPart[]
 }
+
+export const lineText = ({ parts }: RequirementLine): string =>
+  parts.map((part) => (typeof part === 'string' ? part : part.text)).join('')
 
 export interface SubgoalView {
   key: string
@@ -89,14 +101,22 @@ function classBaseShips($ships: Record<string, APIMstShip>): Map<number, string>
 function makeNamers(ctx: RequirementContext) {
   const { $ships, $shipTypes, $equips, $equipTypes, name, t } = ctx
 
-  const ship = (id: number): string => {
+  const ship = (id: number): RequirementPart => {
     const $ship = $ships?.[id]
     if (!$ship) return `#${id}`
     const shipName = name($ship.api_name)
     // an id names where a ship starts counting; a remodel stage counts its later forms too
-    return shipRemodelSources(id, $ships).length > 1
-      ? t('main:QuestReq_andLater', { name: shipName })
-      : shipName
+    const isRemodel = shipRemodelSources(id, $ships).length > 1
+    return {
+      text: isRemodel ? t('main:QuestReq_andLater', { name: shipName }) : shipName,
+      ship: shipName,
+    }
+  }
+
+  /** for the deprecated fields that name ships rather than give ids */
+  const shipNamed = (raw: number | string): RequirementPart => {
+    const shipName = name(String(raw))
+    return { text: shipName, ship: shipName }
   }
 
   const shipType = (id: number): string => {
@@ -119,20 +139,27 @@ function makeNamers(ctx: RequirementContext) {
     return raw ? name(raw) : `#${id}`
   }
 
-  return { ship, shipType, shipClass, equip, equipType, name }
+  return { ship, shipNamed, shipType, shipClass, equip, equipType, name }
 }
 
 type Namers = ReturnType<typeof makeNamers>
 
-const joinNames = (names: string[]): string => names.join(' / ')
+const joinParts = (groups: RequirementPart[][], separator: string): RequirementPart[] =>
+  groups.flatMap((group, i) => (i === 0 ? group : [separator, ...group]))
 
-function tupleText(
+const joinNames = (names: RequirementPart[]): RequirementPart[] =>
+  joinParts(
+    names.map((name) => [name]),
+    ' / ',
+  )
+
+function tupleParts(
   [members, count, ignoreFlagship]: ShipTuple,
-  nameOf: (member: number | string) => string,
+  nameOf: (member: number | string) => RequirementPart,
   t: RequirementContext['t'],
-): string {
-  const text = `${joinNames(members.map(nameOf))} ×${count}`
-  return ignoreFlagship ? `${text} ${t('main:QuestReq_escortsOnly')}` : text
+): RequirementPart[] {
+  const suffix = ignoreFlagship ? ` ${t('main:QuestReq_escortsOnly')}` : ''
+  return [...joinNames(members.map(nameOf)), ` ×${count}${suffix}`]
 }
 
 function subgoalLines(
@@ -141,8 +168,10 @@ function subgoalLines(
   t: RequirementContext['t'],
 ): RequirementLine[] {
   const lines: RequirementLine[] = []
-  const add = (labelKey: string, text: string) => lines.push({ label: t(labelKey), text })
-  const byId = (fn: (id: number) => string) => (member: number | string) => fn(Number(member))
+  const add = (labelKey: string, parts: RequirementPart[]) =>
+    lines.push({ label: t(labelKey), parts })
+  const byId = (fn: (id: number) => RequirementPart) => (member: number | string) =>
+    fn(Number(member))
   const asIs = (member: number | string) => namers.name(String(member))
 
   // one map is already in the description ("5-4 S"); several are not
@@ -153,7 +182,8 @@ function subgoalLines(
   // flagship
   if (subgoal.flagshipId)
     add('main:QuestReq_flagship', joinNames(subgoal.flagshipId.map(namers.ship)))
-  if (subgoal.flagship) add('main:QuestReq_flagship', joinNames(subgoal.flagship.map(asIs)))
+  if (subgoal.flagship)
+    add('main:QuestReq_flagship', joinNames(subgoal.flagship.map(namers.shipNamed)))
   if (subgoal.flagshiptype) {
     add('main:QuestReq_flagship', joinNames(subgoal.flagshiptype.map(namers.shipType)))
   }
@@ -165,25 +195,29 @@ function subgoalLines(
   if (subgoal.secondshipId) {
     add('main:QuestReq_secondShip', joinNames(subgoal.secondshipId.map(namers.ship)))
   }
-  if (subgoal.secondship) add('main:QuestReq_secondShip', joinNames(subgoal.secondship.map(asIs)))
+  if (subgoal.secondship)
+    add('main:QuestReq_secondShip', joinNames(subgoal.secondship.map(namers.shipNamed)))
   if (subgoal.secondshipclass) {
     add('main:QuestReq_secondShip', joinNames(subgoal.secondshipclass.map(namers.shipClass)))
   }
 
   // escorts: these two lists are OR-ed — any one entry is enough
-  const anyOf = (tuples: ShipTuple[], nameOf: (member: number | string) => string) => {
+  const anyOf = (tuples: ShipTuple[], nameOf: (member: number | string) => RequirementPart) => {
     if (tuples.length === 0) return
     add(
       'main:QuestReq_escorts',
-      tuples.map((tuple) => tupleText(tuple, nameOf, t)).join(t('main:QuestReq_or')),
+      joinParts(
+        tuples.map((tuple) => tupleParts(tuple, nameOf, t)),
+        t('main:QuestReq_or'),
+      ),
     )
   }
   anyOf(subgoal.escortshipId ?? [], byId(namers.ship))
-  anyOf(subgoal.escortship ?? [], asIs)
+  anyOf(subgoal.escortship ?? [], namers.shipNamed)
 
   // ...while every entry of these must hold, so each gets its own line
-  const allOf = (tuples: ShipTuple[], nameOf: (member: number | string) => string) =>
-    tuples.forEach((tuple) => add('main:QuestReq_escorts', tupleText(tuple, nameOf, t)))
+  const allOf = (tuples: ShipTuple[], nameOf: (member: number | string) => RequirementPart) =>
+    tuples.forEach((tuple) => add('main:QuestReq_escorts', tupleParts(tuple, nameOf, t)))
   allOf(subgoal.escortshipIdAll ?? [], byId(namers.ship))
   allOf(subgoal.escortshiptype ?? [], byId(namers.shipType))
   allOf(subgoal.escortshipclass ?? [], byId(namers.shipClass))
@@ -192,10 +226,9 @@ function subgoalLines(
     add('main:QuestReq_banned', joinNames(subgoal.banshiptype.map(namers.shipType)))
   }
   if (subgoal.fleetlimit) {
-    lines.push({
-      label: t('main:QuestReq_fleetSize'),
-      text: t('main:QuestReq_fleetSizeText', { count: subgoal.fleetlimit }),
-    })
+    add('main:QuestReq_fleetSize', [
+      t('main:QuestReq_fleetSizeText', { count: subgoal.fleetlimit }),
+    ])
   }
 
   // what the event itself must involve
@@ -207,10 +240,10 @@ function subgoalLines(
     add('main:QuestReq_equipment', joinNames(subgoal.slotitemType2.map(namers.equipType)))
   }
   if (subgoal.materialShipType) {
-    add(
-      'main:QuestReq_material',
-      `${joinNames(subgoal.materialShipType.map(namers.shipType))} ×${subgoal.materialShipMinCount ?? 3}`,
-    )
+    add('main:QuestReq_material', [
+      ...joinNames(subgoal.materialShipType.map(namers.shipType)),
+      ` ×${subgoal.materialShipMinCount ?? 3}`,
+    ])
   }
   return lines
 }
@@ -228,7 +261,7 @@ const subrecordOf = (record: QuestRecord | undefined, key: string): SubgoalRecor
   return isSubrecord(value) ? value : undefined
 }
 
-const lineId = (line: RequirementLine) => `${line.label}\u0000${line.text}`
+const lineId = (line: RequirementLine) => `${line.label}\u0000${lineText(line)}`
 
 export function buildQuestRequirements(
   goal: QuestGoal | undefined,

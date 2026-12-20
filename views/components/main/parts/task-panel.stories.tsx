@@ -4,6 +4,7 @@ import type { QuestGoalTable, QuestRecord } from 'views/redux/info/quests'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
+import { GlobalSearch } from 'views/components/etc/global-search'
 import i18next from 'views/env-parts/i18next'
 
 import { createMockQuest } from '../../../../.storybook/fixtures/builders'
@@ -465,12 +466,9 @@ export const OpenQuestDetail = {
     expect(body.getByText(i18next.t('main:QuestReq_requirements'))).toBeVisible()
     expect(body.getByText(name('秋月改'))).toBeVisible()
     // escortshipId entries are OR-ed onto one line
-    expect(
-      body.getByText(
-        `${name('吹雪改二')} ×1${i18next.t('main:QuestReq_or')}${name('皐月改二')} ×2`,
-        { normalizer: (text) => text },
-      ),
-    ).toBeVisible()
+    expect(dialog).toHaveTextContent(
+      `${name('吹雪改二')} ×1${i18next.t('main:QuestReq_or')}${name('皐月改二')} ×2`,
+    )
     expect(body.getByText(`${i18next.t('main:QuestReq_progress')} 1 / 2`)).toBeVisible()
 
     const subgoals = dialog.querySelectorAll('.quest-subgoal')
@@ -478,12 +476,26 @@ export const OpenQuestDetail = {
     // the condition only 5-4 has stays on its row
     expect(subgoals[0]).not.toHaveTextContent(name('駆逐艦'))
     expect(subgoals[1]).toHaveTextContent(`${name('駆逐艦')} ×2`)
+
+    // a ship name looks the ship up, on top of the dialog
+    const getSearch = () => canvasElement.querySelector<HTMLElement>('.global-search-backdrop')
+    await userEvent.click(body.getByRole('button', { name: name('秋月改') }))
+    await waitFor(() => expect(getSearch()?.querySelector('input')).toHaveValue(name('秋月改')))
+    await waitFor(() => expect(getSearch()).toBeVisible())
+    const box = dialog.getBoundingClientRect()
+    const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    expect(getSearch()?.contains(onTop)).toBe(true)
+    // Escape dismisses the search alone
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(getSearch()).toBeNull())
+    expect(dialog).toBeVisible()
   },
   render: (args) => (
     <AppArea id="poi-app-area">
       <Frame>
         <TaskPanel {...args} />
       </Frame>
+      <GlobalSearch />
     </AppArea>
   ),
 } satisfies Story
