@@ -4,7 +4,13 @@ import masterData from 'views/utils/__tests__/fixtures/api_start2.json'
 import { indexify } from 'views/utils/tools'
 import { describe, expect, it } from 'vitest'
 
-import { buildQuestRequirements, questPeriod, type RequirementContext } from '../requirements'
+import {
+  buildQuestRequirements,
+  lineText,
+  questPeriod,
+  type RequirementContext,
+  type RequirementLine,
+} from '../requirements'
 
 // copied from assets/data/fcd/questgoal.json
 const shipEntry = (ids: number[], count: number): [number[], number] => [ids, count]
@@ -78,11 +84,29 @@ const ctx: RequirementContext = {
   t,
 }
 
+const flat = (lines: RequirementLine[]) =>
+  lines.map((line) => ({ label: line.label, text: lineText(line) }))
+
 describe('buildQuestRequirements', () => {
+  it('marks ships, and only ships, as ones to look up', () => {
+    const { shared } = buildQuestRequirements(goals[903], undefined, ctx)
+    // the lookup name leaves out the "or later"
+    expect(shared[0].parts).toEqual([{ text: 'andLater(夕張改二)', ship: '夕張改二' }])
+    expect(shared[1].parts.slice(0, 5)).toEqual([
+      { text: 'andLater(由良改二)', ship: '由良改二' },
+      ' ×1',
+      ' | ',
+      { text: '睦月', ship: '睦月' },
+      ' / ',
+    ])
+    const types = buildQuestRequirements(goals[206], undefined, ctx).shared
+    expect(types.flatMap((line) => line.parts).every((part) => typeof part === 'string')).toBe(true)
+  })
+
   it('hoists the fleet every subgoal shares and names ships by remodel stage', () => {
     // 903: 夕張改二 flagship, and 由良改二 ×1 *or* two 睦月型 — on four maps
     const view = buildQuestRequirements(goals[903], undefined, ctx)
-    expect(view.shared).toEqual([
+    expect(flat(view.shared)).toEqual([
       { label: 'flagship', text: 'andLater(夕張改二)' },
       {
         label: 'escorts',
@@ -100,7 +124,7 @@ describe('buildQuestRequirements', () => {
   it('gives every AND-ed escort entry its own line', () => {
     // B12: all four of 第六駆逐隊, and no more than four ships
     const view = buildQuestRequirements(goals[222], undefined, ctx)
-    expect(view.shared).toEqual([
+    expect(flat(view.shared)).toEqual([
       { label: 'escorts', text: '暁 ×1' },
       { label: 'escorts', text: '響 ×1' },
       { label: 'escorts', text: '雷 ×1' },
@@ -111,7 +135,7 @@ describe('buildQuestRequirements', () => {
 
   it('names ship types and classes', () => {
     // B6: light cruiser flagship with two destroyers
-    expect(buildQuestRequirements(goals[206], undefined, ctx).shared).toEqual([
+    expect(flat(buildQuestRequirements(goals[206], undefined, ctx).shared)).toEqual([
       { label: 'flagship', text: '軽巡洋艦' },
       { label: 'escorts', text: '駆逐艦 ×2' },
     ])
@@ -120,7 +144,9 @@ describe('buildQuestRequirements', () => {
       undefined,
       ctx,
     )
-    expect(classes.shared).toEqual([{ label: 'escorts', text: 'class(吹雪) / class(睦月) ×2' }])
+    expect(flat(classes.shared)).toEqual([
+      { label: 'escorts', text: 'class(吹雪) / class(睦月) ×2' },
+    ])
   })
 
   it('keeps conditions that differ between subgoals on their own row', () => {
@@ -132,8 +158,8 @@ describe('buildQuestRequirements', () => {
       undefined,
       ctx,
     )
-    expect(view.shared).toEqual([])
-    expect(view.subgoals.map((s) => s.conditions)).toEqual([
+    expect(flat(view.shared)).toEqual([])
+    expect(view.subgoals.map((s) => flat(s.conditions))).toEqual([
       [{ label: 'equipment', text: '中口径主砲' }],
       [{ label: 'equipment', text: '九六式艦戦' }],
     ])
@@ -159,7 +185,8 @@ describe('buildQuestRequirements', () => {
 
   it('falls back to the id when master data is missing', () => {
     const view = buildQuestRequirements(goals[903], undefined, { name: (raw) => raw, t })
-    expect(view.shared[0]).toEqual({ label: 'flagship', text: '#622' })
+    // nothing to look up without a name
+    expect(view.shared[0]).toEqual({ label: 'flagship', parts: ['#622'] })
   })
 })
 

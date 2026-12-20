@@ -32,6 +32,8 @@ export interface SearchOpenEvent {
   mode?: SearchMode
   /** Opens the equipment list already scoped to a ship. */
   scope?: EquipScope
+  /** Text to open the search box with. */
+  query?: string
 }
 
 /**
@@ -41,6 +43,10 @@ export interface SearchOpenEvent {
 export const searchEventEmitter = new EventEmitter<SearchOpenEvent>()
 
 export const openGlobalSearch = (mode?: SearchMode) => searchEventEmitter.emit({ mode })
+
+/** Looks a ship up in the roster by name; any form `matchesName` accepts will do. */
+export const openShipSearch = (name: string) =>
+  searchEventEmitter.emit({ mode: 'ship', query: name })
 
 /** Entry point for the ship tiles' right-click menu. */
 export const openEquipSearchForShip = (scope: EquipScope) =>

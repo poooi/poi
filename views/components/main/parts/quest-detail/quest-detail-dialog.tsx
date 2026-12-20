@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { css, styled } from 'styled-components'
 import { FleetMark } from 'views/components/etc/fleet-mark'
+import { openShipSearch } from 'views/components/etc/global-search/event'
 import {
   MODAL_CLOSE_ROOM,
   PanelModal,
@@ -116,6 +117,21 @@ const Fleets = styled.dd`
   }
 `
 
+const ShipLink = styled.button`
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline dotted rgb(128 128 128 / 0.8);
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`
+
 const RequirementLines = ({
   lines,
   compact,
@@ -127,10 +143,21 @@ const RequirementLines = ({
   children?: React.ReactNode
 }) => (
   <Lines $compact={compact}>
-    {lines.map(({ label, text }, i) => (
+    {lines.map(({ label, parts }, i) => (
       <React.Fragment key={i}>
         <dt>{label}</dt>
-        <dd>{text}</dd>
+        <dd>
+          {parts.map((part, j) =>
+            typeof part === 'string' ? (
+              part
+            ) : (
+              // opens over this dialog, which stays up underneath
+              <ShipLink key={j} type="button" onClick={() => openShipSearch(part.ship)}>
+                {part.text}
+              </ShipLink>
+            ),
+          )}
+        </dd>
       </React.Fragment>
     ))}
     {children}
