@@ -1332,3 +1332,35 @@
     ]
     required: 1
     init: 0
+1054: #改装駆逐艦「時津風改二」、前線展開せよ！ (B219) 2026-12-18 実装
+  fuzzy: true
+  "battle_boss_win_rank_s@14":
+    maparea: [14]
+    flagshipId: [980] #時津風改二
+    secondshipId: [951, 656] #天津風改二/雪風改二
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@25":
+    maparea: [25]
+    flagshipId: [980] #時津風改二
+    secondshipId: [951, 656] #天津風改二/雪風改二
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@53":
+    maparea: [53]
+    flagshipId: [980] #時津風改二
+    secondshipId: [951, 656] #天津風改二/雪風改二
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@54":
+    maparea: [54]
+    flagshipId: [980] #時津風改二
+    secondshipId: [951, 656] #天津風改二/雪風改二
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@74":
+    maparea: [74]
+    flagshipId: [980] #時津風改二
+    secondshipId: [951, 656] #天津風改二/雪風改二
+    required: 1
+    init: 0

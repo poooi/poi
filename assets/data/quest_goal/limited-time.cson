@@ -8,15 +8,11 @@
 # deleted, because the game reuses limited-time ids for later campaigns and a
 # stale entry would then track the wrong quest. Each entry records when it was
 # implemented; check it against the latest maintenance notes before a release.
-# Verified live as of the 2026-11-24 update (wikiwiki 任務/期間限定2, 新着任務):
-# 381 (秋月型演習任務2026, from 2026-11-11) and 369 (鎮守府秋刀魚祭り2026, from
-# 2026-11-24), neither with an end date yet. 386 (秋刀魚祭り準備演習) was seen live
-# in a questlist capture on 2026-12-16; its period is unconfirmed.
-# Removed, their period having ended 2026-11-11: 382 (第三十一戦隊) and the
-# Halloween 2026 batch (359, 984–987, 1002, 1038–1040, 1119).
-#
-# Not tracked: the 秋刀魚漁 quests 866–868 and 1110 (saury catches and preparation —
-# no event carries them).
+# As of the 2026-12-18 update: the Xmas 2026 batch (962-965) is live, with no end
+# date yet. 381 (秋月型演習任務2026, from 2026-11-11) was last seen in a questlist
+# capture on 2026-12-15; whether its period has ended is unconfirmed.
+# Removed, their period having ended 2026-12-18 with 鎮守府秋刀魚祭り2026: 369 and 386.
+# The Xmas conditions come from KC3Kai kc3-translations.
 ###
 381: #【期間限定任務】秋月型演習任務2026 2026-11-11 実装
   type: 2
@@ -29,25 +25,91 @@
     ]
     required: 3
     init: 0
-369: #【鎮守府秋刀魚祭り】秋刀魚塩焼き演習！ 2026-11-24 実装
-  type: 2
-  resetInterval: 1
-  "practice_win_a":
-    # 第七駆逐隊と指定艦から4隻以上、A勝利以上を同日中に4回。時雨は改二以降（改三含む）、夕立は改二のみ
+962: #【Xmas限定】Xmas健康偵察隊、抜錨です！ 2026-12-18 実装
+  fuzzy: true
+  "battle_boss_win_rank_a@12":
+    maparea: [12]
     escortshipId: [
-      [[93, 15, 94, 16, 144, 145, 421, 423, 14, 167, 74, 995, 944, 1055, 1053, 962], 4] #朧/曙/漣/潮/夕立改二/時雨改二/秋月/初月/敷波/磯風/祥鳳/大泊/平安丸/Béarn/Vautour/Mogador
+      [[455, 17, 456, 190, 16, 15, 133, 528, 484, 451, 944, 1065, 634, 635, 48, 480], 4] #萩風/陽炎/親潮/初風/潮/曙/夕雲/早波/浜波/瑞穂/平安丸/日枝丸/迅鯨/長鯨/霰/狭霧
     ]
     required: 4
     init: 0
-386: #【期間限定任務】秋刀魚祭り準備演習！ seen live 2026-12-16
-  type: 2
-  resetInterval: 1
-  "practice_win_s":
-    # 指定艦を旗艦に、指定艦計4隻以上（旗艦含む）、S勝利を同日中に3回。夕立は改二のみ
-    # Read from the in-game text; not yet checked against wikiwiki.
-    flagshipId: [1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15]
+  "battle_boss_win_rank_a@13":
+    maparea: [13]
     escortshipId: [
-      [[1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15], 4] #しまね丸/熊野丸/山汐丸/Béarn/狭霧/天霧/村雨/夕立改二/敷波/大潮/曙
+      [[455, 17, 456, 190, 16, 15, 133, 528, 484, 451, 944, 1065, 634, 635, 48, 480], 4] #萩風/陽炎/親潮/初風/潮/曙/夕雲/早波/浜波/瑞穂/平安丸/日枝丸/迅鯨/長鯨/霰/狭霧
+    ]
+    required: 4
+    init: 0
+963: #【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！ 2026-12-18 実装
+  fuzzy: true
+  "battle_boss_win_rank_s@22":
+    maparea: [22]
+    flagshipId: [124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574]
+    escortshipId: [
+      [[124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574], 2] #鈴谷/熊野/衣笠/那珂/球磨/酒匂/矢矧改二/利根改二/筑摩改二/Sheffield/Atlanta/Gotland 旗艦含む
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_s@23":
+    maparea: [23]
+    flagshipId: [124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574]
+    escortshipId: [
+      [[124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574], 2] #鈴谷/熊野/衣笠/那珂/球磨/酒匂/矢矧改二/利根改二/筑摩改二/Sheffield/Atlanta/Gotland 旗艦含む
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_s@24":
+    maparea: [24]
+    flagshipId: [124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574]
+    escortshipId: [
+      [[124, 125, 123, 56, 99, 140, 663, 188, 189, 514, 597, 574], 2] #鈴谷/熊野/衣笠/那珂/球磨/酒匂/矢矧改二/利根改二/筑摩改二/Sheffield/Atlanta/Gotland 旗艦含む
+    ]
+    required: 2
+    init: 0
+964: #【拡張作戦】Xmas哨戒隊、警戒を厳に！ 2026-12-18 実装
+  fuzzy: true
+  "battle_boss_win_rank_s@15":
+    maparea: [15]
+    # extend when new 丁型海防艦 are added
+    flagshipId: [998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898]
+    escortshipId: [
+      [[998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898], 2] #Norge/Eidsvold/Vautour/平戸/福江/佐渡/択捉/朝雲/山雲/野埼/第四号/第三〇号/第二十二号 旗艦含む
     ]
     required: 3
+    init: 0
+  "battle_boss_win_rank_s@21":
+    maparea: [21]
+    # extend when new 丁型海防艦 are added
+    flagshipId: [998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898]
+    escortshipId: [
+      [[998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898], 2] #Norge/Eidsvold/Vautour/平戸/福江/佐渡/択捉/朝雲/山雲/野埼/第四号/第三〇号/第二十二号 旗艦含む
+    ]
+    required: 3
+    init: 0
+965: #【拡張作戦】Xmas機動部隊、縦横無尽！ 2026-12-18 実装
+  fuzzy: true
+  "battle_boss_win_rank_s@25":
+    maparea: [25]
+    flagshipId: [1055, 931, 925, 110, 111, 491, 562]
+    escortshipId: [
+      [[1055, 931, 925, 110, 111, 491, 562], 3] #Béarn/Ranger/Langley/翔鶴/瑞鶴/Commandant Teste/Johnston 旗艦含む
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_s@35":
+    maparea: [35]
+    flagshipId: [1055, 931, 925, 110, 111, 491, 562]
+    escortshipId: [
+      [[1055, 931, 925, 110, 111, 491, 562], 3] #Béarn/Ranger/Langley/翔鶴/瑞鶴/Commandant Teste/Johnston 旗艦含む
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_s@45":
+    maparea: [45]
+    flagshipId: [1055, 931, 925, 110, 111, 491, 562]
+    escortshipId: [
+      [[1055, 931, 925, 110, 111, 491, 562], 3] #Béarn/Ranger/Langley/翔鶴/瑞鶴/Commandant Teste/Johnston 旗艦含む
+    ]
+    required: 2
     init: 0

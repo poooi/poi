@@ -16,6 +16,12 @@
   "practice_win":
     required: 8
     init: 0
+314: # 冬季大演習 冬の一日中に「演習」で8回以上「勝利」をおさめ、艦隊のさらなる練度に努めよ！
+  # 季節任務。扱いは 313 と同じ
+  resetInterval: 1
+  "practice_win":
+    required: 8
+    init: 0
 1052: #改装多目的搭載母艦「北上改三」、出撃ッ！ 2026-09-10 実装
   fuzzy: true
   "battle_boss_win_rank_s@13":
