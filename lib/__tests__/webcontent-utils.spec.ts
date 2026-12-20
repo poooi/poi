@@ -41,7 +41,7 @@ vi.mock('../config', () => ({
   },
 }))
 
-import { stopNavigateAndHandleNewWindow } from '../webcontent-utils'
+import { handleWebviewPreloadHack, stopNavigateAndHandleNewWindow } from '../webcontent-utils'
 
 describe('stopNavigateAndHandleNewWindow', () => {
   it('opens the kangame portal with background throttling disabled', () => {
@@ -63,5 +63,43 @@ describe('stopNavigateAndHandleNewWindow', () => {
     const webPreferences = decision.overrideBrowserWindowOptions?.webPreferences
     expect(webPreferences?.backgroundThrottling).toBe(false)
     expect(Object.keys(webPreferences ?? {}).filter((key) => key !== key.trim())).toEqual([])
+  })
+
+  // Electron 45+ drops the opener link when the child's sandbox state differs from its opener's
+  it.each(['plugin[gpuinfo]', 'plugin[kangame]', 'plugin[some-plugin]'])(
+    'keeps %s in the unsandboxed opener process',
+    (frameName) => {
+      stopNavigateAndHandleNewWindow(mocks.contents.id)
+      const decision = mocks.setWindowOpenHandler.mock.lastCall?.[0]({
+        url: 'file:///index-plugin.html',
+        frameName,
+        features: '',
+        disposition: 'new-window',
+        referrer: { policy: 'default', url: '' },
+      })
+
+      expect(decision?.action).toBe('allow')
+      expect(decision?.overrideBrowserWindowOptions?.webPreferences?.sandbox).toBe(false)
+    },
+  )
+})
+
+describe('handleWebviewPreloadHack', () => {
+  it('keeps about:blank game popups in the unsandboxed opener process', () => {
+    handleWebviewPreloadHack(mocks.contents.id)
+    const onAttach = mocks.contents.addListener.mock.calls.find(
+      ([event]) => event === 'did-attach-webview',
+    )?.[1]
+    onAttach({}, mocks.contents)
+    const decision = mocks.setWindowOpenHandler.mock.lastCall?.[0]({
+      url: 'about:blank',
+      frameName: '',
+      features: '',
+      disposition: 'new-window',
+      referrer: { policy: 'default', url: '' },
+    })
+
+    expect(decision?.action).toBe('allow')
+    expect(decision?.overrideBrowserWindowOptions?.webPreferences?.sandbox).toBe(false)
   })
 })

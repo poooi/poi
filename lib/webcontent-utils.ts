@@ -101,7 +101,12 @@ function handleGuestPopups(wc: WebContents) {
       openGuestPopupDetached(url, features)
       return { action: 'deny' }
     }
-    return { action: 'allow' }
+    // Since Electron 45 a popup only keeps its opener when its sandbox state matches the
+    // opener's process, and the game webview runs with `sandbox=no`.
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: { webPreferences: { sandbox: false } },
+    }
   })
 
   // Popups still created by Chromium (the non-http case above).
@@ -203,6 +208,8 @@ export function stopNavigateAndHandleNewWindow(id: number) {
           center: true,
           autoHideMenuBar: true,
           webPreferences: {
+            // must match the unsandboxed opener, or window.open() returns null (Electron 45+)
+            sandbox: false,
             webviewTag: true,
           },
         },
