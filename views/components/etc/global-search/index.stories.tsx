@@ -170,6 +170,14 @@ export const SearchShipByName = {
       expect(canvas.getByText(shownCount(1))).toBeVisible()
     })
 
+    // Korean names are matched the same way, whatever poi displays.
+    await withShipNames('ko-KR', { 夕張改二特: '유바리 개2 특' }, async () => {
+      await userEvent.clear(input)
+      await userEvent.type(input, '유바리')
+      expect(await canvas.findByText(resourceName('夕張改二特'))).toBeVisible()
+      expect(canvas.getByText(shownCount(1))).toBeVisible()
+    })
+
     // End on a lookup that does not depend on the seeded translator bundle, so
     // the story's resting state remains meaningful when opened on its own.
     await userEvent.clear(input)
