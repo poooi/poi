@@ -116,15 +116,15 @@ const translateNameIn = (lng: string, name: string | undefined): string =>
   name ? i18next.t(`resources:${name}`, { lng, keySeparator: 'chiba' }) : ''
 
 /**
- * Ship names are also matched in Chinese and Korean whatever poi displays, so
- * 武藏, 塔什干 and 무사시 find 武蔵 and Ташкент: the translator plugin ships those
- * bundles alongside English, and loads every locale's file into the namespace.
+ * Names are also matched in English, Chinese and Korean whatever poi displays,
+ * so 武藏, 塔什干 and 무사시 find 武蔵 and Ташкент: the translator plugin ships those
+ * bundles, and loads every locale's file into the namespace.
  */
-const SHIP_NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW', 'ko-KR']
+const NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW', 'ko-KR']
 
-const shipNameTranslations = (name: string): string[] => [
+const nameTranslations = (name: string | undefined): string[] => [
   translateName(name),
-  ...SHIP_NAME_LOCALES.map((lng) => translateNameIn(lng, name)),
+  ...NAME_LOCALES.map((lng) => translateNameIn(lng, name)),
 ]
 
 /**
@@ -150,12 +150,12 @@ const matchesQuery = (query: string, ...candidates: (string | undefined)[]): boo
 }
 
 /**
- * Equipment lookup: the raw name, the display translation and the English name.
- * Ships have their own matcher in `./ship-match`, which also covers readings,
- * Chinese names and other forms of the same ship.
+ * Equipment lookup: the raw name and its translations.
+ * Ships have their own matcher in `./ship-match`, which also covers readings
+ * and other forms of the same ship.
  */
 const matchesName = (query: string, name: string | undefined): boolean =>
-  matchesQuery(query, name, translateName(name), translateNameIn('en-US', name))
+  matchesQuery(query, name, ...nameTranslations(name))
 
 const PositionTag = ({ position }: { position: SelectorPosition | undefined }) => {
   const { t } = useTranslation('main')
@@ -435,7 +435,7 @@ const GlobalSearchPanel = ({
     }
   }, [])
   const shipSearchKeys = useMemo(
-    () => createShipSearchIndex(constState.$ships, shipNameTranslations),
+    () => createShipSearchIndex(constState.$ships, nameTranslations),
     // translationsVersion is not read here, but a new one means new names.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [constState.$ships, translationsVersion],

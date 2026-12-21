@@ -217,6 +217,16 @@ export const SearchEquipByName = {
     // claiming it is in stock.
     expect(canvas.getByText(resourceName('赤城改二'))).toBeVisible()
     expect(canvas.queryByText(i18next.t('main:In stock'))).toBeNull()
+
+    // Equipment is matched in the translator's other languages too, as ships are.
+    await withShipNames('zh-CN', { '天山一二型(村田隊)': '天山12型(村田队)' }, async () => {
+      await userEvent.clear(input)
+      await userEvent.type(input, '村田队')
+      expect(
+        await canvas.findByText(resourceName('天山一二型(村田隊)'), { exact: false }),
+      ).toBeVisible()
+      expect(canvas.getByText(shownCount(1))).toBeVisible()
+    })
   },
   render: () => (
     <Frame>
@@ -414,8 +424,6 @@ export const ScopedEquipmentSearch = {
 
 const installTranslatorHint = () =>
   i18next.t('main:Install the Translator plugin to search by English, Chinese or Korean names')
-const enableTranslatorHint = () =>
-  i18next.t('main:Enable the Translator plugin to search by English, Chinese or Korean names')
 
 const translatorPortState = (enabled: boolean) =>
   createPresetPortState({
@@ -483,25 +491,12 @@ export const TranslatorHintDismiss = {
   ),
 } satisfies Story
 
-/** An installed but disabled translator gets an "enable" hint instead. */
-export const TranslatorHintDisabledPlugin = {
+/**
+ * An installed translator shows no hint, even switched off: poi loads its name
+ * files either way, so search already has the translations.
+ */
+export const TranslatorHintHiddenWhenInstalled = {
   parameters: { portState: translatorPortState(false) },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await openSearch(canvasElement, 'ship')
-    expect(canvas.getByText(enableTranslatorHint())).toBeVisible()
-    expect(canvas.queryByText(installTranslatorHint())).toBeNull()
-  },
-  render: () => (
-    <Frame>
-      <GlobalSearch />
-    </Frame>
-  ),
-} satisfies Story
-
-/** Once the translator is on, the search shows no hint at all. */
-export const TranslatorHintHiddenWhenEnabled = {
-  parameters: { portState: translatorPortState(true) },
   play: async ({ canvasElement }) => {
     await openSearch(canvasElement, 'ship')
     expect(canvasElement.querySelector('.global-search-translator-hint')).toBeNull()
