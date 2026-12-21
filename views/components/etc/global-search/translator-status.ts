@@ -15,6 +15,9 @@ export const translatorStatus = (
 ): TranslatorStatus => {
   const plugin = plugins?.find((p) => p.packageName === TRANSLATOR_PACKAGE)
   if (!plugin || plugin.state === 'not-installed') return 'install'
+  // A failed load is stored disabled, so the state has to rule first: the
+  // plugins page locks the switch of a broken or incompatible plugin.
+  if (plugin.state === 'broken' || plugin.state === 'incompatible') return 'ready'
   if (!plugin.enabled) return 'enable'
   return 'ready'
 }
