@@ -334,6 +334,10 @@ export const PoiMapReminder = () => {
           pinned: !!mapData && pinminimap,
         })}
         disabled={!mapData}
+        // Pinned, this stays open for the whole sortie; Blueprint's default focus trap would
+        // then pull focus back from every input and select in the window until port.
+        autoFocus={false}
+        enforceFocus={false}
         middleware={{
           offset: {
             mainAxis: 12,
