@@ -533,6 +533,9 @@ export const ScopedShipSearch = {
 
     await userEvent.type(input, '岩本')
     const [firstName] = await canvas.findAllByText(resourceName(fighter), { exact: false })
+    // The level shown on the row goes into the scope bar too.
+    const level = firstName?.textContent?.match(/★\+\d+/)?.[0]
+    expect(level).toBeDefined()
     const row = firstName?.parentElement
     const searchShips = row?.querySelector('button')
     expect(searchShips).toBeInstanceOf(HTMLElement)
@@ -540,7 +543,11 @@ export const ScopedShipSearch = {
     await userEvent.click(searchShips)
 
     // Only the carrier in the fixture roster takes a carrier fighter.
-    await waitFor(() => expect(canvas.getByText(scopeText())).toBeVisible())
+    await waitFor(() =>
+      expect(canvas.getByText(scopeText(), { exact: false }).textContent).toBe(
+        `${scopeText()} ${level}`,
+      ),
+    )
     expect(
       canvas.getByRole('radio', { name: i18next.t('main:Ships') }).getAttribute('aria-checked'),
     ).toBe('true')
@@ -556,7 +563,7 @@ export const ScopedShipSearch = {
     // Clearing the scope brings the whole roster back.
     await userEvent.click(canvas.getByRole('button', { name: i18next.t('main:Clear') }))
     expect(await canvas.findByText(resourceName('大和改二'))).toBeVisible()
-    expect(canvas.queryByText(scopeText())).toBeNull()
+    expect(canvas.queryByText(scopeText(), { exact: false })).toBeNull()
 
     // Enter on a highlighted equipment row runs the same search.
     await userEvent.click(canvas.getByRole('radio', { name: i18next.t('main:Equip') }))
@@ -565,7 +572,7 @@ export const ScopedShipSearch = {
     await userEvent.keyboard('{ArrowDown}')
     await waitFor(() => expect(getActiveResult(canvasElement)).toBeInstanceOf(HTMLElement))
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(canvas.getByText(scopeText())).toBeVisible())
+    await waitFor(() => expect(canvas.getByText(scopeText(), { exact: false })).toBeVisible())
     expect(canvas.getByText(resourceName('赤城改二'))).toBeVisible()
   },
   render: () => (

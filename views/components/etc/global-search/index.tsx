@@ -649,9 +649,10 @@ const GlobalSearchPanel = ({
     setActiveKey(null)
     setShipScope(entry)
     setShipScopeSlot('any')
-    // Every ship type that could carry it should be listed, so start from all
-    // tabs; the scene and sort are the user's and stay as they were.
+    // Every ship that could carry it should be listed, so start from all tabs
+    // and no event tag filter; the scene and sort are the user's and stay.
     setTabs(null)
+    setTag('all')
     setQuery('')
     setMode('ship')
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -886,6 +887,8 @@ const GlobalSearchPanel = ({
             {t('main:Ships that can equip {{name}}', {
               name: translateName(shipScope.$equip.api_name) || shipScope.$equip.api_name,
             })}
+            {/* Ex-slot eligibility can depend on the level, so name the copy. */}
+            {(shipScope.equip.api_level ?? 0) > 0 && ` ★+${shipScope.equip.api_level}`}
           </span>
           <SegmentedControl
             value={shipScopeSlot}
