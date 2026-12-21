@@ -116,6 +116,7 @@
   "Tagged": "출격 태그 있음",
   "Untagged": "출격 태그 없음",
   "Search by name or romaji": "이름・로마자로 검색",
+  "Search by name, reading or romaji": "이름・읽기・로마자로 검색",
   "Search equipment for this ship": "이 함선의 장비 검색",
   "Other form of {{name}}": "{{name}}의 다른 형태",
   "Equippable by {{name}}": "{{name}} 장착 가능",

@@ -115,11 +115,11 @@ const translateNameIn = (lng: string, name: string | undefined): string =>
   name ? i18next.t(`resources:${name}`, { lng, keySeparator: 'chiba' }) : ''
 
 /**
- * Ship names are also matched in Chinese whatever poi displays, so 武藏 and
- * 塔什干 find 武蔵 and Ташкент: the translator plugin ships both Chinese bundles
- * alongside English, and loads every locale's file into the namespace.
+ * Ship names are also matched in Chinese and Korean whatever poi displays, so
+ * 武藏, 塔什干 and 무사시 find 武蔵 and Ташкент: the translator plugin ships those
+ * bundles alongside English, and loads every locale's file into the namespace.
  */
-const SHIP_NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW']
+const SHIP_NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW', 'ko-KR']
 
 const shipNameTranslations = (name: string): string[] => [
   translateName(name),
@@ -665,7 +665,11 @@ const GlobalSearchPanel = ({
             inputRef={inputRef}
             fill
             leftIcon="search"
-            placeholder={t('main:Search by name or romaji')}
+            placeholder={
+              mode === 'ship'
+                ? t('main:Search by name, reading or romaji')
+                : t('main:Search by name or romaji')
+            }
             value={query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}

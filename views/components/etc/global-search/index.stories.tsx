@@ -24,7 +24,7 @@ const resourceName = (name: string) => i18next.t(`resources:${name}`, { keySepar
 /** How many rows the active roster says it is showing. */
 const shownCount = (count: number) => i18next.t('main:{{count}} shown', { count })
 
-const searchInputPlaceholder = () => i18next.t('main:Search by name or romaji')
+const searchInputPlaceholder = () => i18next.t('main:Search by name, reading or romaji')
 
 /**
  * Runs `run` with one of the translator plugin's ship-name bundles installed.
