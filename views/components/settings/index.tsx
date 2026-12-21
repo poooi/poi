@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
 
-import { SETTINGS_TAB_DISPLAY, subscribeSettingsPage } from './navigation'
+import { SETTINGS_TAB_DISPLAY, SETTINGS_TAB_PLUGINS, subscribeSettingsPage } from './navigation'
 
 export { displayName, icon, name } from './metadata'
 
@@ -43,7 +43,7 @@ const TABS: Array<{
     load: () => require('./network').NetworkConfig,
   },
   {
-    id: 3,
+    id: SETTINGS_TAB_PLUGINS,
     title: 'Plugins',
     icon: 'puzzle-piece',
     load: () => require('./plugin').PluginConfig,

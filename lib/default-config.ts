@@ -43,6 +43,8 @@ interface PoiMisc {
   /** One-shot hints pointing at the right-click menus. */
   shipContextMenuHintDismissed: boolean
   pluginContextMenuHintDismissed: boolean
+  /** The search panel's pointer at poi-plugin-translator, for translated-name lookup. */
+  translatorSearchHintDismissed: boolean
   language?: string
 }
 
@@ -364,6 +366,7 @@ const defaultConfig: Config = {
       arm64TranslationWarningDismissedVersion: '',
       shipContextMenuHintDismissed: false,
       pluginContextMenuHintDismissed: false,
+      translatorSearchHintDismissed: false,
     },
     content: {
       resizable: true,

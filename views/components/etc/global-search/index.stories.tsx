@@ -3,8 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
+import {
+  pluginRowAnchor,
+  SETTINGS_TAB_PLUGINS,
+  subscribeSettingsPage,
+  type SettingsPageRequest,
+} from 'views/components/settings/navigation'
+import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 
+import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
 import { openGlobalSearch, type SearchMode } from './event'
 import { GlobalSearch } from './index'
@@ -388,6 +396,107 @@ export const ScopedEquipmentSearch = {
     // Yamato Kai Ni has five normal slots and no reinforcement expansion.
     expect(canvas.getByRole('radio', { name: '5' })).toBeInstanceOf(HTMLElement)
     expect(canvas.queryByRole('radio', { name: i18next.t('main:Ex') })).toBeNull()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+const installTranslatorHint = () =>
+  i18next.t('main:Install the Translator plugin to search by English, Chinese or Korean names')
+const enableTranslatorHint = () =>
+  i18next.t('main:Enable the Translator plugin to search by English, Chinese or Korean names')
+
+const translatorPortState = (enabled: boolean) =>
+  createPresetPortState({
+    plugins: [
+      createMockPlugin({
+        author: 'KochiyaOcean',
+        displayName: 'Translator',
+        enabled,
+        id: 'resources',
+        packageName: 'poi-plugin-translator',
+      }),
+    ],
+  })
+
+/**
+ * Without poi-plugin-translator, a hint offers the plugin for searching in
+ * English, Chinese or Korean. Its button closes the search and asks the
+ * settings view for the plugins page, scrolled to the translator's row.
+ */
+export const TranslatorHintShowsPlugin = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'ship')
+    expect(canvas.getByText(installTranslatorHint())).toBeVisible()
+
+    const requests: SettingsPageRequest[] = []
+    const unsubscribe = subscribeSettingsPage((request) => requests.push(request))
+    try {
+      await userEvent.click(canvas.getByRole('button', { name: i18next.t('main:Show in plugins') }))
+      await waitForClosed(canvasElement)
+      expect(requests).toEqual([
+        { tabId: SETTINGS_TAB_PLUGINS, anchor: pluginRowAnchor('poi-plugin-translator') },
+      ])
+    } finally {
+      unsubscribe()
+    }
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Dismissing the hint is stored in config, so it stays away on later opens. */
+export const TranslatorHintDismiss = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'equip')
+    expect(canvas.getByText(installTranslatorHint())).toBeVisible()
+
+    const hint = canvasElement.querySelector('.global-search-translator-hint')
+    const dismiss = hint?.querySelectorAll('button')[1]
+    expect(dismiss).toBeInstanceOf(HTMLElement)
+    if (!(dismiss instanceof HTMLElement)) return
+    await userEvent.click(dismiss)
+
+    await waitFor(() => expect(config.get('poi.misc.translatorSearchHintDismissed')).toBe(true))
+    await waitFor(() => expect(canvas.queryByText(installTranslatorHint())).toBeNull())
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** An installed but disabled translator gets an "enable" hint instead. */
+export const TranslatorHintDisabledPlugin = {
+  parameters: { portState: translatorPortState(false) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'ship')
+    expect(canvas.getByText(enableTranslatorHint())).toBeVisible()
+    expect(canvas.queryByText(installTranslatorHint())).toBeNull()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Once the translator is on, the search shows no hint at all. */
+export const TranslatorHintHiddenWhenEnabled = {
+  parameters: { portState: translatorPortState(true) },
+  play: async ({ canvasElement }) => {
+    await openSearch(canvasElement, 'ship')
+    expect(canvasElement.querySelector('.global-search-translator-hint')).toBeNull()
   },
   render: () => (
     <Frame>

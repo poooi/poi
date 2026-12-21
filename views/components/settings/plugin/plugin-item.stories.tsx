@@ -9,6 +9,7 @@ import i18next from 'views/env-parts/i18next'
 import pluginManager from 'views/services/plugin-manager'
 
 import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
+import { pluginRowAnchor } from '../navigation'
 import { PluginItem } from './plugin-item'
 import { RecommendedItem } from './recommended-item'
 
@@ -231,6 +232,10 @@ export const PluginStates = {
       }),
     )
     await waitFor(() => expect(lastAction()).toBe('install:new-plugin'))
+    // A recommended row can be scrolled to by package name, as installed rows can.
+    expect(document.getElementById(pluginRowAnchor('poi-plugin-new'))).toBe(
+      getCard(canvasElement, 4),
+    )
 
     await userEvent.click(
       within(getCard(canvasElement, 2)).getByRole('button', { name: /2\.1\.0/ }),

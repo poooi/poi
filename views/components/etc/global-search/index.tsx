@@ -93,6 +93,7 @@ import {
   SearchRow,
   TabButton,
 } from './styles'
+import { TranslatorSearchHint } from './translator-hint'
 import { useSearchHotkey } from './use-search-hotkey'
 
 /** Cap the rendered rows: the list is a lookup aid, not a browsable roster. */
@@ -348,6 +349,7 @@ const GlobalSearchPanel = ({
   initialEquipScope,
   initialQuery,
   panelRef,
+  onClose,
 }: {
   mode: SearchMode
   setMode: (mode: SearchMode) => void
@@ -361,6 +363,8 @@ const GlobalSearchPanel = ({
   initialQuery?: string
   /** the modal panel the results scroll in */
   panelRef: React.RefObject<HTMLDivElement | null>
+  /** Closes the search, for controls that take the user elsewhere. */
+  onClose: () => void
 }) => {
   const { t } = useTranslation('main')
   const [query, setQuery] = useState(initialQuery ?? '')
@@ -864,6 +868,8 @@ const GlobalSearchPanel = ({
         </FilterRow>
       )}
 
+      <TranslatorSearchHint onNavigate={onClose} />
+
       <Results>
         {results.length === 0 ? (
           <Empty>{t('main:No matching entry')}</Empty>
@@ -989,6 +995,7 @@ export const GlobalSearch = () => {
         initialEquipScope={request.scope}
         initialQuery={request.query}
         panelRef={panelRef}
+        onClose={close}
       />
     </PanelModal>
   )
