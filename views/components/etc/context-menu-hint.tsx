@@ -28,18 +28,22 @@ const HintText = styled.span`
  *
  * Presentational on purpose — where the dismissal is stored is the caller's
  * business, so each hint can keep its config path typed against the real
- * config shape rather than reaching into it by string.
+ * config shape rather than reaching into it by string. Other one-shot pointers
+ * reuse the bar, with `action` for a button that goes somewhere.
  */
 export const ContextMenuHint = ({
   text,
   dismissed,
   onDismiss,
   className,
+  action,
 }: {
   text: string
   dismissed: boolean
   onDismiss: () => void
   className?: string
+  /** Placed between the text and the dismiss button. */
+  action?: React.ReactNode
 }) => {
   const { t } = useTranslation('main')
   if (dismissed) return null
@@ -48,6 +52,7 @@ export const ContextMenuHint = ({
     <HintBar className={className}>
       <Icon icon="info-sign" size={12} />
       <HintText title={text}>{text}</HintText>
+      {action}
       <Tooltip content={t('main:Got it')} position={Position.TOP}>
         <Button minimal small icon="cross" onClick={onDismiss} />
       </Tooltip>

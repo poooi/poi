@@ -5,6 +5,7 @@ import FontAwesome from '@skagami/react-fontawesome'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { pluginRowAnchor } from '../navigation'
 import { Highlight } from './highlight'
 import {
   PluginActions,
@@ -52,7 +53,11 @@ export const RecommendedItem = ({
   const description = meta.description[i18n.language] ?? meta.description['en-US']
 
   return (
-    <PluginRowFrame className="plugin-item plugin-recommended" data-plugin-id={packageName}>
+    <PluginRowFrame
+      id={pluginRowAnchor(packageName)}
+      className="plugin-item plugin-recommended"
+      data-plugin-id={packageName}
+    >
       <PluginRowHeader>
         <PluginIcon aria-hidden>
           <FontAwesome name={meta.icon.split('/')[1] || meta.icon} />

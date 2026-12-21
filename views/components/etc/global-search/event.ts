@@ -44,7 +44,7 @@ export const searchEventEmitter = new EventEmitter<SearchOpenEvent>()
 
 export const openGlobalSearch = (mode?: SearchMode) => searchEventEmitter.emit({ mode })
 
-/** Looks a ship up in the roster by name; any form `matchesName` accepts will do. */
+/** Looks a ship up in the roster by name; any spelling `ship-match` accepts will do. */
 export const openShipSearch = (name: string) =>
   searchEventEmitter.emit({ mode: 'ship', query: name })
 

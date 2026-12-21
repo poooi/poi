@@ -3,8 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { styled } from 'styled-components'
+import {
+  pluginRowAnchor,
+  SETTINGS_TAB_PLUGINS,
+  subscribeSettingsPage,
+  type SettingsPageRequest,
+} from 'views/components/settings/navigation'
+import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 
+import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
 import { openGlobalSearch, type SearchMode } from './event'
 import { GlobalSearch } from './index'
@@ -24,22 +32,25 @@ const resourceName = (name: string) => i18next.t(`resources:${name}`, { keySepar
 /** How many rows the active roster says it is showing. */
 const shownCount = (count: number) => i18next.t('main:{{count}} shown', { count })
 
-const searchInputPlaceholder = () => i18next.t('main:Search by name or romaji')
+const searchInputPlaceholder = () => i18next.t('main:Search by name, reading or romaji')
 
 /**
- * Runs `run` with the translator plugin's English ship-name bundle installed.
- * The bundle normally comes from poi-plugin-translator, which Storybook does not
+ * Runs `run` with one of the translator plugin's ship-name bundles installed.
+ * The bundles normally come from poi-plugin-translator, which Storybook does not
  * load. `getResourceBundle` returns the live store object, so snapshot it first
  * and restore that exact snapshot afterwards instead of deleting a namespace
  * that may already hold translator names or entries added by another story.
  */
-const withEnglishShipNames = async (run: () => Promise<void>): Promise<void> => {
-  const language = 'en-US'
+const withShipNames = async (
+  language: string,
+  names: Record<string, string>,
+  run: () => Promise<void>,
+): Promise<void> => {
   const namespace = 'resources'
   const previous = i18next.getResourceBundle(language, namespace)
   const snapshot = previous == null ? null : structuredClone(previous)
 
-  i18next.addResourceBundle(language, namespace, { 秋月改: 'Akizuki Kai' }, true, true)
+  i18next.addResourceBundle(language, namespace, names, true, true)
   try {
     await run()
   } finally {
@@ -116,10 +127,10 @@ export const OpenEmptyQuery = {
 } satisfies Story
 
 /**
- * Ship lookup accepts the game's own name, its kana reading, and romaji when
- * translated names are installed. The romaji leg seeds the translator plugin's
- * English name bundle because that plugin is not part of the Storybook setup,
- * then restores the bundle and ends on a kanji lookup.
+ * Ship lookup accepts the game's own name, its reading in either kana script or
+ * romaji, and the translator plugin's names in Chinese whatever poi displays.
+ * The Chinese leg seeds that bundle because the plugin is not part of the
+ * Storybook setup, then restores it and ends on a kanji lookup.
  */
 export const SearchShipByName = {
   play: async ({ canvasElement }) => {
@@ -135,13 +146,35 @@ export const SearchShipByName = {
     expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
     expect(canvas.getByText(shownCount(1))).toBeVisible()
 
-    // poi-plugin-translator supplies `resources`; without it a romaji query
-    // cannot match. Seed the same bundle for this leg, then restore whatever
-    // bundle was there before so the story does not affect other stories.
-    await withEnglishShipNames(async () => {
+    await userEvent.clear(input)
+    await userEvent.type(input, 'アキヅキ')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // Romaji is read off the reading, so it needs no translated names.
+    await userEvent.clear(input)
+    await userEvent.type(input, 'akizuki')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // The reading of the remodel suffix needs the base form in the master data,
+    // which this fixture leaves out, so that case lives in ship-match.spec.ts.
+
+    // poi-plugin-translator supplies the Chinese names in `resources`. Seed the
+    // simplified bundle for this leg, then restore whatever bundle was there
+    // before so the story does not affect other stories.
+    await withShipNames('zh-CN', { 夕張改二特: '夕张改二特' }, async () => {
       await userEvent.clear(input)
-      await userEvent.type(input, 'akizuki')
-      expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+      await userEvent.type(input, '夕张')
+      expect(await canvas.findByText(resourceName('夕張改二特'))).toBeVisible()
+      expect(canvas.getByText(shownCount(1))).toBeVisible()
+    })
+
+    // Korean names are matched the same way, whatever poi displays.
+    await withShipNames('ko-KR', { 夕張改二特: '유바리 개2 특' }, async () => {
+      await userEvent.clear(input)
+      await userEvent.type(input, '유바리')
+      expect(await canvas.findByText(resourceName('夕張改二特'))).toBeVisible()
       expect(canvas.getByText(shownCount(1))).toBeVisible()
     })
 
@@ -371,6 +404,107 @@ export const ScopedEquipmentSearch = {
     // Yamato Kai Ni has five normal slots and no reinforcement expansion.
     expect(canvas.getByRole('radio', { name: '5' })).toBeInstanceOf(HTMLElement)
     expect(canvas.queryByRole('radio', { name: i18next.t('main:Ex') })).toBeNull()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+const installTranslatorHint = () =>
+  i18next.t('main:Install the Translator plugin to search by English, Chinese or Korean names')
+const enableTranslatorHint = () =>
+  i18next.t('main:Enable the Translator plugin to search by English, Chinese or Korean names')
+
+const translatorPortState = (enabled: boolean) =>
+  createPresetPortState({
+    plugins: [
+      createMockPlugin({
+        author: 'KochiyaOcean',
+        displayName: 'Translator',
+        enabled,
+        id: 'resources',
+        packageName: 'poi-plugin-translator',
+      }),
+    ],
+  })
+
+/**
+ * Without poi-plugin-translator, a hint offers the plugin for searching in
+ * English, Chinese or Korean. Its button closes the search and asks the
+ * settings view for the plugins page, scrolled to the translator's row.
+ */
+export const TranslatorHintShowsPlugin = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'ship')
+    expect(canvas.getByText(installTranslatorHint())).toBeVisible()
+
+    const requests: SettingsPageRequest[] = []
+    const unsubscribe = subscribeSettingsPage((request) => requests.push(request))
+    try {
+      await userEvent.click(canvas.getByRole('button', { name: i18next.t('main:Show in plugins') }))
+      await waitForClosed(canvasElement)
+      expect(requests).toEqual([
+        { tabId: SETTINGS_TAB_PLUGINS, anchor: pluginRowAnchor('poi-plugin-translator') },
+      ])
+    } finally {
+      unsubscribe()
+    }
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Dismissing the hint is stored in config, so it stays away on later opens. */
+export const TranslatorHintDismiss = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'equip')
+    expect(canvas.getByText(installTranslatorHint())).toBeVisible()
+
+    const hint = canvasElement.querySelector('.global-search-translator-hint')
+    const dismiss = hint?.querySelectorAll('button')[1]
+    expect(dismiss).toBeInstanceOf(HTMLElement)
+    if (!(dismiss instanceof HTMLElement)) return
+    await userEvent.click(dismiss)
+
+    await waitFor(() => expect(config.get('poi.misc.translatorSearchHintDismissed')).toBe(true))
+    await waitFor(() => expect(canvas.queryByText(installTranslatorHint())).toBeNull())
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** An installed but disabled translator gets an "enable" hint instead. */
+export const TranslatorHintDisabledPlugin = {
+  parameters: { portState: translatorPortState(false) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openSearch(canvasElement, 'ship')
+    expect(canvas.getByText(enableTranslatorHint())).toBeVisible()
+    expect(canvas.queryByText(installTranslatorHint())).toBeNull()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
+
+/** Once the translator is on, the search shows no hint at all. */
+export const TranslatorHintHiddenWhenEnabled = {
+  parameters: { portState: translatorPortState(true) },
+  play: async ({ canvasElement }) => {
+    await openSearch(canvasElement, 'ship')
+    expect(canvasElement.querySelector('.global-search-translator-hint')).toBeNull()
   },
   render: () => (
     <Frame>

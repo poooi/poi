@@ -9,6 +9,7 @@ import pluginManager from 'views/services/plugin-manager'
 
 import { createMockPlugin } from '../../../../.storybook/fixtures/builders'
 import { createPresetPortState } from '../../../../.storybook/fixtures/presets'
+import { pluginRowAnchor } from '../navigation'
 import { PluginConfig } from './index'
 
 const Frame = styled.div`
@@ -203,6 +204,12 @@ export const FullPluginManagerPage = {
       'Quest Tracker',
       'Legacy Viewer',
     ])
+
+    // Rows carry an id so other views can open this page scrolled to a plugin,
+    // as the search panel does for poi-plugin-translator.
+    expect(document.getElementById(pluginRowAnchor('poi-plugin-sortie-helper'))).toBe(
+      getCard(canvasElement, 0),
+    )
 
     const disableSpy = spyOn(pluginManager, 'disablePlugin').mockResolvedValue(undefined)
     const enableSpy = spyOn(pluginManager, 'enablePlugin').mockResolvedValue(undefined)

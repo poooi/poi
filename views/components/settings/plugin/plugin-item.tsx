@@ -21,6 +21,7 @@ import { getPluginDisplayIcon, getPluginDisplayText } from 'views/services/plugi
 import { getPluginExports } from 'views/services/plugin-manager/runtime'
 
 import { SwitchRow } from '../components/setting-row'
+import { pluginRowAnchor } from '../navigation'
 import { Highlight } from './highlight'
 import { canUpdatePlugin } from './plugin-filter'
 import { PluginSettingWrapper } from './plugin-setting-wrapper'
@@ -394,7 +395,11 @@ export const PluginItem = ({
   )
 
   return (
-    <PluginRowFrame className="plugin-item" data-plugin-id={plugin.id}>
+    <PluginRowFrame
+      id={pluginRowAnchor(plugin.packageName)}
+      className="plugin-item"
+      data-plugin-id={plugin.id}
+    >
       <PluginRowHeader>
         <PluginIcon aria-hidden>{getPluginDisplayIcon(plugin)}</PluginIcon>
         <NameToggle
