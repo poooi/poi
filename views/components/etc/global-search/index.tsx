@@ -515,6 +515,8 @@ const GlobalSearchPanel = ({
       if (matched.length >= MAX_RESULTS) break
     }
     return matched
+    // translationsVersion is not read here, but a new one means new names.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     mode,
     airbaseScene,
@@ -525,6 +527,7 @@ const GlobalSearchPanel = ({
     constState,
     query,
     tables,
+    translationsVersion,
   ])
 
   const airbaseResults = useMemo((): Result<EquipEntry>[] => {
@@ -538,7 +541,9 @@ const GlobalSearchPanel = ({
       if (matched.length >= MAX_RESULTS) break
     }
     return matched
-  }, [airbaseScene, equipEntries, airbaseTab, tables, query])
+    // translationsVersion is not read here, but a new one means new names.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [airbaseScene, equipEntries, airbaseTab, tables, query, translationsVersion])
 
   const toggleTab = useCallback(
     (id: number) =>
