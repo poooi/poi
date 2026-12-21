@@ -352,11 +352,11 @@
     "author": "KochiyaOcean",
     "link": "https://github.com/kochiyaocean",
     "description": {
-      "zh-CN": "将舰娘名和装备名翻译为英文或韩文",
-      "zh-TW": "將艦娘名和裝備名翻譯爲英文或韓文",
-      "ja-JP": "艦娘と装備の名前を英語または韓国語に翻訳します",
-      "en-US": "Translate ships' & equipments' name into English or Korean",
-      "ko-KR": "칸무스와 장비 이름 번역"
+      "zh-CN": "将舰娘名和装备名翻译为英文、中文或韩文",
+      "zh-TW": "將艦娘名和裝備名翻譯爲英文、中文或韓文",
+      "ja-JP": "艦娘と装備の名前を英語・中国語・韓国語に翻訳します",
+      "en-US": "Translate ships' & equipments' names into English, Chinese or Korean",
+      "ko-KR": "칸무스와 장비 이름을 영어, 중국어, 한국어로 번역"
     }
   },
   "poi-plugin-wheres-my-fuel-gone": {
