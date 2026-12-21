@@ -12,32 +12,28 @@ import {
 } from 'views/components/settings/navigation'
 import { config } from 'views/env'
 
-import { TRANSLATOR_PACKAGE, translatorStatus } from './translator-status'
+import { isTranslatorInstalled, TRANSLATOR_PACKAGE } from './translator-status'
 
 const HINT_DISMISSED_CONFIG = 'poi.misc.translatorSearchHintDismissed'
 
 /**
- * Points at poi-plugin-translator while it is missing or off: ship and
- * equipment names are only searchable in English, Chinese and Korean through
- * it. The button leaves the search for the plugin's row on the plugins page,
- * where it can be installed or enabled.
+ * Points at poi-plugin-translator while it is missing: ship and equipment
+ * names are only searchable in English, Chinese and Korean through it. The
+ * button leaves the search for the plugin's row on the plugins page, where it
+ * can be installed.
  */
 export const TranslatorSearchHint = ({ onNavigate }: { onNavigate: () => void }) => {
   const { t } = useTranslation('main')
-  const status = useSelector((state: RootState) => translatorStatus(state.plugins))
+  const installed = useSelector((state: RootState) => isTranslatorInstalled(state.plugins))
   const dismissed = useSelector(
     (state: RootState) => state.config?.poi?.misc?.translatorSearchHintDismissed ?? false,
   )
-  if (status === 'ready') return null
+  if (installed) return null
 
   return (
     <ContextMenuHint
       className="global-search-translator-hint"
-      text={
-        status === 'install'
-          ? t('main:Install the Translator plugin to search by English, Chinese or Korean names')
-          : t('main:Enable the Translator plugin to search by English, Chinese or Korean names')
-      }
+      text={t('main:Install the Translator plugin to search by English, Chinese or Korean names')}
       dismissed={dismissed}
       onDismiss={() => config.set(HINT_DISMISSED_CONFIG, true)}
       action={
