@@ -82,8 +82,17 @@ export const queryForms = (query: string): string[] => {
   return [...forms].filter(Boolean)
 }
 
-/** `api_yomi` may list two readings, as 大鯨 / 龍鳳 do: たいげい・りゅうほう. */
-const readingsOf = (ship: APIMstShip): string[] => (ship.api_yomi ?? '').split('・').filter(Boolean)
+/**
+ * The reading whole, then each part between `・`. The dot separates two
+ * readings in 大鯨 / 龍鳳's たいげい・りゅうほう, but the words of one reading in
+ * プリンツ・オイゲン, and nothing in the master data tells the two apart. Keeping
+ * both covers either: the whole reading for プリンツオイゲン, the parts so that
+ * each part's remodel-suffix reading (りゅうほうかい) can be built.
+ */
+const readingsOf = (ship: APIMstShip): string[] => {
+  const yomi = ship.api_yomi ?? ''
+  return [...new Set([yomi, ...yomi.split('・')])].filter(Boolean)
+}
 
 const suffixReading = (suffix: string): string | undefined => {
   let reading = ''

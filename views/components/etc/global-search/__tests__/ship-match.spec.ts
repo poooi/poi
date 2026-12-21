@@ -84,6 +84,16 @@ describe('matchShip', () => {
   it('matches every reading of a ship that has two', () => {
     expect(match('龍鳳', 'りゅうほう')).toEqual({ kind: 'direct' })
     expect(match('龍鳳', 'たいげい')).toEqual({ kind: 'direct' })
+    expect(match('龍鳳', 'たいげい・りゅうほう')).toEqual({ kind: 'direct' })
+    expect(match('龍鳳改', 'りゅうほうかい')).toEqual({ kind: 'direct' })
+  })
+
+  it('matches a reading whose words are joined by ・ as a whole', () => {
+    for (const query of ['プリンツ・オイゲン', 'プリンツオイゲン', 'purintsuoigen', 'オイゲン']) {
+      expect(match('Prinz Eugen', query)).toEqual({ kind: 'direct' })
+    }
+    expect(match('Prinz Eugen改', 'ぷりんつおいげんかい')).toEqual({ kind: 'direct' })
+    expect(match('Gambier Bay Mk.II', 'がんびあべい')).toEqual({ kind: 'direct' })
   })
 
   it('matches simplified and traditional Chinese names', () => {
