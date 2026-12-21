@@ -507,3 +507,70 @@ export const TranslatorHintHiddenWhenInstalled = {
     </Frame>
   ),
 } satisfies Story
+
+/**
+ * The reverse of the scoped equipment search: an equipment row's 🔍 lists the
+ * roster ships that can carry that item, and Enter on a highlighted equipment
+ * row does the same.
+ */
+export const ScopedShipSearch = {
+  parameters: {
+    // The fixture master data carries no equipment rules; give fleet carriers
+    // (stype 11) carrier fighters (type 6), and no ship a per-ship override.
+    portState: createPresetPortState({
+      const: {
+        $equipShip: {},
+        $shipTypes: { 11: { api_equip_type: { 6: 1 } } },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const fighter = '零式艦戦53型(岩本隊)'
+    const scopeText = () =>
+      i18next.t('main:Ships that can equip {{name}}', { name: resourceName(fighter) })
+    const input = await openSearch(canvasElement, 'equip')
+
+    await userEvent.type(input, '岩本')
+    const [firstName] = await canvas.findAllByText(resourceName(fighter), { exact: false })
+    const row = firstName?.parentElement
+    const searchShips = row?.querySelector('button')
+    expect(searchShips).toBeInstanceOf(HTMLElement)
+    if (!(searchShips instanceof HTMLElement)) return
+    await userEvent.click(searchShips)
+
+    // Only the carrier in the fixture roster takes a carrier fighter.
+    await waitFor(() => expect(canvas.getByText(scopeText())).toBeVisible())
+    expect(
+      canvas.getByRole('radio', { name: i18next.t('main:Ships') }).getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(input.value).toBe('')
+    expect(canvas.getByText(resourceName('赤城改二'))).toBeVisible()
+    expect(canvas.queryByText(resourceName('大和改二'))).toBeNull()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // No ex-slot takes a carrier fighter.
+    await userEvent.click(canvas.getByRole('radio', { name: i18next.t('main:Ex') }))
+    expect(await canvas.findByText(i18next.t('main:No matching entry'))).toBeVisible()
+
+    // Clearing the scope brings the whole roster back.
+    await userEvent.click(canvas.getByRole('button', { name: i18next.t('main:Clear') }))
+    expect(await canvas.findByText(resourceName('大和改二'))).toBeVisible()
+    expect(canvas.queryByText(scopeText())).toBeNull()
+
+    // Enter on a highlighted equipment row runs the same search.
+    await userEvent.click(canvas.getByRole('radio', { name: i18next.t('main:Equip') }))
+    await userEvent.type(input, '岩本')
+    await canvas.findAllByText(resourceName(fighter), { exact: false })
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(getActiveResult(canvasElement)).toBeInstanceOf(HTMLElement))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(canvas.getByText(scopeText())).toBeVisible())
+    expect(canvas.getByText(resourceName('赤城改二'))).toBeVisible()
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story
