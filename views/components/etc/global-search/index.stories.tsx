@@ -27,19 +27,22 @@ const shownCount = (count: number) => i18next.t('main:{{count}} shown', { count 
 const searchInputPlaceholder = () => i18next.t('main:Search by name or romaji')
 
 /**
- * Runs `run` with the translator plugin's English ship-name bundle installed.
- * The bundle normally comes from poi-plugin-translator, which Storybook does not
+ * Runs `run` with one of the translator plugin's ship-name bundles installed.
+ * The bundles normally come from poi-plugin-translator, which Storybook does not
  * load. `getResourceBundle` returns the live store object, so snapshot it first
  * and restore that exact snapshot afterwards instead of deleting a namespace
  * that may already hold translator names or entries added by another story.
  */
-const withEnglishShipNames = async (run: () => Promise<void>): Promise<void> => {
-  const language = 'en-US'
+const withShipNames = async (
+  language: string,
+  names: Record<string, string>,
+  run: () => Promise<void>,
+): Promise<void> => {
   const namespace = 'resources'
   const previous = i18next.getResourceBundle(language, namespace)
   const snapshot = previous == null ? null : structuredClone(previous)
 
-  i18next.addResourceBundle(language, namespace, { 秋月改: 'Akizuki Kai' }, true, true)
+  i18next.addResourceBundle(language, namespace, names, true, true)
   try {
     await run()
   } finally {
@@ -116,10 +119,10 @@ export const OpenEmptyQuery = {
 } satisfies Story
 
 /**
- * Ship lookup accepts the game's own name, its kana reading, and romaji when
- * translated names are installed. The romaji leg seeds the translator plugin's
- * English name bundle because that plugin is not part of the Storybook setup,
- * then restores the bundle and ends on a kanji lookup.
+ * Ship lookup accepts the game's own name, its reading in either kana script or
+ * romaji, and the translator plugin's names in Chinese whatever poi displays.
+ * The Chinese leg seeds that bundle because the plugin is not part of the
+ * Storybook setup, then restores it and ends on a kanji lookup.
  */
 export const SearchShipByName = {
   play: async ({ canvasElement }) => {
@@ -135,13 +138,27 @@ export const SearchShipByName = {
     expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
     expect(canvas.getByText(shownCount(1))).toBeVisible()
 
-    // poi-plugin-translator supplies `resources`; without it a romaji query
-    // cannot match. Seed the same bundle for this leg, then restore whatever
-    // bundle was there before so the story does not affect other stories.
-    await withEnglishShipNames(async () => {
+    await userEvent.clear(input)
+    await userEvent.type(input, 'アキヅキ')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // Romaji is read off the reading, so it needs no translated names.
+    await userEvent.clear(input)
+    await userEvent.type(input, 'akizuki')
+    expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+    expect(canvas.getByText(shownCount(1))).toBeVisible()
+
+    // The reading of the remodel suffix needs the base form in the master data,
+    // which this fixture leaves out, so that case lives in ship-match.spec.ts.
+
+    // poi-plugin-translator supplies the Chinese names in `resources`. Seed the
+    // simplified bundle for this leg, then restore whatever bundle was there
+    // before so the story does not affect other stories.
+    await withShipNames('zh-CN', { 夕張改二特: '夕张改二特' }, async () => {
       await userEvent.clear(input)
-      await userEvent.type(input, 'akizuki')
-      expect(await canvas.findByText(resourceName('秋月改'))).toBeVisible()
+      await userEvent.type(input, '夕张')
+      expect(await canvas.findByText(resourceName('夕張改二特'))).toBeVisible()
       expect(canvas.getByText(shownCount(1))).toBeVisible()
     })
 

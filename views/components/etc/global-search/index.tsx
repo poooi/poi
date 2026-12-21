@@ -1,3 +1,4 @@
+import type { APIMstShip } from 'kcsapi/api_start2/getData/response'
 import type { RootState } from 'views/redux/reducer-factory'
 import type {
   EquipEntry,
@@ -66,6 +67,7 @@ import {
   type SearchOpenEvent,
 } from './event'
 import { FilterSelect } from './filter-select'
+import { createShipSearchIndex, matchShip, queryForms } from './ship-match'
 import {
   Empty,
   PillControl,
@@ -100,17 +102,29 @@ const translateName = (name: string | undefined): string =>
   name ? i18next.t(`resources:${name}`, { keySeparator: 'chiba' }) : ''
 
 /**
- * The English name, whatever poi's display language is.
+ * A name in one locale, whatever poi's display language is.
  *
  * poi-plugin-translator declares `poiPlugin.id: "resources"`, so the plugin
  * manager loads its per-locale name files into poi's own i18next under that
  * namespace — for every locale, not just the active one. Asking for `en-US`
- * therefore works while poi is displaying Japanese, which is what lets a romaji
- * query find 大和改二重. Without the plugin the namespace is absent and i18next
- * hands the key back, so this degrades to the raw name.
+ * therefore works while poi is displaying Japanese. Without the plugin the
+ * namespace is absent and i18next hands the key back, so this degrades to the
+ * raw name.
  */
-const translateNameEn = (name: string | undefined): string =>
-  name ? i18next.t(`resources:${name}`, { lng: 'en-US', keySeparator: 'chiba' }) : ''
+const translateNameIn = (lng: string, name: string | undefined): string =>
+  name ? i18next.t(`resources:${name}`, { lng, keySeparator: 'chiba' }) : ''
+
+/**
+ * Ship names are also matched in Chinese whatever poi displays, so 武藏 and
+ * 塔什干 find 武蔵 and Ташкент: the translator plugin ships both Chinese bundles
+ * alongside English, and loads every locale's file into the namespace.
+ */
+const SHIP_NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW']
+
+const shipNameTranslations = (name: string): string[] => [
+  translateName(name),
+  ...SHIP_NAME_LOCALES.map((lng) => translateNameIn(lng, name)),
+]
 
 /**
  * Captions ported from the game's own UI. They live in poi's `main` namespace
@@ -135,12 +149,12 @@ const matchesQuery = (query: string, ...candidates: (string | undefined)[]): boo
 }
 
 /**
- * Matches a query against the raw name, the display translation and the English
- * name — the last so a romaji query works on a poi displaying Japanese, since
- * the English name of a Japanese ship is its romaji.
+ * Equipment lookup: the raw name, the display translation and the English name.
+ * Ships have their own matcher in `./ship-match`, which also covers readings,
+ * Chinese names and other forms of the same ship.
  */
 const matchesName = (query: string, name: string | undefined): boolean =>
-  matchesQuery(query, name, translateName(name), translateNameEn(name))
+  matchesQuery(query, name, translateName(name), translateNameIn('en-US', name))
 
 const PositionTag = ({ position }: { position: SelectorPosition | undefined }) => {
   const { t } = useTranslation('main')
@@ -200,6 +214,8 @@ interface Result<T> {
 interface ShipResult {
   entry: ShipEntry
   position: SelectorPosition | RemodelPosition | undefined
+  /** Set when the ship matched only through another form in its remodel line. */
+  via?: APIMstShip
 }
 
 /**
@@ -238,9 +254,11 @@ const ShipResultRow = ({
   inRepair,
   onSearchEquips,
   active,
+  via,
 }: {
   entry: ShipEntry
   position: SelectorPosition | RemodelPosition | undefined
+  via: APIMstShip | undefined
   enableAvatar: boolean
   avatarType: string
   shipTagColor: string[]
@@ -292,6 +310,11 @@ const ShipResultRow = ({
           <StatusLabel label={labelStatus} />
         </TileStatusLabel>
       </ShipTile>
+      {via && (
+        <Tag minimal title={via.api_name}>
+          {t('main:Other form of {{name}}', { name: translateName(via.api_name) || via.api_name })}
+        </Tag>
+      )}
       <Tooltip content={t('main:Search equipment for this ship')} position={Position.TOP}>
         <Button small minimal icon="search" onClick={() => onSearchEquips(entry)} />
       </Tooltip>
@@ -395,6 +418,26 @@ const GlobalSearchPanel = ({
     inputRef.current?.select()
   }, [mode])
 
+  // Ship names are matched in every translation the plugins have loaded, which
+  // can change while the panel is open: rebuild the index when they do.
+  const [translationsVersion, setTranslationsVersion] = useState(0)
+  useEffect(() => {
+    const bump = () => setTranslationsVersion((version) => version + 1)
+    i18next.store.on('added', bump)
+    i18next.on('languageChanged', bump)
+    return () => {
+      i18next.store.off('added', bump)
+      i18next.off('languageChanged', bump)
+    }
+  }, [])
+  const shipSearchKeys = useMemo(
+    () => createShipSearchIndex(constState.$ships, shipNameTranslations),
+    // translationsVersion is not read here, but a new one means new names.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [constState.$ships, translationsVersion],
+  )
+  const shipQueryForms = useMemo(() => queryForms(query), [query])
+
   // Positions must come from the *full* list under the current filter, since
   // that is what the in-game picker paginates; the query only hides rows.
   const remodelScene = mode === 'ship' && shipScene === 'remodel'
@@ -409,16 +452,34 @@ const GlobalSearchPanel = ({
     const positions: Map<number, SelectorPosition | RemodelPosition> = remodelScene
       ? buildRemodelPositions(shipEntries, fleets)
       : shipPositions(list)
-    const matched: ShipResult[] = []
+    // Ships matching by their own name come first, in list order; ships found
+    // only through another form of the same ship follow them.
+    const direct: ShipResult[] = []
+    const viaFamily: ShipResult[] = []
     for (const entry of list) {
-      const name = entry.$ship.api_name
-      // The reading is matched literally too, for anyone typing kana.
-      if (!matchesName(query, name) && !matchesQuery(query, entry.$ship.api_yomi)) continue
-      matched.push({ entry, position: positions.get(entry.ship.api_id) })
-      if (matched.length >= MAX_RESULTS) break
+      const match = matchShip(shipSearchKeys(entry.$ship), shipQueryForms)
+      if (!match) continue
+      const position = positions.get(entry.ship.api_id)
+      if (match.kind === 'direct') {
+        direct.push({ entry, position })
+        if (direct.length >= MAX_RESULTS) break
+      } else if (viaFamily.length < MAX_RESULTS) {
+        viaFamily.push({ entry, position, via: match.via })
+      }
     }
-    return matched
-  }, [mode, remodelScene, shipEntries, fleets, activeTabs, effectiveTag, sortKey, query, tables])
+    return [...direct, ...viaFamily].slice(0, MAX_RESULTS)
+  }, [
+    mode,
+    remodelScene,
+    shipEntries,
+    fleets,
+    activeTabs,
+    effectiveTag,
+    sortKey,
+    tables,
+    shipSearchKeys,
+    shipQueryForms,
+  ])
 
   const airbaseScene = mode === 'equip' && equipScene === 'airbase'
 
@@ -803,7 +864,7 @@ const GlobalSearchPanel = ({
         {results.length === 0 ? (
           <Empty>{t('main:No matching entry')}</Empty>
         ) : mode === 'ship' ? (
-          shipResults.map(({ entry, position }, index) => (
+          shipResults.map(({ entry, position, via }, index) => (
             <ShipResultRow
               key={entry.ship.api_id}
               entry={entry}
@@ -814,6 +875,7 @@ const GlobalSearchPanel = ({
               inRepair={inRepair.has(entry.ship.api_id)}
               onSearchEquips={searchEquipsFor}
               active={index === highlightedIndex}
+              via={via}
             />
           ))
         ) : !airbaseScene ? (
