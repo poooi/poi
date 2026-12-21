@@ -84,6 +84,7 @@ import {
   RowIcon,
   ShipTile,
   TileGradient,
+  TileFormTag,
   TileHP,
   TileLevel,
   TileName,
@@ -304,6 +305,15 @@ const ShipResultRow = ({
         <TileLevel $avatar={enableAvatar} style={enableAvatar ? undefined : labelStatusStyle}>
           {t('main:Lv', { level: ship.api_lv ?? 0 })}
         </TileLevel>
+        {via && (
+          <TileFormTag>
+            <Tag minimal title={via.api_name}>
+              {t('main:Other form of {{name}}', {
+                name: translateName(via.api_name) || via.api_name,
+              })}
+            </Tag>
+          </TileFormTag>
+        )}
         <TileHP style={labelStatusStyle}>
           {nowHp} / {ship.api_maxhp ?? 0}
         </TileHP>
@@ -311,11 +321,6 @@ const ShipResultRow = ({
           <StatusLabel label={labelStatus} />
         </TileStatusLabel>
       </ShipTile>
-      {via && (
-        <Tag minimal title={via.api_name}>
-          {t('main:Other form of {{name}}', { name: translateName(via.api_name) || via.api_name })}
-        </Tag>
-      )}
       <Tooltip content={t('main:Search equipment for this ship')} position={Position.TOP}>
         <Button small minimal icon="search" onClick={() => onSearchEquips(entry)} />
       </Tooltip>

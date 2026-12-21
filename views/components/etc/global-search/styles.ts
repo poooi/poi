@@ -194,6 +194,24 @@ export const TileLevel = styled.div<{ $avatar?: boolean }>`
   ${({ $avatar }) => $avatar && overAvatarText({ shadowBlur: '3px' })}
 `
 
+/**
+ * The "other form of" tag, in the spacer column so it sits just left of HP and
+ * gives way to the name when the row is narrow.
+ */
+export const TileFormTag = styled.div`
+  grid-row: 1 / 3;
+  grid-column: 3 / 4;
+  align-self: center;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+
+  .bp6-tag {
+    max-width: 100%;
+  }
+`
+
 export const TileHP = styled.span`
   font-size: 110%;
   grid-row: 1 / 3;
