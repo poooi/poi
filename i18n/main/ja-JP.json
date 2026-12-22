@@ -127,6 +127,8 @@
   "Search equipment for this ship": "この艦娘の装備を検索",
   "Other form of {{name}}": "{{name}}の別形態",
   "Equippable by {{name}}": "{{name}} が装備可能",
+  "Search ships that can equip this": "この装備を装備できる艦娘を検索",
+  "Ships that can equip {{name}}": "{{name}} を装備できる艦娘",
   "Clear": "解除",
   "Unequipped list": "未装備",
   "Equipped list": "他艦娘装備中",

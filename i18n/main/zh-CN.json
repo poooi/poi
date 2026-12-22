@@ -127,6 +127,8 @@
   "Search equipment for this ship": "搜索该舰娘可装备的装备",
   "Other form of {{name}}": "{{name}}的其他形态",
   "Equippable by {{name}}": "{{name}} 可装备",
+  "Search ships that can equip this": "搜索可装备该装备的舰娘",
+  "Ships that can equip {{name}}": "可装备 {{name}} 的舰娘",
   "Clear": "清除",
   "Unequipped list": "未装备",
   "Equipped list": "他舰娘装备中",

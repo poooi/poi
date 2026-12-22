@@ -118,6 +118,8 @@
   "Search equipment for this ship": "Search equipment for this ship",
   "Other form of {{name}}": "Other form of {{name}}",
   "Equippable by {{name}}": "Equippable by {{name}}",
+  "Search ships that can equip this": "Search ships that can equip this",
+  "Ships that can equip {{name}}": "Ships that can equip {{name}}",
   "Clear": "Clear",
   "Unequipped list": "Unequipped",
   "Equipped list": "On another ship",

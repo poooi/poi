@@ -1,4 +1,5 @@
 import type { APIMstShip } from 'kcsapi/api_start2/getData/response'
+import type { ConstState } from 'views/redux/const'
 import type { RootState } from 'views/redux/reducer-factory'
 import type {
   EquipEntry,
@@ -6,6 +7,7 @@ import type {
   EquipListPosition,
   RemodelPosition,
   SelectorPosition,
+  SelectorTables,
   ShipEntry,
   SlotTarget,
   ShipSortKey,
@@ -37,6 +39,7 @@ import {
   buildRemodelList,
   buildRemodelPositions,
   buildShipList,
+  canShipEquip,
   equipListPositions,
   shipFilterTabs,
   SHIP_SORT_KEY_NAMES,
@@ -333,9 +336,51 @@ const ShipResultRow = ({
   )
 }
 
+/** The equipment row's 🔍: lists the roster ships that can carry this item. */
+const SearchShipsButton = ({
+  entry,
+  onSearchShips,
+}: {
+  entry: EquipEntry
+  onSearchShips: (entry: EquipEntry) => void
+}) => {
+  const { t } = useTranslation('main')
+  return (
+    <Tooltip content={t('main:Search ships that can equip this')} position={Position.TOP}>
+      <Button small minimal icon="search" onClick={() => onSearchShips(entry)} />
+    </Tooltip>
+  )
+}
+
 interface EquipResult {
   entry: EquipEntry
   position: EquipListPosition | undefined
+}
+
+/**
+ * Which slot a ship has to take the scoped equipment in: any normal slot, or
+ * the ex-slot, which only ships that have opened it can offer.
+ */
+type ShipScopeSlot = 'any' | typeof EXTRA_SLOT
+
+/**
+ * Can this roster ship carry the scoped item, as the 🔍 on an equipment row
+ * asks? The item itself is passed, not just its master id: the ex-slot accepts
+ * some items only from a given improvement level.
+ */
+const shipTakesEquip = (
+  entry: ShipEntry,
+  equip: EquipEntry,
+  slot: ShipScopeSlot,
+  constState: ConstState,
+  tables: SelectorTables,
+): boolean => {
+  if (slot === EXTRA_SLOT) {
+    // 0 means the ex-slot was never opened; -1 is open and empty.
+    if ((entry.ship.api_slot_ex ?? 0) === 0) return false
+    return canShipEquip(entry.$ship.api_id, equip, constState, EXTRA_SLOT, tables)
+  }
+  return canShipEquip(entry.$ship.api_id, equip, constState, undefined, tables)
 }
 
 /** `null` is "any normal slot", which is the unscoped list the panel opens on. */
@@ -382,6 +427,9 @@ const GlobalSearchPanel = ({
   const [airbaseTab, setAirbaseTab] = useState(0)
   const [equipScope, setEquipScope] = useState<EquipScope | null>(initialEquipScope ?? null)
   const [equipSlot, setEquipSlot] = useState<SlotTarget | null>(null)
+  // The reverse of the equipment scope: ships that can carry one item.
+  const [shipScope, setShipScope] = useState<EquipEntry | null>(null)
+  const [shipScopeSlot, setShipScopeSlot] = useState<ShipScopeSlot>('any')
   // The highlighted row is stored by result identity rather than index: editing
   // the query or changing a filter can remove rows above it, and the highlight
   // should stay on the result the user can actually see (or disappear with it).
@@ -466,6 +514,9 @@ const GlobalSearchPanel = ({
     const direct: ShipResult[] = []
     const viaFamily: ShipResult[] = []
     for (const entry of list) {
+      if (shipScope && !shipTakesEquip(entry, shipScope, shipScopeSlot, constState, tables)) {
+        continue
+      }
       const match = matchShip(shipSearchKeys(entry.$ship), shipQueryForms)
       if (!match) continue
       const position = positions.get(entry.ship.api_id)
@@ -488,6 +539,9 @@ const GlobalSearchPanel = ({
     tables,
     shipSearchKeys,
     shipQueryForms,
+    shipScope,
+    shipScopeSlot,
+    constState,
   ])
 
   const airbaseScene = mode === 'equip' && equipScene === 'airbase'
@@ -596,6 +650,19 @@ const GlobalSearchPanel = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const searchShipsFor = useCallback((entry: EquipEntry) => {
+    setActiveKey(null)
+    setShipScope(entry)
+    setShipScopeSlot('any')
+    // Every ship that could carry it should be listed, so start from all tabs
+    // and no event tag filter; the scene and sort are the user's and stay.
+    setTabs(null)
+    setTag('all')
+    setQuery('')
+    setMode('ship')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const results = mode === 'ship' ? shipResults : airbaseScene ? airbaseResults : equipResults
   const allTabsOn = activeTabs.length === allTabIds.length
 
@@ -634,17 +701,31 @@ const GlobalSearchPanel = ({
   )
 
   /**
-   * Runs the highlighted row's existing action. Only ship rows have one: the
-   * same equipment lookup as the row's button. Equipment rows are a lookup aid
-   * with nothing to open, so Enter leaves them and the panel alone.
+   * Runs the highlighted row's own action, the same as its 🔍 button: a ship
+   * row looks up its equipment, an equipment row the ships that can carry it.
    */
   const activateHighlighted = useCallback((): boolean => {
-    if (highlightedIndex < 0 || mode !== 'ship') return false
-    const result = shipResults[highlightedIndex]
+    if (highlightedIndex < 0) return false
+    if (mode === 'ship') {
+      const result = shipResults[highlightedIndex]
+      if (!result) return false
+      searchEquipsFor(result.entry)
+      return true
+    }
+    const result = (airbaseScene ? airbaseResults : equipResults)[highlightedIndex]
     if (!result) return false
-    searchEquipsFor(result.entry)
+    searchShipsFor(result.entry)
     return true
-  }, [highlightedIndex, mode, searchEquipsFor, shipResults])
+  }, [
+    highlightedIndex,
+    mode,
+    airbaseScene,
+    searchEquipsFor,
+    searchShipsFor,
+    shipResults,
+    equipResults,
+    airbaseResults,
+  ])
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // The IME owns these keys while a candidate window is open. 229 is the legacy
@@ -803,6 +884,41 @@ const GlobalSearchPanel = ({
         </FilterRow>
       )}
 
+      {/* The ex-slot takes far fewer items than a normal slot, and only on
+          ships that have opened it, so it gets its own choice. */}
+      {mode === 'ship' && shipScope && (
+        <ScopeBar>
+          <span title={shipScope.$equip.api_name}>
+            {t('main:Ships that can equip {{name}}', {
+              name: translateName(shipScope.$equip.api_name) || shipScope.$equip.api_name,
+            })}
+            {/* Ex-slot eligibility can depend on the level, so name the copy. */}
+            {(shipScope.equip.api_level ?? 0) > 0 && ` ★+${shipScope.equip.api_level}`}
+          </span>
+          <SegmentedControl
+            value={shipScopeSlot}
+            onValueChange={(next) => setShipScopeSlot(next === EXTRA_SLOT ? EXTRA_SLOT : 'any')}
+            options={[
+              { value: 'any', label: t('main:Any slot') },
+              { value: EXTRA_SLOT, label: t('main:Ex') },
+            ]}
+            intent="primary"
+            size="small"
+          />
+          <Button
+            small
+            minimal
+            icon="cross"
+            onClick={() => {
+              setShipScope(null)
+              setShipScopeSlot('any')
+            }}
+          >
+            {t('main:Clear')}
+          </Button>
+        </ScopeBar>
+      )}
+
       {/* A few ships bar particular equipment from particular slots, and the
           ex-slot has rules of its own, so the list is only exact once a slot is
           named. "Any" keeps the whole-ship view the scope opens on. */}
@@ -917,6 +1033,7 @@ const GlobalSearchPanel = ({
                   ? translateName(shipNames.get(entry.equippedOn)) || t('main:Equipped')
                   : t('main:In stock')}
               </Meta>
+              <SearchShipsButton entry={entry} onSearchShips={searchShipsFor} />
               {position && <ListModeTag mode={position.mode} />}
               <PositionTag position={position} />
             </ResultRow>
@@ -942,6 +1059,7 @@ const GlobalSearchPanel = ({
                     ? `${deployment.baseName} · ${t('main:Squadron')} ${deployment.squadron}`
                     : t('main:In stock')}
                 </Meta>
+                <SearchShipsButton entry={entry} onSearchShips={searchShipsFor} />
                 <PositionTag position={position} />
               </ResultRow>
             )

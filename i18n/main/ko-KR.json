@@ -122,6 +122,8 @@
   "Search equipment for this ship": "이 함선의 장비 검색",
   "Other form of {{name}}": "{{name}}의 다른 형태",
   "Equippable by {{name}}": "{{name}} 장착 가능",
+  "Search ships that can equip this": "이 장비를 장착할 수 있는 함선 검색",
+  "Ships that can equip {{name}}": "{{name}} 장착 가능 함선",
   "Clear": "해제",
   "Unequipped list": "미장비",
   "Equipped list": "다른 함선이 장비 중",
