@@ -11,11 +11,14 @@ import { warn } from './utils'
 // Shared, plain-JS cache-path logic (also used by the webview preload's isolated world).
 // Required by absolute path because the main process only babel-registers .es/.ts/.tsx.
 const kcsResourcePath: {
+  getKanColleRoot: (cacheDir: string) => string | undefined
+  isPathWithinRoot: (targetPath: string, rootPath: string) => boolean
   isStaticResource: (pathname?: string) => boolean
-  getCacheCandidatePaths: (cacheDir: string, pathname?: string) => [string, string]
+  getCacheCandidatePaths: (cacheDir: string, pathname?: string) => string[]
 } = require(path.join(ROOT, 'assets', 'js', 'kcs-resource-path'))
 
-const { isStaticResource, getCacheCandidatePaths } = kcsResourcePath
+const { getKanColleRoot, isPathWithinRoot, isStaticResource, getCacheCandidatePaths } =
+  kcsResourcePath
 
 // Privileged scheme used to serve hacked/cached KanColle assets to the game page. `secure`
 // + `bypassCSP` let it load into the https game page without mixed-content/CSP blocks, and
@@ -47,6 +50,27 @@ const OVERRIDE_ONLY_RESOURCE_TYPES = new Set(['script'])
 
 const getCacheDir = () => config.get('poi.misc.cache.path', DEFAULT_CACHE_PATH)
 
+const resolveContainedRealpathAsync = async (
+  cacheDir: string,
+  candidatePath: string,
+  realKanColleRoot?: string,
+): Promise<string | undefined> => {
+  const kanColleRoot = getKanColleRoot(cacheDir)
+  if (!kanColleRoot || !isPathWithinRoot(candidatePath, kanColleRoot)) {
+    return undefined
+  }
+  try {
+    const resolvedRealRoot = realKanColleRoot ?? (await fsp.realpath(kanColleRoot))
+    const realCandidate = await fsp.realpath(candidatePath)
+    if (!isPathWithinRoot(realCandidate, resolvedRealRoot)) {
+      return undefined
+    }
+    return realCandidate
+  } catch (_e) {
+    return undefined
+  }
+}
+
 export const readKcsResource = async (
   pathname: string,
   serverIp?: string,
@@ -57,16 +81,17 @@ export const readKcsResource = async (
 
   const cacheDir = getCacheDir()
   const [, originFilePath] = getCacheCandidatePaths(cacheDir, pathname)
-  const resolvedCacheRoot = path.resolve(cacheDir, 'KanColle')
-  const resolvedOriginFilePath = path.resolve(originFilePath)
-  if (!resolvedOriginFilePath.startsWith(resolvedCacheRoot + path.sep)) {
+  if (!originFilePath) {
     return undefined
   }
 
-  try {
-    return await fsp.readFile(resolvedOriginFilePath)
-  } catch (_e) {
-    // Continue to fetch resources from game server
+  const resolvedOriginFilePath = await resolveContainedRealpathAsync(cacheDir, originFilePath)
+  if (resolvedOriginFilePath) {
+    try {
+      return await fsp.readFile(resolvedOriginFilePath)
+    } catch (_e) {
+      // Continue to fetch resources from game server
+    }
   }
 
   if (!serverIp) {
@@ -92,12 +117,29 @@ const findHackFilePathAsync = async (
   pathname: string,
   overrideOnly = false,
 ): Promise<string | undefined> => {
-  const [hackedFilePath, originFilePath] = getCacheCandidatePaths(cacheDir, pathname)
-  const candidates = overrideOnly ? [hackedFilePath] : [hackedFilePath, originFilePath]
-  for (const candidate of candidates) {
+  const kanColleRoot = getKanColleRoot(cacheDir)
+  if (!kanColleRoot) {
+    return undefined
+  }
+  const candidates = getCacheCandidatePaths(cacheDir, pathname)
+  if (candidates.length === 0) {
+    return undefined
+  }
+  let realKanColleRoot: string
+  try {
+    realKanColleRoot = await fsp.realpath(kanColleRoot)
+  } catch (_e) {
+    return undefined
+  }
+  const targetCandidates = overrideOnly ? [candidates[0]] : candidates
+  for (const candidate of targetCandidates) {
+    const realCandidate = await resolveContainedRealpathAsync(cacheDir, candidate, realKanColleRoot)
+    if (!realCandidate) {
+      continue
+    }
     try {
-      await fsp.access(candidate, constants.R_OK)
-      return candidate
+      await fsp.access(realCandidate, constants.R_OK)
+      return realCandidate
     } catch (_e) {
       // try next candidate
     }
@@ -116,9 +158,8 @@ export const readKcsResourceOverride = async (pathname: string): Promise<Buffer 
     return undefined
   }
 
-  const resolvedCacheRoot = path.resolve(cacheDir, 'KanColle')
-  const resolvedOverrideFilePath = path.resolve(overrideFilePath)
-  if (!resolvedOverrideFilePath.startsWith(resolvedCacheRoot + path.sep)) {
+  const resolvedOverrideFilePath = await resolveContainedRealpathAsync(cacheDir, overrideFilePath)
+  if (!resolvedOverrideFilePath) {
     return undefined
   }
 
@@ -161,16 +202,13 @@ export const registerKcsResourceProtocol = () => {
           return
         }
         const { pathname } = new URL(details.url)
-        if (!isStaticResource(pathname)) {
+        const decodedPathname = decodeURIComponent(pathname)
+        if (!isStaticResource(decodedPathname)) {
           callback({})
           return
         }
         const overrideOnly = OVERRIDE_ONLY_RESOURCE_TYPES.has(details.resourceType)
-        const filePath = await findHackFilePathAsync(
-          getCacheDir(),
-          decodeURIComponent(pathname),
-          overrideOnly,
-        )
+        const filePath = await findHackFilePathAsync(getCacheDir(), decodedPathname, overrideOnly)
         if (filePath) {
           callback({ redirectURL: `${SCHEME}://resource${pathname}` })
         } else {
@@ -183,12 +221,17 @@ export const registerKcsResourceProtocol = () => {
   )
 
   // Serve the resolved local file. Resolution is re-done from the request pathname (never a
-  // page-supplied file path) and clamped to the cache dir, so the page cannot read arbitrary
-  // files through this scheme.
+  // page-supplied file path) and clamped to the KanColle cache root (including canonical
+  // symlink targets), returning a uniform 404 for missing or out-of-bounds paths.
   ses.protocol.handle(SCHEME, async (request) => {
     try {
       const { pathname } = new URL(request.url)
-      const decodedPathname = decodeURIComponent(pathname)
+      let decodedPathname: string
+      try {
+        decodedPathname = decodeURIComponent(pathname)
+      } catch (_e) {
+        return new Response(null, { status: 404 })
+      }
       if (!isStaticResource(decodedPathname)) {
         return new Response(null, { status: 404 })
       }
@@ -197,10 +240,9 @@ export const registerKcsResourceProtocol = () => {
       if (!filePath) {
         return new Response(null, { status: 404 })
       }
-      const resolved = path.resolve(filePath)
-      if (!resolved.startsWith(path.resolve(cacheDir) + path.sep)) {
-        warn('kcs-resource: refusing to serve path outside cache dir', resolved)
-        return new Response(null, { status: 403 })
+      const resolved = await resolveContainedRealpathAsync(cacheDir, filePath)
+      if (!resolved) {
+        return new Response(null, { status: 404 })
       }
       const fileResponse = await net.fetch(pathToFileURL(resolved).href)
       const headers = new Headers(fileResponse.headers)
