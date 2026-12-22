@@ -16,9 +16,9 @@ const Frame = styled.div`
 `
 
 // The failure cases below deliberately exercise the production error path, so
-// the component logs the thrown error. Match those two exact messages and let
+// the component logs the thrown error. Match that exact message and let
 // any other console error escape to the real console.
-const CONNECTION_TEST_ERRORS = new Set(['could not connect', 'certificate file is not readable'])
+const CONNECTION_TEST_ERRORS = new Set(['certificate file is not readable'])
 
 const isExpectedConnectionDiagnostic: ConsoleMatcher = (args) => {
   const [diagnostic] = args
@@ -205,9 +205,24 @@ export const HttpProxyWithAuth = {
     await waitFor(() => expect(getStore('config.proxy.http.host')).toBe('proxy.example.com'))
     expect(typeof getStore('config.proxy.http.host')).toBe('string')
 
+    fireEvent.change(port, { target: { value: '70000' } })
+    expect(
+      canvas.getByText(i18next.t('setting:proxy-port-invalid', { min: 1, max: 65535 })),
+    ).toBeVisible()
+
     fireEvent.change(port, { target: { value: '8080' } })
     await waitFor(() => expect(getStore('config.proxy.http.port')).toBe(8080))
     expect(typeof getStore('config.proxy.http.port')).toBe('number')
+    expect(
+      canvas.queryByText(i18next.t('setting:proxy-port-invalid', { min: 1, max: 65535 })),
+    ).toBeNull()
+
+    const allowDirectFallback = canvas.getByRole('checkbox', {
+      name: i18next.t('setting:Allow direct fallback'),
+    })
+    expect(allowDirectFallback).not.toBeChecked()
+    await userEvent.click(allowDirectFallback)
+    await waitFor(() => expect(getStore('config.proxy.allowDirectFallback')).toBe(true))
 
     await userEvent.click(requirePassword)
     await waitFor(() => expect(getStore('config.proxy.http.requirePassword')).toBe(true))
@@ -336,7 +351,14 @@ export const ConnectionTestAndCA = {
       })
       const toastTitle = i18next.t('setting:Connection test')
 
-      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+      fetchMock.mockImplementation(async (input) => {
+        if (input === 'https://play.games.dmm.com/game/kancolle') {
+          const res = new Response('ok', { status: 200 })
+          Object.defineProperty(res, 'url', { value: 'https://play.games.dmm.com/game/kancolle' })
+          return res
+        }
+        return new Response(null, { status: 204 })
+      })
       await userEvent.click(startTest)
       await waitFor(() =>
         expect(toastMock).toHaveBeenCalledWith(i18next.t('setting:Your connection looks good'), {
@@ -345,13 +367,32 @@ export const ConnectionTestAndCA = {
         }),
       )
       expect(fetchMock).toHaveBeenCalledWith(
+        'https://play.games.dmm.com/game/kancolle',
+        expect.objectContaining({ signal: expect.anything() }),
+      )
+      expect(fetchMock).toHaveBeenCalledWith(
         'https://www.google.com/gen_204',
         expect.objectContaining({ signal: expect.anything() }),
       )
+      expect(canvas.getByTestId('connection-diagnostics-results')).toBeVisible()
+      expect(canvas.getByTestId('diagnostic-target-dmm')).toBeVisible()
+      expect(canvas.getByTestId('diagnostic-target-google')).toBeVisible()
+      expect(
+        canvas.getByRole('button', { name: i18next.t('setting:Copy diagnostics') }),
+      ).toBeVisible()
       await waitFor(() => expect(startTest).toBeEnabled())
 
       toastMock.mockClear()
-      fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
+      fetchMock.mockImplementation(async (input) => {
+        if (input === 'https://play.games.dmm.com/game/kancolle') {
+          const res = new Response('region blocked', { status: 200 })
+          Object.defineProperty(res, 'url', {
+            value: 'https://play.games.dmm.com/not-available-in-your-region',
+          })
+          return res
+        }
+        return new Response(null, { status: 503 })
+      })
       await userEvent.click(startTest)
       await waitFor(() =>
         expect(toastMock).toHaveBeenCalledWith(
@@ -359,6 +400,7 @@ export const ConnectionTestAndCA = {
           { type: 'error', title: toastTitle },
         ),
       )
+      expect(canvas.getByText(i18next.t('setting:diagnostic-dmm-region-warning'))).toBeVisible()
       await waitFor(() => expect(startTest).toBeEnabled())
 
       const testCertificate = canvas.getByRole('button', {
@@ -394,12 +436,12 @@ export const ConnectionTestAndCA = {
       )
       expect(canvas.queryByRole('button', { name: i18next.t('setting:Test') })).toBeNull()
 
-      // Both deliberate failures ran through the production error handler.
+      // The deliberate CA failure ran through the production error handler.
       const errorMessages = consoleGuard.expected
         .map(([diagnostic]) => diagnostic)
         .filter((diagnostic): diagnostic is Error => diagnostic instanceof Error)
         .map((diagnostic) => diagnostic.message)
-      expect(errorMessages).toEqual(['could not connect', 'certificate file is not readable'])
+      expect(errorMessages).toEqual(['certificate file is not readable'])
       expect(consoleGuard.unexpected).toEqual([])
     } finally {
       consoleGuard.restore()

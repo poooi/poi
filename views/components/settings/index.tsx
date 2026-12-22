@@ -6,7 +6,12 @@ import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
 
-import { SETTINGS_TAB_DISPLAY, SETTINGS_TAB_PLUGINS, subscribeSettingsPage } from './navigation'
+import {
+  SETTINGS_TAB_DISPLAY,
+  SETTINGS_TAB_NETWORK,
+  SETTINGS_TAB_PLUGINS,
+  subscribeSettingsPage,
+} from './navigation'
 
 export { displayName, icon, name } from './metadata'
 
@@ -37,7 +42,7 @@ const TABS: Array<{
     load: () => require('./display').DisplayConfig,
   },
   {
-    id: 2,
+    id: SETTINGS_TAB_NETWORK,
     title: 'Network',
     icon: 'link',
     load: () => require('./network').NetworkConfig,

@@ -5,6 +5,7 @@
 
 /** Ids of the settings tabs, as listed in ./index.tsx. */
 export const SETTINGS_TAB_DISPLAY = 1
+export const SETTINGS_TAB_NETWORK = 2
 export const SETTINGS_TAB_PLUGINS = 3
 
 /** Element id of a plugin's row on the plugins page, installed or recommended. */

@@ -1,15 +1,20 @@
+import { Intent } from '@blueprintjs/core'
 import { get } from 'lodash'
-import React from 'react'
+import React, { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { styled } from 'styled-components'
 import { IntegerConfig } from 'views/components/settings/components/integer'
 import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
 import { TextConfig } from 'views/components/settings/components/text'
 import { useConfig } from 'views/components/settings/components/use-config'
 
+const MIN_PROXY_PORT = 1
+const MAX_PROXY_PORT = 65535
+
 const DEFAULT = {
   http: {
     host: '127.0.0.1',
-    port: 8099,
+    port: 8118,
     requirePassword: false,
     username: '',
     password: '',
@@ -19,6 +24,16 @@ const DEFAULT = {
     port: 1080,
   },
 }
+
+const isValidProxyPort = (value: unknown): boolean =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= MIN_PROXY_PORT &&
+  value <= MAX_PROXY_PORT
+
+const PortValidationError = styled.span`
+  color: var(--bp-intent-danger, #cd4246);
+`
 
 type ProxyType = keyof typeof DEFAULT
 
@@ -31,6 +46,23 @@ interface Props {
 export const ProxyConfig = ({ type, enablePassword }: Props) => {
   const { t } = useTranslation('setting')
   const requirePassword = useConfig(`proxy.${type}.requirePassword`, false)
+  const storedPort = useConfig(`proxy.${type}.port`, DEFAULT[type].port)
+  const [portDraft, setPortDraft] = useState<{
+    value?: number
+    raw?: string
+  }>({})
+
+  const handlePortDraftChange = useCallback(
+    (valueAsNumber: number | undefined, valueAsString: string | undefined) => {
+      setPortDraft({ value: valueAsNumber, raw: valueAsString })
+    },
+    [],
+  )
+
+  const hasDraft = portDraft.raw !== undefined
+  const isPortInvalid = hasDraft
+    ? portDraft.raw?.trim() === '' || !isValidProxyPort(portDraft.value)
+    : !isValidProxyPort(storedPort)
 
   return (
     <>
@@ -42,13 +74,24 @@ export const ProxyConfig = ({ type, enablePassword }: Props) => {
         />
       </SettingRow>
 
-      <SettingRow label={t('Proxy server port')}>
+      <SettingRow
+        label={t('Proxy server port')}
+        description={
+          isPortInvalid ? (
+            <PortValidationError role="alert">
+              {t('proxy-port-invalid', { min: MIN_PROXY_PORT, max: MAX_PROXY_PORT })}
+            </PortValidationError>
+          ) : undefined
+        }
+      >
         <IntegerConfig
           clampValueOnBlur
-          min={0}
-          max={65535}
+          min={MIN_PROXY_PORT}
+          max={MAX_PROXY_PORT}
+          intent={isPortInvalid ? Intent.DANGER : Intent.NONE}
+          onDraftChange={handlePortDraftChange}
           configName={`proxy.${type}.port`}
-          defaultValue={get(DEFAULT, [type, 'port'], 0)}
+          defaultValue={get(DEFAULT, [type, 'port'], DEFAULT.http.port)}
         />
       </SettingRow>
 

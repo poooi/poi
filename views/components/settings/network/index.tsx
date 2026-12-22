@@ -2,7 +2,7 @@ import { HTMLSelect } from '@blueprintjs/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Section, SettingsPage } from 'views/components/settings/components/section'
-import { SettingRow } from 'views/components/settings/components/setting-row'
+import { SettingRow, SwitchRow } from 'views/components/settings/components/setting-row'
 import { TextConfig } from 'views/components/settings/components/text'
 import { useConfig } from 'views/components/settings/components/use-config'
 
@@ -37,6 +37,14 @@ export const ProxiesConfig = () => {
 
       {use === 'http' && <ProxyConfig type="http" enablePassword />}
       {use === 'socks5' && <ProxyConfig type="socks5" />}
+      {(use === 'http' || use === 'socks5') && (
+        <SwitchRow
+          label={t('Allow direct fallback')}
+          description={t('allow-direct-fallback-description')}
+          configName="proxy.allowDirectFallback"
+          defaultValue={false}
+        />
+      )}
       {use === 'pac' && (
         <SettingRow label={t('PAC address')} labelFor="setting-proxy-pac" stacked>
           <TextConfig id="setting-proxy-pac" configName="proxy.pacAddr" defaultValue="" fill />
