@@ -64,6 +64,60 @@ jobs:
           csc_link: ${{ secrets.CSC_LINK }}
           csc_key_password: ${{ secrets.CSC_KEY_PASSWORD }}
 
+  upload-sentry-symbols:
+    name: Upload Sentry Electron Symbols
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Sentry credentials
+        id: check-sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [[ -n "$SENTRY_AUTH_TOKEN" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Sentry symbol upload: SENTRY_AUTH_TOKEN secret is not configured."
+          fi
+
+      - name: Checkout code
+        if: steps.check-sentry.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.check-sentry.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+
+      - name: Get npm cache directory
+        if: steps.check-sentry.outputs.configured == 'true'
+        id: npm-cache-dir
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache npm dependencies
+        if: steps.check-sentry.outputs.configured == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.npm-cache-dir.outputs.dir }}
+          key: v1-${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            v1-${{ runner.os }}-node-
+
+      - name: Install dependencies
+        if: steps.check-sentry.outputs.configured == 'true'
+        run: |
+          npm ci
+          npm install --no-save --no-audit --no-fund @sentry/cli
+
+      - name: Upload Electron debug symbols
+        if: steps.check-sentry.outputs.configured == 'true'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG || 'poi' }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT || 'poi' }}
+        run: node build/sentry-symbols.js
+
   create-release:
     name: Create GitHub Release
     needs: [linux, macos, windows]
