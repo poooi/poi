@@ -500,6 +500,34 @@ export const LateTranslation = {
   ),
 } satisfies Story
 
+/**
+ * Stat labels in the equipment tooltip come from a helper outside the compiled
+ * component and must follow a language switch too.
+ */
+export const LanguageSwitchWithTooltipOpen = {
+  play: async ({ canvasElement }) => {
+    const row = getRow(canvasElement, 1)
+    const { language } = i18next
+    const label = () => i18next.t('data:Firepower')
+    const before = label()
+    const tooltip = await hoverTooltip(row.querySelector('.ship-slot .slotitem-container'), before)
+
+    try {
+      await i18next.changeLanguage(language === 'zh-CN' ? 'en-US' : 'zh-CN')
+      expect(label()).not.toBe(before)
+      await waitFor(() => expect(tooltip.textContent).toContain(label()))
+      expect(tooltip.textContent).not.toContain(before)
+    } finally {
+      await i18next.changeLanguage(language)
+    }
+  },
+  render: (args) => (
+    <Frame>
+      <ShipRow {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
 export const FleetOverview = {
   parameters: {
     portState: fleetOverviewState,

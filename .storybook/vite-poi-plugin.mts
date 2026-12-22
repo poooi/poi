@@ -108,7 +108,7 @@ export function poiReactCompilerPlugin(repoRoot: string): Plugin {
     async transform(code, id) {
       const filename = id.split('?')[0]
       if (!filename.startsWith(viewsDir) || !/\.tsx?$/.test(filename)) return undefined
-      if (!code.includes("'use memo'")) return undefined
+      if (!code.includes('use memo')) return undefined
 
       const result = await transformAsync(code, {
         filename,
