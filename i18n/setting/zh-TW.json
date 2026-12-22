@@ -381,5 +381,12 @@
   "Allow reading and changing settings": "允許讀取與修改設定",
   "Allow app control": "允許控制應用程式",
   "mcp-allow-app-control-description": "靜音、視窗置頂與重新載入遊戲。",
-  "Forward notifications": "轉發通知"
+  "Forward notifications": "轉發通知",
+  "settings-search-placeholder": "搜尋設定（或輸入 :changed）…",
+  "settings-modified-only": "僅已修改",
+  "settings-search-clear": "清除",
+  "settings-search-results-count": "{{count}} 項符合的設定",
+  "settings-search-empty": "沒有符合的設定。",
+  "settings-modified-empty": "所有已索引的設定目前皆為預設值。",
+  "settings-value-diff": "{{current}}（預設：{{defaultValue}}）"
 }

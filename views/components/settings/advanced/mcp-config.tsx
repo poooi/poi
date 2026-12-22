@@ -143,7 +143,7 @@ export const McpConfig = () => {
           <SettingRow label={t('Status')} description={statusDescription(status)} indent>
             <StatusTag status={status} />
           </SettingRow>
-          <SettingRow label={t('Port')} indent>
+          <SettingRow label={t('Port')} configName="poi.mcp.port" indent>
             <IntegerConfig
               clampValueOnBlur
               min={1024}

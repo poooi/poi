@@ -381,5 +381,12 @@
   "Allow reading and changing settings": "允许读取和修改设置",
   "Allow app control": "允许控制应用",
   "mcp-allow-app-control-description": "静音、窗口置顶和重新载入游戏。",
-  "Forward notifications": "转发通知"
+  "Forward notifications": "转发通知",
+  "settings-search-placeholder": "搜索设置（或输入 :changed）…",
+  "settings-modified-only": "仅已修改",
+  "settings-search-clear": "清除",
+  "settings-search-results-count": "{{count}} 项匹配设置",
+  "settings-search-empty": "没有匹配的设置。",
+  "settings-modified-empty": "所有已索引的设置当前均为默认值。",
+  "settings-value-diff": "{{current}}（默认：{{defaultValue}}）"
 }

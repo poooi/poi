@@ -45,7 +45,11 @@ export const CustomCertificateAuthority = () => {
 
   return (
     // the description already says it needs a restart, so no restart tag here
-    <SettingRow description={t('setting:custom-certificate-authority-description')} stacked>
+    <SettingRow
+      description={t('setting:custom-certificate-authority-description')}
+      configName="poi.network.customCertificateAuthority"
+      stacked
+    >
       <FolderPickerConfig
         label={t('setting:Custom Certificate Authority')}
         configName="poi.network.customCertificateAuthority"

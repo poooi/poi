@@ -34,7 +34,11 @@ export const ProxyConfig = ({ type, enablePassword }: Props) => {
 
   return (
     <>
-      <SettingRow label={t('Proxy server address')} labelFor={`setting-proxy-${type}-host`}>
+      <SettingRow
+        label={t('Proxy server address')}
+        labelFor={`setting-proxy-${type}-host`}
+        configName={`proxy.${type}.host`}
+      >
         <TextConfig
           id={`setting-proxy-${type}-host`}
           configName={`proxy.${type}.host`}
@@ -42,7 +46,7 @@ export const ProxyConfig = ({ type, enablePassword }: Props) => {
         />
       </SettingRow>
 
-      <SettingRow label={t('Proxy server port')}>
+      <SettingRow label={t('Proxy server port')} configName={`proxy.${type}.port`}>
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -59,7 +63,12 @@ export const ProxyConfig = ({ type, enablePassword }: Props) => {
             configName={`proxy.${type}.requirePassword`}
             defaultValue={false}
           />
-          <SettingRow label={t('Username')} labelFor={`setting-proxy-${type}-username`} indent>
+          <SettingRow
+            label={t('Username')}
+            labelFor={`setting-proxy-${type}-username`}
+            configName={`proxy.${type}.username`}
+            indent
+          >
             <TextConfig
               id={`setting-proxy-${type}-username`}
               disabled={!requirePassword}
@@ -67,7 +76,12 @@ export const ProxyConfig = ({ type, enablePassword }: Props) => {
               defaultValue={get(DEFAULT, [type, 'username'], '')}
             />
           </SettingRow>
-          <SettingRow label={t('Password')} labelFor={`setting-proxy-${type}-password`} indent>
+          <SettingRow
+            label={t('Password')}
+            labelFor={`setting-proxy-${type}-password`}
+            configName={`proxy.${type}.password`}
+            indent
+          >
             <TextConfig
               id={`setting-proxy-${type}-password`}
               disabled={!requirePassword}

@@ -10,6 +10,7 @@ import { getStore } from 'views/redux/create-store'
 import { gameRefreshPage, gameReload } from 'views/services/utils'
 
 import { Section } from '../components/section'
+import { settingRowAnchor } from '../navigation'
 
 const wvStatus = {
   Loading: 0,
@@ -151,7 +152,7 @@ export const NavigatorBar = () => {
     )
 
   return (
-    <Section className="navigator" title={t('Browser')}>
+    <Section id={settingRowAnchor('poi.misc.homepage')} className="navigator" title={t('Browser')}>
       <Wrapper>
         <URL className="navigator-url">
           <InputGroup

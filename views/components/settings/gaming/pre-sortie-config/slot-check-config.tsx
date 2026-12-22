@@ -20,7 +20,11 @@ export const SlotCheckConfig = ({ type }: Props) => {
         configName={`poi.mapStartCheck.${type}.enable`}
         defaultValue={false}
       />
-      <SettingRow label={t('Threshold')} indent>
+      <SettingRow
+        label={t('Threshold')}
+        configName={`poi.mapStartCheck.${type}.minFreeSlots`}
+        indent
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}

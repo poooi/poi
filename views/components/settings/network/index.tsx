@@ -24,6 +24,7 @@ export const ProxiesConfig = () => {
         label={t('Type')}
         labelFor="setting-proxy-type"
         description={use === 'none' ? t('Will connect to server directly') : undefined}
+        configName="proxy.use"
       >
         <HTMLSelect id="setting-proxy-type" value={use} onChange={handleChangeUse}>
           <option value="http">HTTP {t('proxy')}</option>
@@ -38,7 +39,12 @@ export const ProxiesConfig = () => {
       {use === 'http' && <ProxyConfig type="http" enablePassword />}
       {use === 'socks5' && <ProxyConfig type="socks5" />}
       {use === 'pac' && (
-        <SettingRow label={t('PAC address')} labelFor="setting-proxy-pac" stacked>
+        <SettingRow
+          label={t('PAC address')}
+          labelFor="setting-proxy-pac"
+          configName="proxy.pacAddr"
+          stacked
+        >
           <TextConfig id="setting-proxy-pac" configName="proxy.pacAddr" defaultValue="" fill />
         </SettingRow>
       )}

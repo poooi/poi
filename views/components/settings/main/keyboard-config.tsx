@@ -11,7 +11,7 @@ export const KeyboardConfig = () => {
   const { t } = useTranslation('setting')
   return (
     <Section title={t('Keyboard & window')}>
-      <SettingRow label={t('Boss key')}>
+      <SettingRow label={t('Boss key')} configName="poi.shortcut.bosskey">
         {isMacOS ? (
           <ShortcutConfig configName="poi.shortcut.bosskey.macos" defaultValue="Cmd+H" disabled />
         ) : (
@@ -19,7 +19,7 @@ export const KeyboardConfig = () => {
         )}
       </SettingRow>
 
-      <SettingRow label={t('Search ships and equipment')}>
+      <SettingRow label={t('Search ships and equipment')} configName="poi.shortcut.search">
         <ShortcutConfig configName="poi.shortcut.search" defaultValue="CmdOrCtrl+F" />
       </SettingRow>
 

@@ -1,12 +1,32 @@
 import { Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
 import { map } from 'lodash'
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
 import { styled } from 'styled-components'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
 
-import { SETTINGS_TAB_DISPLAY, SETTINGS_TAB_PLUGINS, subscribeSettingsPage } from './navigation'
+import {
+  notifySettingsAnchor,
+  SETTINGS_TAB_ABOUT,
+  SETTINGS_TAB_ADVANCED,
+  SETTINGS_TAB_DISPLAY,
+  SETTINGS_TAB_GAMING,
+  SETTINGS_TAB_GENERAL,
+  SETTINGS_TAB_NETWORK,
+  SETTINGS_TAB_PLUGINS,
+  subscribeSettingsPage,
+  type SettingsPageRequest,
+} from './navigation'
+import {
+  filterSettingsCatalog,
+  isSettingModified,
+  parseSettingsQuery,
+  type DiffOptions,
+} from './search-filter'
+import { SETTINGS_CATALOG, type SettingCatalogEntry } from './settings-catalog'
+import { SettingsSearchBar, SettingsSearchResults } from './settings-search'
 
 export { displayName, icon, name } from './metadata'
 
@@ -19,13 +39,13 @@ const TABS: Array<{
   load: () => React.ComponentType
 }> = [
   {
-    id: 0,
+    id: SETTINGS_TAB_GENERAL,
     title: 'General',
     icon: 'wrench',
     load: () => require('./main').PoiConfig,
   },
   {
-    id: 4,
+    id: SETTINGS_TAB_GAMING,
     title: 'Gaming',
     icon: 'gamepad',
     load: () => require('./gaming').GamingConfig,
@@ -37,7 +57,7 @@ const TABS: Array<{
     load: () => require('./display').DisplayConfig,
   },
   {
-    id: 2,
+    id: SETTINGS_TAB_NETWORK,
     title: 'Network',
     icon: 'link',
     load: () => require('./network').NetworkConfig,
@@ -49,13 +69,13 @@ const TABS: Array<{
     load: () => require('./plugin').PluginConfig,
   },
   {
-    id: 5,
+    id: SETTINGS_TAB_ADVANCED,
     title: 'Advanced',
     icon: 'sliders',
     load: () => require('./advanced').AdvancedSettings,
   },
   {
-    id: -1,
+    id: SETTINGS_TAB_ABOUT,
     title: 'About',
     icon: 'question-circle',
     load: () => require('./about').About,
@@ -160,9 +180,20 @@ const RAIL_MAX_HEIGHT = 560
 // how long a settings-page request waits for its anchor to be laid out, and how often it looks
 const ANCHOR_WAIT_MS = 3000
 const ANCHOR_POLL_MS = 50
+const HIGHLIGHT_MS = 2000
 
 const TabStripFrame = styled.div`
+  display: flex;
+  flex-direction: column;
   height: 100%;
+`
+
+const TabsHost = styled.div<{ $hidden: boolean }>`
+  flex: ${({ $hidden }) => ($hidden ? '0 0 0' : '1')};
+  min-height: 0;
+  height: ${({ $hidden }) => ($hidden ? '0' : 'auto')};
+  overflow: ${({ $hidden }) => ($hidden ? 'hidden' : 'visible')};
+  content-visibility: ${({ $hidden }) => ($hidden ? 'hidden' : 'visible')};
 `
 
 /**
@@ -191,18 +222,62 @@ const useSideRail = (frameRef: React.RefObject<HTMLDivElement | null>) => {
   return rail
 }
 
+type ConfigRootState = { config?: Record<string, unknown> }
+
 const SettingsComponent = () => {
   const { t, i18n } = useTranslation(['setting'])
-  const [activeTab, setActiveTab] = useState(0)
+  const liveConfig = useSelector((state: ConfigRootState) => state.config ?? {})
+  const [activeTab, setActiveTab] = useState<number>(SETTINGS_TAB_GENERAL)
   // Subpages are loaded on first visit. `require` is cached by Node, so a tab
   // loaded once keeps its component (and state) when the user switches back.
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([SETTINGS_TAB_GENERAL]))
+  const [searchQuery, setSearchQuery] = useState('')
+  const [modifiedOnlyToggle, setModifiedOnlyToggle] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<Tabs | null>(null)
+  const scrollTimerRef = useRef<number>(0)
+  const highlightTimerRef = useRef<number>(0)
+  const highlightedElRef = useRef<HTMLElement | null>(null)
   const rail = useSideRail(frameRef)
   // the rail lists tabs top to bottom, so every label fits beside its icon
   const density = useFitDensity(frameRef, '.bp6-tab-list', DENSITIES, i18n.language, !rail)
   useTabIndicatorSync(tabsRef, frameRef, `${i18n.language}:${rail}`)
+
+  const diffOptions = useMemo<DiffOptions>(
+    () => ({
+      defaultLanguage: typeof window.language === 'string' ? window.language : undefined,
+      defaultMirror:
+        typeof navigator !== 'undefined' && navigator.language === 'zh-CN' ? 'taobao' : 'npm',
+    }),
+    [],
+  )
+
+  const parsedQuery = useMemo(
+    () => parseSettingsQuery(searchQuery, modifiedOnlyToggle),
+    [searchQuery, modifiedOnlyToggle],
+  )
+  const isSearching = searchQuery.trim() !== '' || modifiedOnlyToggle
+
+  const modifiedCount = useMemo(
+    () =>
+      SETTINGS_CATALOG.reduce(
+        (count, entry) => count + (isSettingModified(entry, liveConfig, diffOptions) ? 1 : 0),
+        0,
+      ),
+    [liveConfig, diffOptions],
+  )
+
+  const searchResults = useMemo(() => {
+    if (!isSearching) return []
+    return filterSettingsCatalog(
+      SETTINGS_CATALOG,
+      liveConfig,
+      searchQuery,
+      modifiedOnlyToggle,
+      (key, options) => String(t(key, options)),
+      diffOptions,
+    )
+  }, [isSearching, liveConfig, searchQuery, modifiedOnlyToggle, t, diffOptions])
 
   const panels = useMemo(() => {
     const loaded = new Map<number, React.ComponentType>()
@@ -212,7 +287,7 @@ const SettingsComponent = () => {
     return loaded
   }, [visited])
 
-  const selectTab = (id: number) => {
+  const selectTab = useCallback((id: number) => {
     setActiveTab(id)
     setVisited((prev) => {
       if (prev.has(id)) return prev
@@ -220,71 +295,147 @@ const SettingsComponent = () => {
       next.add(id)
       return next
     })
-  }
+  }, [])
+
+  const applyHighlight = useCallback((target: HTMLElement) => {
+    window.clearTimeout(highlightTimerRef.current)
+    if (highlightedElRef.current) {
+      delete highlightedElRef.current.dataset.settingsHighlight
+    }
+    target.dataset.settingsHighlight = 'true'
+    highlightedElRef.current = target
+    highlightTimerRef.current = window.setTimeout(() => {
+      if (highlightedElRef.current === target) {
+        delete target.dataset.settingsHighlight
+        highlightedElRef.current = null
+      }
+    }, HIGHLIGHT_MS)
+  }, [])
+
+  const navigateToRequest = useCallback(
+    ({ tabId, anchor, fallbackAnchor }: SettingsPageRequest) => {
+      selectTab(tabId)
+      if (!anchor) return
+      notifySettingsAnchor(anchor)
+      // The page may load on this switch, however long that takes: wait until the anchor is
+      // laid out (hidden pages keep a 0px box), giving up after a few seconds.
+      window.clearTimeout(scrollTimerRef.current)
+      const deadline = Date.now() + ANCHOR_WAIT_MS
+      const fallbackAfter = Date.now() + 300
+      const scrollWhenLaidOut = () => {
+        const primary = document.getElementById(anchor)
+        if (primary && primary.getBoundingClientRect().height > 0) {
+          primary.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          applyHighlight(primary)
+          return
+        }
+        if (fallbackAnchor && Date.now() >= fallbackAfter) {
+          const fallback = document.getElementById(fallbackAnchor)
+          if (fallback && fallback.getBoundingClientRect().height > 0) {
+            fallback.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            applyHighlight(fallback)
+            return
+          }
+        }
+        if (Date.now() < deadline) {
+          scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+        }
+      }
+      scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+    },
+    [selectTab, applyHighlight],
+  )
+
+  const clearSearch = useCallback(() => {
+    setSearchQuery('')
+    setModifiedOnlyToggle(false)
+  }, [])
+
+  const handleSelectResult = useCallback(
+    (entry: SettingCatalogEntry) => {
+      clearSearch()
+      navigateToRequest({
+        tabId: entry.tabId,
+        anchor: entry.anchor,
+        fallbackAnchor: entry.fallbackAnchor,
+      })
+    },
+    [clearSearch, navigateToRequest],
+  )
 
   // another part of the window (e.g. the control bar's menu) asked for a page
   useEffect(() => {
-    let scrollTimer = 0
-    const unsubscribe = subscribeSettingsPage(({ tabId, anchor }) => {
-      selectTab(tabId)
-      if (!anchor) return
-      // The page may load on this switch, however long that takes: wait until the anchor is
-      // laid out (hidden pages keep a 0px box), giving up after a few seconds.
-      window.clearTimeout(scrollTimer)
-      const deadline = Date.now() + ANCHOR_WAIT_MS
-      const scrollWhenLaidOut = () => {
-        const target = document.getElementById(anchor)
-        if (target && target.getBoundingClientRect().height > 0) {
-          target.scrollIntoView({ block: 'start', behavior: 'smooth' })
-        } else if (Date.now() < deadline) {
-          scrollTimer = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
-        }
-      }
-      scrollTimer = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+    const unsubscribe = subscribeSettingsPage((request) => {
+      clearSearch()
+      navigateToRequest(request)
     })
     return () => {
-      window.clearTimeout(scrollTimer)
+      window.clearTimeout(scrollTimerRef.current)
+      window.clearTimeout(highlightTimerRef.current)
+      if (highlightedElRef.current) {
+        delete highlightedElRef.current.dataset.settingsHighlight
+        highlightedElRef.current = null
+      }
       unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // selectTab only calls state setters
+  }, [clearSearch, navigateToRequest])
 
   return (
     <TabStripFrame ref={frameRef}>
-      <SettingsTabs
-        ref={tabsRef}
-        selectedTabId={activeTab}
-        id="settings-view-tabs"
-        vertical={rail}
-        className="settings-view-tabs"
-        onChange={(id) => selectTab(Number(id))}
-      >
-        {map(TABS, (tab) => {
-          const Component = panels.get(tab.id)
-          // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
-          const label = t(tab.title, { context: 'tab' })
-          return (
-            <Tab
-              key={tab.id}
-              id={tab.id}
-              aria-label={label}
-              icon={
-                <Tooltip
-                  disabled={density !== 'icon'}
-                  position={rail ? Position.RIGHT : Position.BOTTOM}
-                  content={label}
-                  hoverOpenDelay={200}
-                >
-                  <FontAwesome name={tab.icon} />
-                </Tooltip>
-              }
-              title={<span className="poi-settings-tab-label">{label}</span>}
-              className="poi-settings-tab"
-              panel={Component ? <Component /> : undefined}
-            />
-          )
-        })}
-      </SettingsTabs>
+      <SettingsSearchBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        modifiedOnly={parsedQuery.modifiedOnly}
+        onToggleModifiedOnly={() => setModifiedOnlyToggle((prev) => !prev)}
+        modifiedCount={modifiedCount}
+        isSearching={isSearching}
+        onClear={clearSearch}
+      />
+      {isSearching && (
+        <SettingsSearchResults
+          results={searchResults}
+          keyword={parsedQuery.keyword}
+          modifiedOnly={parsedQuery.modifiedOnly}
+          onSelect={handleSelectResult}
+          onClear={clearSearch}
+        />
+      )}
+      <TabsHost $hidden={isSearching}>
+        <SettingsTabs
+          ref={tabsRef}
+          selectedTabId={activeTab}
+          id="settings-view-tabs"
+          vertical={rail}
+          className="settings-view-tabs"
+          onChange={(id) => selectTab(Number(id))}
+        >
+          {map(TABS, (tab) => {
+            const Component = panels.get(tab.id)
+            // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
+            const label = t(tab.title, { context: 'tab' })
+            return (
+              <Tab
+                key={tab.id}
+                id={tab.id}
+                aria-label={label}
+                icon={
+                  <Tooltip
+                    disabled={density !== 'icon'}
+                    position={rail ? Position.RIGHT : Position.BOTTOM}
+                    content={label}
+                    hoverOpenDelay={200}
+                  >
+                    <FontAwesome name={tab.icon} />
+                  </Tooltip>
+                }
+                title={<span className="poi-settings-tab-label">{label}</span>}
+                className="poi-settings-tab"
+                panel={Component ? <Component /> : undefined}
+              />
+            )
+          })}
+        </SettingsTabs>
+      </TabsHost>
     </TabStripFrame>
   )
 }

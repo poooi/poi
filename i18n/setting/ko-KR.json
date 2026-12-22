@@ -373,5 +373,12 @@
   "Allow reading and changing settings": "설정 읽기 및 변경 허용",
   "Allow app control": "앱 제어 허용",
   "mcp-allow-app-control-description": "음소거, 창 항상 위, 게임 새로고침.",
-  "Forward notifications": "알림 전달"
+  "Forward notifications": "알림 전달",
+  "settings-search-placeholder": "설정 검색 (또는 :changed)…",
+  "settings-modified-only": "변경됨만",
+  "settings-search-clear": "지우기",
+  "settings-search-results-count": "일치하는 설정 {{count}}개",
+  "settings-search-empty": "일치하는 설정이 없습니다.",
+  "settings-modified-empty": "변경된 설정이 없습니다.",
+  "settings-value-diff": "{{current}} (기본값: {{defaultValue}})"
 }

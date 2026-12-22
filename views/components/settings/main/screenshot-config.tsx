@@ -16,7 +16,7 @@ export const ScreenshotConfig = () => {
   const { t } = useTranslation('setting')
   return (
     <Section title={t('Screenshot')}>
-      <SettingRow label={t('Format')}>
+      <SettingRow label={t('Format')} configName="poi.misc.screenshot.format">
         <SegmentedConfig
           configName="poi.misc.screenshot.format"
           defaultValue="png"
@@ -27,7 +27,7 @@ export const ScreenshotConfig = () => {
         />
       </SettingRow>
 
-      <SettingRow label={t('Save to')} stacked>
+      <SettingRow label={t('Save to')} configName="poi.misc.screenshot.path" stacked>
         <FolderPickerConfig
           label={t('Screenshot Folder')}
           configName="poi.misc.screenshot.path"

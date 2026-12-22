@@ -338,5 +338,13 @@
   "Allow reading and changing settings": "Allow reading and changing settings",
   "Allow app control": "Allow app control",
   "mcp-allow-app-control-description": "Mute, pin the window on top, and reload the game.",
-  "Forward notifications": "Forward notifications"
+  "Forward notifications": "Forward notifications",
+  "settings-search-placeholder": "Search settings (or :changed)…",
+  "settings-modified-only": "Modified only",
+  "settings-search-clear": "Clear",
+  "settings-search-results-count_one": "{{count}} matching setting",
+  "settings-search-results-count_other": "{{count}} matching settings",
+  "settings-search-empty": "No settings match your query.",
+  "settings-modified-empty": "All indexed settings are currently at their defaults.",
+  "settings-value-diff": "{{current}} (default: {{defaultValue}})"
 }

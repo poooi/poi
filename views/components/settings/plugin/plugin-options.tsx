@@ -48,7 +48,11 @@ export const PluginOptions = () => {
         label={t('Try plugin beta version')}
         configName="packageManager.enableBetaPluginCheck"
       />
-      <SettingRow label={t('npm server')} labelFor="setting-npm-mirror">
+      <SettingRow
+        label={t('npm server')}
+        labelFor="setting-npm-mirror"
+        configName="packageManager.mirrorName"
+      >
         <HTMLSelect
           id="setting-npm-mirror"
           value={mirror}

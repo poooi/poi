@@ -65,7 +65,7 @@ export const AppearanceConfig = () => {
 
   return (
     <Section title={t('Appearance')}>
-      <SettingRow label={t('Themes')} labelFor="setting-theme">
+      <SettingRow label={t('Themes')} labelFor="setting-theme" configName="poi.appearance.theme">
         <HTMLSelect id="setting-theme" value={theme} onChange={handleSetTheme}>
           {themes.map((name) => (
             <option key={name} value={name}>
@@ -75,7 +75,11 @@ export const AppearanceConfig = () => {
         </HTMLSelect>
       </SettingRow>
 
-      <SettingRow label={t('Background')} labelFor="setting-background">
+      <SettingRow
+        label={t('Background')}
+        labelFor="setting-background"
+        configName="poi.appearance.vibrant"
+      >
         <HTMLSelect id="setting-background" value={vibrant} onChange={handleSetVibrancy}>
           <option value={0}>{t('Default')}</option>
           {supportsVibrancy && <option value={1}>{t('Vibrance')}</option>}
@@ -84,7 +88,12 @@ export const AppearanceConfig = () => {
       </SettingRow>
 
       {vibrant === 2 && (
-        <SettingRow label={t('Custom background')} indent stacked>
+        <SettingRow
+          label={t('Custom background')}
+          configName="poi.appearance.background"
+          indent
+          stacked
+        >
           <FolderPickerConfig
             label={t('Custom background')}
             configName="poi.appearance.background"
@@ -139,7 +148,12 @@ export const PanelsConfig = () => {
         configName="poi.appearance.enableOverviewFleetDetail"
       />
       <SwitchRow label={t('Show shipgirl avatar')} configName="poi.appearance.avatar" />
-      <SettingRow label={t('AvatarBackground')} labelFor="setting-avatar-type" indent>
+      <SettingRow
+        label={t('AvatarBackground')}
+        labelFor="setting-avatar-type"
+        configName="poi.appearance.avatarType"
+        indent
+      >
         <HTMLSelect
           id="setting-avatar-type"
           value={selectedAvatarType}
@@ -171,7 +185,12 @@ export const IconsConfig = () => {
   return (
     <Section title={t('Icons')}>
       {ICON_SETS.map(({ key, label }) => (
-        <SettingRow key={key} label={t(label)} labelFor={`setting-${key}`}>
+        <SettingRow
+          key={key}
+          label={t(label)}
+          labelFor={`setting-${key}`}
+          configName={`poi.appearance.${key}`}
+        >
           <HTMLSelect
             id={`setting-${key}`}
             value={values[key]}

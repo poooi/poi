@@ -44,7 +44,7 @@ export const LanguageConfig = () => {
 
   return (
     <Section title={t('Language & accessibility')}>
-      <SettingRow label={t('Language')} labelFor="setting-language">
+      <SettingRow label={t('Language')} labelFor="setting-language" configName="poi.misc.language">
         <HTMLSelect id="setting-language" value={language} onChange={handleSetLanguage}>
           {map(window.LOCALES, (lng) => (
             <option value={lng.locale} key={lng.locale}>
@@ -57,6 +57,7 @@ export const LanguageConfig = () => {
         label={t('Color blind mode')}
         labelFor="setting-colorblind-filter"
         description={t('colorblind-filter-description')}
+        configName="poi.appearance.colorblindFilter"
       >
         <HTMLSelect
           id="setting-colorblind-filter"

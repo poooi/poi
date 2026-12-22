@@ -85,7 +85,7 @@ export const StorageConfig = () => {
         </Button>
       </SettingRow>
 
-      <SettingRow label={t('Maximum cache size')}>
+      <SettingRow label={t('Maximum cache size')} configName="poi.misc.cache.size">
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -96,7 +96,7 @@ export const StorageConfig = () => {
         <span className={Classes.TEXT_MUTED}>MB</span>
       </SettingRow>
 
-      <SettingRow label={t('3rd party cache')} stacked>
+      <SettingRow label={t('3rd party cache')} configName="poi.misc.cache.path" stacked>
         <FolderPickerConfig
           label={t('3rd party cache')}
           configName="poi.misc.cache.path"

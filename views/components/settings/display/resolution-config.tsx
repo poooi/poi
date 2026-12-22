@@ -160,6 +160,7 @@ export const ResolutionConfig = () => {
       <SettingRow
         label={<Trans>setting:Use fixed resolution for game area</Trans>}
         labelFor="setting-fixed-resolution"
+        configName="poi.webview.useFixedResolution"
       >
         <Switch
           id="setting-fixed-resolution"
@@ -169,7 +170,7 @@ export const ResolutionConfig = () => {
         />
       </SettingRow>
 
-      <SettingRow indent stacked>
+      <SettingRow configName="poi.webview.width" indent stacked>
         <ResolutionControls>
           <HTMLSelect
             value={width}

@@ -3,6 +3,8 @@ import { map } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
+import { Section } from 'views/components/settings/components/section'
+import { SwitchRow } from 'views/components/settings/components/setting-row'
 import { SwitchConfig } from 'views/components/settings/components/switch'
 import { ResolutionConfig } from 'views/components/settings/display/resolution-config'
 import { ProxiesConfig } from 'views/components/settings/network'
@@ -45,12 +47,22 @@ const WelcomeMessage = () => {
   )
 }
 
-const QuickSettings = () => (
-  <div>
-    <ResolutionConfig />
-    <ProxiesConfig />
-  </div>
-)
+const QuickSettings = () => {
+  const { t } = useTranslation('setting')
+  return (
+    <div>
+      <ResolutionConfig />
+      <ProxiesConfig />
+      <Section title={t('Game access workarounds')}>
+        <SwitchRow
+          label={t('Editing DMM Cookie Region Flag')}
+          description={t('workaround-description')}
+          configName="poi.misc.dmmcookie"
+        />
+      </Section>
+    </div>
+  )
+}
 
 const Content = () => {
   const { t } = useTranslation('others')

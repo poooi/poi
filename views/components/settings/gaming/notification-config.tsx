@@ -65,7 +65,11 @@ export const NotificationConfig = () => {
         }
       />
 
-      <SettingRow label={t('Volume')} description={formatVolume(volume)}>
+      <SettingRow
+        label={t('Volume')}
+        description={formatVolume(volume)}
+        configName="poi.notify.volume"
+      >
         <VolumeSlider
           disabled={!enabled}
           onChange={handleChangeVolume}
@@ -81,7 +85,11 @@ export const NotificationConfig = () => {
       <TypeSwitch type="construction" disabled={!enabled} />
 
       <TypeSwitch type="expedition" disabled={!enabled} />
-      <SettingRow label={t('Notify when expedition returns in')} indent>
+      <SettingRow
+        label={t('Notify when expedition returns in')}
+        configName="poi.notify.expedition.value"
+        indent
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -96,7 +104,11 @@ export const NotificationConfig = () => {
       <TypeSwitch type="repair" disabled={!enabled} />
 
       <TypeSwitch type="morale" disabled={!enabled} />
-      <SettingRow label={t('Notify when morale is greater than')} indent>
+      <SettingRow
+        label={t('Notify when morale is greater than')}
+        configName="poi.notify.morale.value"
+        indent
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}

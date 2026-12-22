@@ -35,7 +35,11 @@ export const ZoomRow = () => {
   }
 
   return (
-    <SettingRow label={t('Zoom')} description={formatZoom(zoomLevel)}>
+    <SettingRow
+      label={t('Zoom')}
+      description={formatZoom(zoomLevel)}
+      configName="poi.appearance.zoom"
+    >
       <ZoomSlider
         onChange={handleChangeZoomLevel}
         onRelease={handleSaveZoomLevel}

@@ -136,7 +136,7 @@ export const LayoutConfig = () => {
 
   return (
     <Section title={t('Layout')}>
-      <SettingRow label={t('Game position')} stacked>
+      <SettingRow label={t('Game position')} configName="poi.layout.mode" stacked>
         <OptionTiles
           options={[
             {
@@ -174,6 +174,7 @@ export const LayoutConfig = () => {
       <SettingRow
         label={t('Window mode')}
         description={t('Game page will be refreshed when switching to or from a separate window')}
+        configName="poi.layout.isolate"
         stacked
       >
         <OptionTiles
@@ -220,7 +221,7 @@ export const TabAreaRow = () => {
   }
 
   return (
-    <SettingRow label={t('Tab area')} stacked>
+    <SettingRow label={t('Tab area')} configName="poi.tabarea.double" stacked>
       <OptionTiles
         options={[
           {

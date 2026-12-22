@@ -8,6 +8,7 @@ import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
 interface SectionProps {
+  id?: string
   title?: ReactNode
   /** Controls at the end of the caption line, such as a group-wide action. */
   actions?: ReactNode
@@ -65,8 +66,8 @@ const SectionBody = styled(Card)`
 `
 
 export const Section = forwardRef<HTMLElement, SectionProps>(
-  ({ title, actions, children, className }, ref) => (
-    <SectionFrame ref={ref} className={className}>
+  ({ id, title, actions, children, className }, ref) => (
+    <SectionFrame id={id} ref={ref} className={className}>
       {actions ? (
         <SectionHeader>
           <HeaderTitle>{title}</HeaderTitle>

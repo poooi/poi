@@ -8,9 +8,27 @@ import type { ReactNode } from 'react'
 import { Alignment, Button, Classes, Intent, Tag } from '@blueprintjs/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { styled } from 'styled-components'
+import { keyframes, styled } from 'styled-components'
 
+import { settingRowAnchor } from '../navigation'
 import { SwitchConfig } from './switch'
+
+const highlightPulse = keyframes`
+  0% {
+    background-color: rgb(45 114 210 / 0.28);
+    box-shadow: 0 0 0 2px rgb(45 114 210 / 0.55);
+  }
+
+  70% {
+    background-color: rgb(45 114 210 / 0.16);
+    box-shadow: 0 0 0 2px rgb(45 114 210 / 0.35);
+  }
+
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+`
 
 interface RowFrameProps {
   $indent?: boolean
@@ -24,9 +42,14 @@ const RowFrame = styled.div<RowFrameProps>`
   gap: 8px 16px;
   padding: 8px 0 8px ${({ $indent }) => ($indent ? '24px' : '0')};
   min-height: 30px;
+  border-radius: 4px;
 
   & + & {
     border-top: 1px solid rgb(128 128 128 / 0.2);
+  }
+
+  &[data-settings-highlight='true'] {
+    animation: ${highlightPulse} 1.8s ease-out;
   }
 
   /* a switch row's label spans the row and the indicator sits at its end */
@@ -63,6 +86,10 @@ const StackedControl = styled(RowControl)`
 `
 
 interface SettingRowProps {
+  /** optional explicit anchor id; otherwise derived from `configName` when provided */
+  id?: string
+  /** optional config path used to derive a stable anchor id */
+  configName?: string
   /** omit for a row that only explains its control */
   label?: ReactNode
   description?: ReactNode
@@ -77,6 +104,8 @@ interface SettingRowProps {
 }
 
 export const SettingRow = ({
+  id,
+  configName,
   label,
   description,
   labelFor,
@@ -86,8 +115,9 @@ export const SettingRow = ({
   className,
 }: SettingRowProps) => {
   const Control = stacked ? StackedControl : RowControl
+  const anchorId = id ?? (configName ? settingRowAnchor(configName) : undefined)
   return (
-    <RowFrame $indent={indent} $stacked={stacked} className={className}>
+    <RowFrame id={anchorId} $indent={indent} $stacked={stacked} className={className}>
       <RowText>
         {label !== undefined &&
           (labelFor ? <RowLabel htmlFor={labelFor}>{label}</RowLabel> : <div>{label}</div>)}
@@ -112,6 +142,7 @@ export const RestartTag = () => {
 }
 
 interface SwitchRowProps {
+  id?: string
   configName: string
   defaultValue?: boolean
   label: ReactNode
@@ -123,6 +154,7 @@ interface SwitchRowProps {
 
 /** A boolean setting: the whole row is the switch's label, indicator at the end. */
 export const SwitchRow = ({
+  id,
   configName,
   defaultValue,
   label,
@@ -131,7 +163,7 @@ export const SwitchRow = ({
   indent,
   requiresRestart,
 }: SwitchRowProps) => (
-  <RowFrame $indent={indent} $stacked>
+  <RowFrame id={id ?? settingRowAnchor(configName)} $indent={indent} $stacked>
     <RowText>
       <SwitchConfig
         configName={configName}
