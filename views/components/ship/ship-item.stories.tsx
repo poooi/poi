@@ -509,11 +509,15 @@ export const LanguageSwitchWithTooltipOpen = {
     const row = getRow(canvasElement, 1)
     const { language } = i18next
     const label = () => i18next.t('data:Firepower')
-    const before = label()
-    const tooltip = await hoverTooltip(row.querySelector('.ship-slot .slotitem-container'), before)
 
     try {
-      await i18next.changeLanguage(language === 'zh-CN' ? 'en-US' : 'zh-CN')
+      // Chinese and Japanese share this label, so always start from English.
+      await i18next.changeLanguage('en-US')
+      const before = label()
+      const slot = row.querySelector('.ship-slot .slotitem-container')
+      const tooltip = await hoverTooltip(slot, before)
+
+      await i18next.changeLanguage('zh-CN')
       expect(label()).not.toBe(before)
       await waitFor(() => expect(tooltip.textContent).toContain(label()))
       expect(tooltip.textContent).not.toContain(before)
