@@ -68,8 +68,9 @@ poi migrated to Babel 8 on 2026-07-16 (`docs/babel8-migration.md` has the full l
 - **Default values in destructured props are not supported** (`{ size = 1 }`): compiler 1.0.0 does
   not recognize Babel 8's AST for them and skips the component.
 - **Render code must translate with `t` from `useTranslation`**, not the `i18next` singleton: the
-  compiler caches calls whose arguments did not change. `bindI18nStore: 'added'` gives components a
-  new `t` when a plugin adds bundles.
+  compiler caches calls whose arguments did not change. Check imported helpers too, and pass them
+  `t`. `bindI18nStore: 'added'` gives components a new `t` when a plugin adds bundles; add bundles
+  through `addResourceBundleDebounce`, which notifies once instead of once per locale.
 - React 18 needs `target: '18'` and the `react-compiler-runtime` production dependency.
 - Storybook does not use `babel.config.js`; `poiReactCompilerPlugin` in
   `.storybook/vite-poi-plugin.mts` repeats the options.
