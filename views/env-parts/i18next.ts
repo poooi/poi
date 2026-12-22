@@ -108,6 +108,9 @@ i18next.use(initReactI18next).init({
   react: {
     useSuspense: true,
     nsMode: 'fallback',
+    // Plugins add bundles after startup. Without this `t` keeps its identity and
+    // components memoized on it (React Compiler) never show the new text.
+    bindI18nStore: 'added',
   },
   saveMissing: dbg && dbg?.extra('i18next-save-missing')?.isEnabled(),
   missingKeyHandler: function (lng, ns, key, fallbackValue) {

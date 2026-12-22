@@ -13,6 +13,15 @@ const styledComponentsBabel8Shim = (api, options, dirname) => {
   return { ...instance, inherits: undefined }
 }
 
+// React Compiler only touches poi's own views, never third-party plugins that go
+// through the same config. gulp compiles from app_compiled/stage1.
+const isPoiView = (filename) => {
+  if (!filename) return false
+  const path = require('path')
+  const relative = path.relative(__dirname, filename).split(path.sep).join('/')
+  return /^(app_compiled\/stage1\/)?views\//.test(relative)
+}
+
 module.exports = {
   presets: [
     [
@@ -77,6 +86,17 @@ module.exports = {
     ].map((plugin) => require.resolve(plugin)),
   ),
   overrides: [
+    {
+      // Opt-in pilot: only functions with a 'use memo' directive are compiled.
+      // Keep these options in sync with .storybook/vite-poi-plugin.mts.
+      test: isPoiView,
+      plugins: [
+        [
+          require.resolve('babel-plugin-react-compiler'),
+          { compilationMode: 'annotation', target: '18' },
+        ],
+      ],
+    },
     {
       // Keep JSX parsing away from plain .ts files: with it enabled, TypeScript
       // generic arrows like `<T>(x: T) => x` are ambiguous and fail to parse.

@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite'
 
+import { transformAsync } from '@babel/core'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -90,6 +91,39 @@ export function poiAssetsPlugin(repoRoot: string): Plugin {
     resolveId(id) {
       if (id === VIRTUAL_MODULE_ID) return RESOLVED_VIRTUAL_MODULE_ID
       return undefined
+    },
+  }
+}
+
+/**
+ * Compiles `'use memo'` components as babel.config.js does, so stories exercise
+ * the code poi ships. Keep the compiler options in sync with that file.
+ */
+export function poiReactCompilerPlugin(repoRoot: string): Plugin {
+  const viewsDir = `${path.join(repoRoot, 'views').split(path.sep).join('/')}/`
+
+  return {
+    name: 'poi-react-compiler',
+    enforce: 'pre',
+    async transform(code, id) {
+      const filename = id.split('?')[0]
+      if (!filename.startsWith(viewsDir) || !/\.tsx?$/.test(filename)) return undefined
+      if (!code.includes("'use memo'")) return undefined
+
+      const result = await transformAsync(code, {
+        filename,
+        babelrc: false,
+        configFile: false,
+        sourceMaps: true,
+        parserOpts: {
+          plugins: filename.endsWith('.tsx') ? ['typescript', 'jsx'] : ['typescript'],
+        },
+        plugins: [
+          ['babel-plugin-react-compiler', { compilationMode: 'annotation', target: '18' }],
+        ],
+      })
+      if (result?.code == null) return undefined
+      return { code: result.code, map: result.map ? JSON.stringify(result.map) : null }
     },
   }
 }
