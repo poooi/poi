@@ -30,6 +30,7 @@ interface SlotitemsProps {
 }
 
 export const Slotitems = memo(({ shipId }: SlotitemsProps) => {
+  'use memo'
   const { t } = useTranslation('resources')
   const selector = useMemo(() => slotitemsDataSelectorFactory(shipId), [shipId])
   const { api_maxeq, equipsData, exslotUnlocked } = useSelector((state: RootState) =>

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { APIMstShip } from 'kcsapi/api_start2/getData/response'
 import type { ConstState } from 'views/redux/const'
 import type { RootState } from 'views/redux/reducer-factory'
@@ -103,8 +104,13 @@ import { useSearchHotkey } from './use-search-hotkey'
 /** Cap the rendered rows: the list is a lookup aid, not a browsable roster. */
 const MAX_RESULTS = 60
 
-const translateName = (name: string | undefined): string =>
-  name ? i18next.t(`resources:${name}`, { keySeparator: 'chiba' }) : ''
+/**
+ * Render code passes the `t` from `useTranslation`, which is replaced when the
+ * language or the loaded bundles change. Reading the i18next singleton instead
+ * would let React Compiler cache the old text.
+ */
+const translateName = (t: TFunction, name: string | undefined): string =>
+  name ? t(`resources:${name}`, { keySeparator: 'chiba' }) : ''
 
 /**
  * A name in one locale, whatever poi's display language is.
@@ -127,7 +133,7 @@ const translateNameIn = (lng: string, name: string | undefined): string =>
 const NAME_LOCALES = ['en-US', 'zh-CN', 'zh-TW', 'ko-KR']
 
 const nameTranslations = (name: string | undefined): string[] => [
-  translateName(name),
+  translateName(i18next.t, name),
   ...NAME_LOCALES.map((lng) => translateNameIn(lng, name)),
 ]
 
@@ -137,15 +143,15 @@ const nameTranslations = (name: string | undefined): string[] => [
  * master data (and only when poi-plugin-translator is installed), so leaning on
  * it left half these labels untranslated.
  */
-const translateCaption = (caption: string): string =>
-  i18next.t(`main:${caption}`, { defaultValue: caption })
+const translateCaption = (t: TFunction, caption: string): string =>
+  t(`main:${caption}`, { defaultValue: caption })
 
 /**
  * Sort captions get their own prefix: the bare "Lv" would collide with poi's
  * existing `Lv` key ("Lv. {{level}}") and render as an empty level.
  */
-const translateSortCaption = (caption: string): string =>
-  i18next.t(`main:Sort ${caption}`, { defaultValue: caption })
+const translateSortCaption = (t: TFunction, caption: string): string =>
+  t(`main:Sort ${caption}`, { defaultValue: caption })
 
 const matchesQuery = (query: string, ...candidates: (string | undefined)[]): boolean => {
   if (!query) return true
@@ -239,7 +245,7 @@ const RemodelPositionTag = ({ position }: { position: RemodelPosition | undefine
   }
   return (
     <PositionTagEl minimal $wide>
-      {translateCaption('その他')} · {t('main:Page')} {position.page} · {t('main:Row')}{' '}
+      {translateCaption(t, 'その他')} · {t('main:Page')} {position.page} · {t('main:Row')}{' '}
       {position.index}
     </PositionTagEl>
   )
@@ -303,7 +309,7 @@ const ShipResultRow = ({
           title={$ship.api_name}
           style={enableAvatar ? undefined : labelStatusStyle}
         >
-          {translateName($ship.api_name) || $ship.api_name}
+          {translateName(t, $ship.api_name) || $ship.api_name}
         </TileName>
         <TileLevel $avatar={enableAvatar} style={enableAvatar ? undefined : labelStatusStyle}>
           {t('main:Lv', { level: ship.api_lv ?? 0 })}
@@ -312,7 +318,7 @@ const ShipResultRow = ({
           <TileFormTag>
             <Tag minimal title={via.api_name}>
               {t('main:Other form of {{name}}', {
-                name: translateName(via.api_name) || via.api_name,
+                name: translateName(t, via.api_name) || via.api_name,
               })}
             </Tag>
           </TileFormTag>
@@ -799,7 +805,7 @@ const GlobalSearchPanel = ({
               width="7em"
               options={SHIP_SORT_KEYS.map((key) => ({
                 value: key,
-                label: translateSortCaption(SHIP_SORT_KEY_NAMES[key]),
+                label: translateSortCaption(t, SHIP_SORT_KEY_NAMES[key]),
               }))}
             />
             {/* The game only offers the sortie-tag filter while an event runs */}
@@ -838,7 +844,7 @@ const GlobalSearchPanel = ({
             width="13em"
             options={tables.equipFilterCategories.map((category) => ({
               value: category.id,
-              label: translateCaption(category.name),
+              label: translateCaption(t, category.name),
               icon: category.icon,
             }))}
           />
@@ -853,8 +859,8 @@ const GlobalSearchPanel = ({
             value={shipScene}
             onValueChange={(next) => setShipScene(next === 'remodel' ? 'remodel' : 'organize')}
             options={[
-              { value: 'organize', label: translateCaption('編成') },
-              { value: 'remodel', label: translateCaption('改装') },
+              { value: 'organize', label: translateCaption(t, '編成') },
+              { value: 'remodel', label: translateCaption(t, '改装') },
             ]}
             intent="primary"
             size="small"
@@ -868,7 +874,7 @@ const GlobalSearchPanel = ({
                 $selected={!remodelScene && activeTabs.includes(tab.id)}
                 onClick={() => toggleTab(tab.id)}
               >
-                {translateCaption(tab.name)}
+                {translateCaption(t, tab.name)}
               </TabButton>
             ))}
           </ButtonGroup>
@@ -878,7 +884,7 @@ const GlobalSearchPanel = ({
             $selected={!remodelScene && allTabsOn}
             onClick={toggleAllTabs}
           >
-            {translateCaption('全艦艇')}
+            {translateCaption(t, '全艦艇')}
           </TabButton>
           <Tag minimal>{t('main:{{count}} shown', { count: results.length })}</Tag>
         </FilterRow>
@@ -890,7 +896,7 @@ const GlobalSearchPanel = ({
         <ScopeBar>
           <span title={shipScope.$equip.api_name}>
             {t('main:Ships that can equip {{name}}', {
-              name: translateName(shipScope.$equip.api_name) || shipScope.$equip.api_name,
+              name: translateName(t, shipScope.$equip.api_name) || shipScope.$equip.api_name,
             })}
             {/* Ex-slot eligibility can depend on the level, so name the copy. */}
             {(shipScope.equip.api_level ?? 0) > 0 && ` ★+${shipScope.equip.api_level}`}
@@ -926,7 +932,7 @@ const GlobalSearchPanel = ({
         <ScopeBar>
           <span>
             {t('main:Equippable by {{name}}', {
-              name: translateName(equipScope.name) || equipScope.name,
+              name: translateName(t, equipScope.name) || equipScope.name,
             })}
           </span>
           <SegmentedControl
@@ -966,8 +972,8 @@ const GlobalSearchPanel = ({
             value={equipScene}
             onValueChange={(next) => setEquipScene(next === 'airbase' ? 'airbase' : 'equip')}
             options={[
-              { value: 'equip', label: translateCaption('装備') },
-              { value: 'airbase', label: translateCaption('基地航空隊') },
+              { value: 'equip', label: translateCaption(t, '装備') },
+              { value: 'airbase', label: translateCaption(t, '基地航空隊') },
             ]}
             intent="primary"
             size="small"
@@ -983,7 +989,7 @@ const GlobalSearchPanel = ({
               }}
               options={tables.airbaseFilterTabs.map((tab) => ({
                 value: String(tab.id),
-                label: translateCaption(tab.name),
+                label: translateCaption(t, tab.name),
                 icon: <PillIcon slotitemId={tab.icon} alt="" />,
               }))}
               intent="primary"
@@ -1024,13 +1030,13 @@ const GlobalSearchPanel = ({
             >
               <RowIcon slotitemId={entry.$equip.api_type?.[3]} alt="" />
               <Name title={entry.$equip.api_name}>
-                {translateName(entry.$equip.api_name) || entry.$equip.api_name}
+                {translateName(t, entry.$equip.api_name) || entry.$equip.api_name}
                 {(entry.equip.api_level ?? 0) > 0 && ` ★+${entry.equip.api_level}`}
               </Name>
               <Proficiency alv={entry.equip.api_alv} />
               <Meta>
                 {entry.equippedOn
-                  ? translateName(shipNames.get(entry.equippedOn)) || t('main:Equipped')
+                  ? translateName(t, shipNames.get(entry.equippedOn)) || t('main:Equipped')
                   : t('main:In stock')}
               </Meta>
               <SearchShipsButton entry={entry} onSearchShips={searchShipsFor} />
@@ -1050,7 +1056,7 @@ const GlobalSearchPanel = ({
               >
                 <RowIcon slotitemId={entry.$equip.api_type?.[3]} alt="" />
                 <Name title={entry.$equip.api_name}>
-                  {translateName(entry.$equip.api_name) || entry.$equip.api_name}
+                  {translateName(t, entry.$equip.api_name) || entry.$equip.api_name}
                   {(entry.equip.api_level ?? 0) > 0 && ` ★+${entry.equip.api_level}`}
                 </Name>
                 <Proficiency alv={entry.equip.api_alv} />
