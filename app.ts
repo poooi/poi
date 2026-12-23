@@ -54,10 +54,39 @@ if (!getLock) {
 function initializePrimaryInstance() {
   electronRemote.initialize()
 
+  const config: typeof configType = require('./lib/config')
+
+  // Check safe mode config early so Sentry tags and downstream setup see the final flag.
+  if (config.get('poi.misc.safemode', false)) {
+    warn('Entering SAFE MODE according to config.')
+    global.isSafeMode = true
+    config.set('poi.misc.safemode')
+  }
+
+  if (dbg.isEnabled()) {
+    global.SERVER_HOSTNAME = '127.0.0.1:17027'
+  } else {
+    global.SERVER_HOSTNAME = 'api.poi.moe'
+    process.env.NODE_ENV = 'production'
+    if (config.get('poi.misc.exceptionReporting', true)) {
+      const { init, updateProxyMode }: typeof sentryType = require('./lib/sentry')
+      init({
+        build: global.LATEST_COMMIT,
+        paths: [ROOT, APPDATA_PATH],
+        config,
+        safeMode: Boolean(global.isSafeMode),
+        isDevVersion: Boolean(global.isDevVersion),
+      })
+      config.on('config.set', (configPath: string, value: unknown) => {
+        if (configPath === 'proxy.use') {
+          updateProxyMode(value)
+        }
+      })
+    }
+  }
+
   require('./lib/proxy')
   setAllowedPath(ROOT)
-
-  const config: typeof configType = require('./lib/config')
 
   // The shortcut module pulls in the window manager, so load it only when the
   // deferred startup work (or a refresh IPC) actually needs it.
@@ -112,13 +141,6 @@ function initializePrimaryInstance() {
     app.disableHardwareAcceleration()
   }
 
-  // check safe mode config
-  if (config.get('poi.misc.safemode', false)) {
-    warn('Entering SAFE MODE according to config.')
-    global.isSafeMode = true
-    config.set('poi.misc.safemode')
-  }
-
   // Add shortcut to start menu when os is windows
   app.setAppUserModelId('org.poooi.poi')
   const writeWindowsShortcuts = () => {
@@ -158,20 +180,6 @@ function initializePrimaryInstance() {
       appUserModelId: 'org.poooi.poi.safe',
     }
     shell.writeShortcutLink(safeModeShortcutPath, safeModeOption)
-  }
-
-  if (dbg.isEnabled()) {
-    global.SERVER_HOSTNAME = '127.0.0.1:17027'
-  } else {
-    global.SERVER_HOSTNAME = 'api.poi.moe'
-    process.env.NODE_ENV = 'production'
-    if (config.get('poi.misc.exceptionReporting')) {
-      const { init }: typeof sentryType = require('./lib/sentry')
-      init({
-        build: global.LATEST_COMMIT,
-        paths: [ROOT, APPDATA_PATH],
-      })
-    }
   }
 
   const initAnalytics = () => {

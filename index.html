@@ -23,17 +23,33 @@
       console.error here flows into stderr to help with troubleshooting.
 
      */
+    const EARLY_ERROR_BUFFER_LIMIT = 10
+    const earlyErrorBuffer = (window.__poiEarlyErrors = [])
+    const pushEarlyError = (entry) => {
+      if (!window.__poiEarlyErrors) return
+      if (earlyErrorBuffer.length < EARLY_ERROR_BUFFER_LIMIT) {
+        earlyErrorBuffer.push(entry)
+      }
+    }
     window.addEventListener('error', (e) => {
       console.error(
         '[init] uncaught error:',
         e.error && e.error.stack ? e.error.stack : e.message,
       )
+      pushEarlyError({
+        type: 'error',
+        error: e.error || (e.message ? new Error(e.message) : new Error('Unknown early error')),
+      })
     })
     window.addEventListener('unhandledrejection', (e) => {
       console.error(
         '[init] unhandled rejection:',
         e.reason && e.reason.stack ? e.reason.stack : e.reason,
       )
+      pushEarlyError({
+        type: 'unhandledrejection',
+        error: e.reason instanceof Error ? e.reason : new Error(String(e.reason)),
+      })
     })
     /*
       the lack of listener removal is intentional, as:
