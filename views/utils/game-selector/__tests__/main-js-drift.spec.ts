@@ -21,8 +21,27 @@ import {
  * to re-read the corresponding module in `kc-main-js-explode`.
  *
  * They are only as fresh as the fixture: refresh
- * `views/utils/__tests__/fixtures/api_start2.json` from a recent capture to
- * make them meaningful again after a game update.
+ * `views/utils/__tests__/fixtures/api_start2.json` after a game update to make
+ * them meaningful again.
+ *
+ * How to refresh `views/utils/__tests__/fixtures/api_start2.json`:
+ * 1. Obtain a current `api_start2` payload — either the `body` field from a
+ *    recent poi response-saver `api_start2/getData` capture, or the `api_data`
+ *    field from the gzip-compressed `api_start2` file in
+ *    `antest1/kcanotify-gamedata` (`master/api_start2`).
+ * 2. Write the `api_data` object (top-level `api_mst_*` keys sorted, minified
+ *    JSON) to `views/utils/__tests__/fixtures/api_start2.json`, e.g.:
+ *    ```bash
+ *    curl -sL https://raw.githubusercontent.com/antest1/kcanotify-gamedata/master/api_start2 \
+ *      | node -e '
+ *        const fs = require("fs"), zlib = require("zlib");
+ *        const { api_data } = JSON.parse(zlib.gunzipSync(fs.readFileSync(0)).toString("utf8"));
+ *        const sorted = Object.fromEntries(Object.keys(api_data).sort().map((k) => [k, api_data[k]]));
+ *        fs.writeFileSync("views/utils/__tests__/fixtures/api_start2.json", JSON.stringify(sorted));
+ *      '
+ *    ```
+ * 3. Run `npm test` to verify both these drift guards and all other unit tests
+ *    that import the shared fixture.
  */
 
 const spec = it

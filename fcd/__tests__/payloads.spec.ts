@@ -4,6 +4,7 @@ import CSON from 'cson'
 import fs from 'fs'
 import path from 'path'
 import { describeQuestGoals } from 'views/redux/info/quests/description'
+import { DEFAULT_SELECTOR_TABLES } from 'views/utils/game-selector/tables'
 import { describe, it, expect } from 'vitest'
 
 /**
@@ -20,6 +21,7 @@ const PAYLOADS: Array<{ name: string; source: string }> = [
   { name: 'shiptag', source: 'fcd/shiptag.cson' },
   { name: 'map', source: 'fcd/map.json' },
   { name: 'shipavatar', source: 'fcd/shipavatar.json' },
+  { name: 'gameselector', source: 'views/utils/game-selector/tables.ts' },
 ]
 
 interface Payload {
@@ -63,11 +65,18 @@ describe('assets/data/fcd payloads are in step with their sources', () => {
     const payload = read(`assets/data/fcd/${name}.json`)
     if (!isPayload(payload)) throw new Error(`assets/data/fcd/${name}.json has no meta/data`)
     expect(payload.meta).toMatchObject({ name, version: expect.any(String) })
-    const data = read(source)
-    // fcd/build.js fills in the subgoal descriptions the goal files leave out
-    expect(payload.data).toEqual(
-      name === 'questgoal' && isTable(data) ? describeQuestGoals(data) : data,
-    )
+    const expected =
+      name === 'gameselector'
+        ? DEFAULT_SELECTOR_TABLES
+        : (() => {
+            const data = read(source)
+            // fcd/build.js fills in the subgoal descriptions the goal files leave out
+            return name === 'questgoal' && isTable(data) ? describeQuestGoals(data) : data
+          })()
+    expect(
+      payload.data,
+      `assets/data/fcd/${name}.json is out of sync with ${source}; run \`node fcd/build.js\` to regenerate`,
+    ).toEqual(expected)
   })
 
   it('meta.json lists every payload', () => {
