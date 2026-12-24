@@ -6,12 +6,14 @@ const { isEqual, last, padStart, size } = require('lodash')
 const moment = require('moment')
 const path = require('path')
 
-// The subgoal description generator is shared with the app, which is TypeScript.
+// The subgoal description generator and game-selector tables are shared with
+// the app, which is TypeScript.
 require('../babel-hook')(require('../babel-register.config'))
 const {
   describeQuestGoals,
   generateDescription,
 } = require('../views/redux/info/quests/description.ts')
+const { DEFAULT_SELECTOR_TABLES } = require('../views/utils/game-selector/tables.ts')
 
 const DEST = path.resolve(__dirname, '../assets/data/fcd')
 
@@ -170,10 +172,175 @@ const validateQuestGoal = (data) => {
   }
 }
 
+const isPlainObject = (value) =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const assertFiniteNumberArray = (value, label, { allowEmpty = false } = {}) => {
+  assert(Array.isArray(value), `${label} must be an array`)
+  if (!allowEmpty) {
+    assert(value.length > 0, `${label} must not be empty`)
+  }
+  for (const item of value) {
+    assert(
+      typeof item === 'number' && Number.isFinite(item),
+      `${label} must contain finite numbers`,
+    )
+  }
+}
+
+const assertNumberRecord = (value, label) => {
+  assert(isPlainObject(value), `${label} must be an object`)
+  for (const [key, entry] of Object.entries(value)) {
+    assert(/^\d+$/.test(key), `${label} key ${key} must be a numeric id`)
+    assert(
+      typeof entry === 'number' && Number.isFinite(entry),
+      `${label}[${key}] must be a finite number`,
+    )
+  }
+}
+
+const validateGameSelector = (data) => {
+  assert(isPlainObject(data), 'gameselector tables must be an object')
+
+  assert(
+    Array.isArray(data.shipFilterTabs) && data.shipFilterTabs.length > 0,
+    'gameselector.shipFilterTabs must be a non-empty array',
+  )
+  const shipTabIds = new Set()
+  for (const tab of data.shipFilterTabs) {
+    assert(isPlainObject(tab), 'shipFilterTabs entry must be an object')
+    assert(
+      typeof tab.id === 'number' && Number.isFinite(tab.id),
+      'shipFilterTabs entry must have a finite numeric id',
+    )
+    assert(!shipTabIds.has(tab.id), `duplicate shipFilterTabs id ${tab.id}`)
+    shipTabIds.add(tab.id)
+    assert(
+      typeof tab.name === 'string' && tab.name.trim() !== '',
+      `shipFilterTabs[${tab.id}].name must be a non-empty string`,
+    )
+    assertFiniteNumberArray(tab.stypes, `shipFilterTabs[${tab.id}].stypes`)
+  }
+
+  assert(
+    Array.isArray(data.airbaseFilterTabs) && data.airbaseFilterTabs.length > 0,
+    'gameselector.airbaseFilterTabs must be a non-empty array',
+  )
+  const airbaseTabIds = new Set()
+  for (const tab of data.airbaseFilterTabs) {
+    assert(isPlainObject(tab), 'airbaseFilterTabs entry must be an object')
+    assert(
+      typeof tab.id === 'number' && Number.isFinite(tab.id),
+      'airbaseFilterTabs entry must have a finite numeric id',
+    )
+    assert(!airbaseTabIds.has(tab.id), `duplicate airbaseFilterTabs id ${tab.id}`)
+    airbaseTabIds.add(tab.id)
+    assert(
+      typeof tab.name === 'string' && tab.name.trim() !== '',
+      `airbaseFilterTabs[${tab.id}].name must be a non-empty string`,
+    )
+    assertFiniteNumberArray(tab.types, `airbaseFilterTabs[${tab.id}].types`)
+    assert(
+      typeof tab.icon === 'number' && Number.isFinite(tab.icon),
+      `airbaseFilterTabs[${tab.id}].icon must be a finite number`,
+    )
+  }
+
+  assert(
+    isPlainObject(data.filteringDetailCategories) && size(data.filteringDetailCategories) > 0,
+    'gameselector.filteringDetailCategories must be a non-empty object',
+  )
+  for (const [detailId, types] of Object.entries(data.filteringDetailCategories)) {
+    assert(/^\d+$/.test(detailId), `filteringDetailCategories key ${detailId} must be numeric`)
+    assertFiniteNumberArray(types, `filteringDetailCategories[${detailId}]`)
+  }
+
+  assert(
+    Array.isArray(data.equipFilterCategories) && data.equipFilterCategories.length > 0,
+    'gameselector.equipFilterCategories must be a non-empty array',
+  )
+  const equipCategoryIds = new Set()
+  for (const category of data.equipFilterCategories) {
+    assert(isPlainObject(category), 'equipFilterCategories entry must be an object')
+    assert(
+      typeof category.id === 'number' && Number.isFinite(category.id),
+      'equipFilterCategories entry must have a finite numeric id',
+    )
+    assert(!equipCategoryIds.has(category.id), `duplicate equipFilterCategories id ${category.id}`)
+    equipCategoryIds.add(category.id)
+    assert(
+      typeof category.name === 'string' && category.name.trim() !== '',
+      `equipFilterCategories[${category.id}].name must be a non-empty string`,
+    )
+    assertFiniteNumberArray(category.details, `equipFilterCategories[${category.id}].details`, {
+      allowEmpty: true,
+    })
+    for (const detail of category.details) {
+      assert(
+        detail in data.filteringDetailCategories,
+        `equipFilterCategories[${category.id}] references unknown detail ${detail}`,
+      )
+    }
+    assert(
+      category.icon === undefined ||
+        (typeof category.icon === 'number' && Number.isFinite(category.icon)),
+      `equipFilterCategories[${category.id}].icon must be a finite number when present`,
+    )
+  }
+
+  assertNumberRecord(data.equipTypeSpOverrides, 'gameselector.equipTypeSpOverrides')
+  assertNumberRecord(data.pickerTypeOverrides, 'gameselector.pickerTypeOverrides')
+
+  assert(
+    Array.isArray(data.filterTypeSplits) && data.filterTypeSplits.length > 0,
+    'gameselector.filterTypeSplits must be a non-empty array',
+  )
+  for (const [index, split] of data.filterTypeSplits.entries()) {
+    assert(isPlainObject(split), `filterTypeSplits[${index}] must be an object`)
+    assertFiniteNumberArray(split.types, `filterTypeSplits[${index}].types`)
+    assert(
+      typeof split.icon === 'number' && Number.isFinite(split.icon),
+      `filterTypeSplits[${index}].icon must be a finite number`,
+    )
+    assert(
+      typeof split.result === 'number' && Number.isFinite(split.result),
+      `filterTypeSplits[${index}].result must be a finite number`,
+    )
+  }
+
+  assert(
+    Array.isArray(data.slotExclusions) && data.slotExclusions.length > 0,
+    'gameselector.slotExclusions must be a non-empty array',
+  )
+  for (const [index, rule] of data.slotExclusions.entries()) {
+    assert(isPlainObject(rule), `slotExclusions[${index}] must be an object`)
+    assertFiniteNumberArray(rule.shipMstIds, `slotExclusions[${index}].shipMstIds`)
+    assert(
+      Number.isInteger(rule.slot) && rule.slot >= 0,
+      `slotExclusions[${index}].slot must be a non-negative integer`,
+    )
+    assert(
+      rule.fromSlot === undefined || typeof rule.fromSlot === 'boolean',
+      `slotExclusions[${index}].fromSlot must be a boolean when present`,
+    )
+    assert(
+      rule.exclude !== undefined || rule.allowOnly !== undefined,
+      `slotExclusions[${index}] must define exclude or allowOnly`,
+    )
+    if (rule.exclude !== undefined) {
+      assertFiniteNumberArray(rule.exclude, `slotExclusions[${index}].exclude`)
+    }
+    if (rule.allowOnly !== undefined) {
+      assertFiniteNumberArray(rule.allowOnly, `slotExclusions[${index}].allowOnly`)
+    }
+  }
+}
+
 ;(async () => {
   await validateShipTag()
   const questGoals = await readQuestGoals()
   validateQuestGoal(questGoals)
+  validateGameSelector(DEFAULT_SELECTOR_TABLES)
 
   await Promise.all([
     buildData('map.json'),
@@ -181,6 +348,7 @@ const validateQuestGoal = (data) => {
     buildData('shiptag.cson'),
     // Older builds and external readers expect every subgoal to carry its description.
     buildPayload('questgoal.json', describeQuestGoals(questGoals)),
+    buildPayload('gameselector.json', DEFAULT_SELECTOR_TABLES),
   ])
 
   await buildMeta()
