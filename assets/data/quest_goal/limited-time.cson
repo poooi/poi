@@ -9,22 +9,11 @@
 # stale entry would then track the wrong quest. Each entry records when it was
 # implemented; check it against the latest maintenance notes before a release.
 # As of the 2026-12-18 update: the Xmas 2026 batch (962-965) is live, with no end
-# date yet. 381 (秋月型演習任務2026, from 2026-11-11) was last seen in a questlist
-# capture on 2026-12-15; whether its period has ended is unconfirmed.
-# Removed, their period having ended 2026-12-18 with 鎮守府秋刀魚祭り2026: 369 and 386.
+# date yet.
+# Removed, their period having ended 2026-12-18: 369 and 386 (鎮守府秋刀魚祭り2026),
+# and 381 (秋月型演習任務2026).
 # The Xmas conditions come from KC3Kai kc3-translations.
 ###
-381: #【期間限定任務】秋月型演習任務2026 2026-11-11 実装
-  type: 2
-  resetInterval: 1
-  "practice_win_a":
-    # 秋月型または秋雲/秋霜/秋津洲から計3隻以上、A勝利以上を同日中に3回
-    # extend when new 秋月型 ships are added
-    escortshipId: [
-      [[421, 422, 423, 532, 533, 1041, 132, 625, 445], 3] #秋月/照月/初月/涼月/冬月/花月/秋雲/秋霜/秋津洲
-    ]
-    required: 3
-    init: 0
 962: #【Xmas限定】Xmas健康偵察隊、抜錨です！ 2026-12-18 実装
   fuzzy: true
   "battle_boss_win_rank_a@12":
