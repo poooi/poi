@@ -194,6 +194,17 @@ describe('per-slot exclusions vs master data', () => {
       743: '長波改二補',
       744: '朝霜改二補',
       745: '涼波改二補',
+      757: '五月雨改補',
+      1071: '北上改三',
+      748: '扶桑改二補',
+      749: '山城改二補',
+      753: '青葉改偵',
+      750: '由良改二偵',
+      751: '川内改二偵',
+      752: '高波改二偵',
+      756: '萩風改偵',
+      755: '嵐改襲',
+      754: '伊58改哨',
     }
     const named = [
       ...new Set(DEFAULT_SELECTOR_TABLES.slotExclusions.flatMap((rule) => rule.shipMstIds)),
