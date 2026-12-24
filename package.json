@@ -27,7 +27,7 @@
     "lint:style:fix": "stylelint \"**/*.css\" \"**/*.tsx\" --fix",
     "lint": "npm run lint:js && npm run lint:style",
     "lint:fix": "npm run lint:js:fix && npm run lint:style:fix",
-    "typecheck": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p .storybook/tsconfig.json",
+    "typecheck": "node scripts/typecheck.mjs",
     "prepare": "husky",
     "test:watch": "vitest --project unit"
   },
