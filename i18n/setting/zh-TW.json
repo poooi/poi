@@ -381,5 +381,14 @@
   "Allow reading and changing settings": "允許讀取與修改設定",
   "Allow app control": "允許控制應用程式",
   "mcp-allow-app-control-description": "靜音、視窗置頂與重新載入遊戲。",
-  "Forward notifications": "轉發通知"
+  "Forward notifications": "轉發通知",
+  "Search settings": "搜尋設定",
+  "Back to results": "返回結果",
+  "Clear search": "清除搜尋",
+  "No matching settings": "沒有符合的設定項目",
+  "settings-search-count": "{{count}} 項",
+  "settings-search-requires": "需先開啟「{{blocker}}」",
+  "settings-search-blocker-banner": "要調整「{{setting}}」，請先修改「{{blocker}}」。",
+  "Previous result": "上一個結果",
+  "Next result": "下一個結果"
 }
