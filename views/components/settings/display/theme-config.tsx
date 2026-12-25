@@ -17,7 +17,12 @@ import { fileUrl } from 'views/utils/tools'
 
 import { settingEntryAnchor } from '../schema-types'
 import { TabAreaRow } from './layout-config'
-import { DISPLAY_ENTRY, supportsVibrancy as checkSupportsVibrancy } from './schema'
+import {
+  AVATAR_BACKGROUND_OPTIONS,
+  DISPLAY_ENTRY,
+  ICON_SET_OPTIONS,
+  getBackgroundOptions,
+} from './schema'
 import { ZoomRow } from './zooming-config'
 
 const { openPath } = shell
@@ -27,16 +32,7 @@ const PreviewImage = styled.img`
   max-height: 15em;
 `
 
-const supportsVibrancy = checkSupportsVibrancy(process.platform)
-
-const avatarType = [
-  { name: 'setting:none', value: 'none' },
-  { name: 'setting:Type', value: 'shiptype' },
-  { name: 'data:Range', value: 'range' },
-  { name: 'main:Ship tag', value: 'tag' },
-  { name: 'data:Speed', value: 'speed' },
-  { name: 'setting:Rarity', value: 'rarity' },
-]
+const backgroundOptions = getBackgroundOptions(process.platform)
 
 export const AppearanceConfig = () => {
   const { t } = useTranslation('setting')
@@ -87,9 +83,11 @@ export const AppearanceConfig = () => {
         labelFor="setting-background"
       >
         <HTMLSelect id="setting-background" value={vibrant} onChange={handleSetVibrancy}>
-          <option value={0}>{t('Default')}</option>
-          {supportsVibrancy && <option value={1}>{t('Vibrance')}</option>}
-          <option value={2}>{t('Custom background')}</option>
+          {backgroundOptions.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {t(label)}
+            </option>
+          ))}
         </HTMLSelect>
       </SettingRow>
 
@@ -177,9 +175,9 @@ export const PanelsConfig = () => {
           onChange={handleSetAvatarType}
           disabled={!enableAvatar}
         >
-          {avatarType.map(({ name, value }) => (
+          {AVATAR_BACKGROUND_OPTIONS.map(({ label, value }) => (
             <option key={value} value={value}>
-              {t(name)}
+              {t(label)}
             </option>
           ))}
         </HTMLSelect>
@@ -216,9 +214,11 @@ export const IconsConfig = () => {
               if (isIconSet(next)) config.set(`poi.appearance.${key}`, next)
             }}
           >
-            <option value="reconstructed">{t('HD game-style icons')}</option>
-            <option value="game">{t('Original game icons')}</option>
-            <option value="classic">{t('Simplified icons')}</option>
+            {ICON_SET_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
           </HTMLSelect>
         </SettingRow>
       ))}

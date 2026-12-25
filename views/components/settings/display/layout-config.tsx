@@ -9,7 +9,12 @@ import { useConfig } from 'views/components/settings/components/use-config'
 import { toggleModal } from 'views/env-parts/modal'
 
 import { settingEntryAnchor } from '../schema-types'
-import { DISPLAY_ENTRY } from './schema'
+import {
+  DISPLAY_ENTRY,
+  GAME_POSITION_OPTIONS,
+  TAB_LAYOUT_OPTIONS,
+  WINDOW_MODE_OPTIONS,
+} from './schema'
 
 const SVG = {
   horizontal: (
@@ -148,28 +153,28 @@ export const LayoutConfig = () => {
           options={[
             {
               key: 'left',
-              label: t('Game on the left'),
+              label: t(GAME_POSITION_OPTIONS.left),
               icon: <Icon>{SVG.horizontal}</Icon>,
               active: position('horizontal', false),
               onClick: () => handleSetLayout('horizontal', false),
             },
             {
               key: 'top',
-              label: t('Game on top'),
+              label: t(GAME_POSITION_OPTIONS.top),
               icon: <Icon>{SVG.vertical}</Icon>,
               active: position('vertical', false),
               onClick: () => handleSetLayout('vertical', false),
             },
             {
               key: 'bottom',
-              label: t('Game at the bottom'),
+              label: t(GAME_POSITION_OPTIONS.bottom),
               icon: <Icon $invertY>{SVG.vertical}</Icon>,
               active: position('vertical', true),
               onClick: () => handleSetLayout('vertical', true),
             },
             {
               key: 'right',
-              label: t('Game on the right'),
+              label: t(GAME_POSITION_OPTIONS.right),
               icon: <Icon $invertX>{SVG.horizontal}</Icon>,
               active: position('horizontal', true),
               onClick: () => handleSetLayout('horizontal', true),
@@ -188,21 +193,21 @@ export const LayoutConfig = () => {
           options={[
             {
               key: 'docked',
-              label: t('Docked'),
+              label: t(WINDOW_MODE_OPTIONS.docked),
               icon: <Icon>{SVG.horizontal}</Icon>,
               active: docked,
               onClick: handleSetDocked,
             },
             {
               key: 'separate',
-              label: t('Separate window'),
+              label: t(WINDOW_MODE_OPTIONS.separate),
               icon: <Icon>{SVG.separate}</Icon>,
               active: isolateGameWindow,
               onClick: handleSetIsolateGameWindow,
             },
             {
               key: 'overlay',
-              label: t('Overlay panel'),
+              label: t(WINDOW_MODE_OPTIONS.overlay),
               icon: <Icon>{SVG.panel}</Icon>,
               active: overlayPanel && !isolateGameWindow,
               onClick: handleSetOverlayPanel,
@@ -233,21 +238,21 @@ export const TabAreaRow = () => {
         options={[
           {
             key: 'single',
-            label: t('Single'),
+            label: t(TAB_LAYOUT_OPTIONS.single),
             icon: <Icon $invertX>{SVG.singleTab}</Icon>,
             active: !enableDoubleTabbed,
             onClick: () => handleSetDoubleTabbed(false),
           },
           {
             key: 'side-by-side',
-            label: t('Side by side'),
+            label: t(TAB_LAYOUT_OPTIONS['side-by-side']),
             icon: <Icon>{SVG.doubleTabHorizontal}</Icon>,
             active: enableDoubleTabbed && !verticalDoubleTabbed,
             onClick: () => handleSetDoubleTabbed(true, false),
           },
           {
             key: 'stacked',
-            label: t('Stacked'),
+            label: t(TAB_LAYOUT_OPTIONS.stacked),
             icon: <Icon $invertY>{SVG.doubleTabVertical}</Icon>,
             active: enableDoubleTabbed && verticalDoubleTabbed,
             onClick: () => handleSetDoubleTabbed(true, true),

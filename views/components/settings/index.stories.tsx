@@ -64,9 +64,20 @@ export const NarrowSearchAndJump = {
     // Step to the next result (SOCKS5 Port) via the compact return-strip stepper.
     const nextButton = canvas.getByRole('button', { name: i18next.t('setting:Next result') })
     await userEvent.click(nextButton)
-    await waitFor(() => expect(canvas.getByText(/SOCKS5/i)).toBeVisible())
+    await waitFor(() => {
+      const banner = canvasElement.querySelector('.poi-blocker-banner-text')
+      expect(banner).toBeVisible()
+      expect(banner?.textContent).toMatch(/SOCKS5/i)
+    })
 
     // Focusing the search input again reopens the results list seamlessly.
+    await userEvent.click(searchInput)
+    await waitFor(() => expect(canvas.getByRole('listbox')).toBeVisible())
+
+    // Escape closes the narrow results list while keeping focus; clicking again reopens it.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(canvas.queryByRole('listbox')).toBeNull())
+    expect(searchInput).toHaveFocus()
     await userEvent.click(searchInput)
     await waitFor(() => expect(canvas.getByRole('listbox')).toBeVisible())
   },

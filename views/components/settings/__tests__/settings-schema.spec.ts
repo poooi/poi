@@ -5,7 +5,10 @@ import { DEFAULT_CONTROL_LAYOUT, setControlPlacement } from 'views/components/in
 import { describe, expect, it, vi } from 'vitest'
 
 import enSetting from '../../../../i18n/setting/en-US.json'
+import jaSetting from '../../../../i18n/setting/ja-JP.json'
+import koSetting from '../../../../i18n/setting/ko-KR.json'
 import zhSetting from '../../../../i18n/setting/zh-CN.json'
+import zhTwSetting from '../../../../i18n/setting/zh-TW.json'
 import defaultConfig from '../../../../lib/default-config'
 import { ADVANCED_ENTRY } from '../advanced/schema'
 import { DISPLAY_ENTRY } from '../display/schema'
@@ -30,6 +33,36 @@ const makeTranslator = (bundle: Record<string, string>) => {
     }
     return bundle[clean] ?? clean
   }
+}
+
+const SETTING_BUNDLES: ReadonlyArray<{ locale: string; bundle: Record<string, string> }> = [
+  { locale: 'en-US', bundle: enSetting },
+  { locale: 'zh-CN', bundle: zhSetting },
+  { locale: 'zh-TW', bundle: zhTwSetting },
+  { locale: 'ja-JP', bundle: jaSetting },
+  { locale: 'ko-KR', bundle: koSetting },
+]
+
+const SEARCH_UI_KEYS = [
+  'Search settings',
+  'Modified only',
+  'Clear search',
+  'Back to results',
+  'Previous result',
+  'Next result',
+  'No modified settings',
+  'No matching settings',
+  'settings-search-count',
+  'settings-search-requires',
+  'settings-search-blocker-banner',
+  'settings-search-modified-badge',
+  'settings-search-baseline-unavailable',
+] as const
+
+const hasBundleKey = (bundle: Record<string, string>, key: string, context?: string): boolean => {
+  const clean = key.includes(':') ? key.slice(key.indexOf(':') + 1) : key
+  if (context && `${clean}_${context}` in bundle) return true
+  return clean in bundle
 }
 
 const enTranslate = makeTranslator(enSetting)
@@ -88,12 +121,16 @@ describe('settings schema cold import & integrity', () => {
       const anchors = new Set<string>()
 
       for (const tab of tabs) {
-        expect(enTranslate(tab.title, { context: 'tab' }).length).toBeGreaterThan(0)
-        expect(zhTranslate(tab.title, { context: 'tab' }).length).toBeGreaterThan(0)
+        expect(
+          hasBundleKey(zhSetting, tab.title, 'tab'),
+          `missing zh-CN key for tab ${tab.title}`,
+        ).toBe(true)
 
         for (const section of tab.sections) {
-          expect(enTranslate(section.title).length).toBeGreaterThan(0)
-          expect(zhTranslate(section.title).length).toBeGreaterThan(0)
+          expect(
+            hasBundleKey(zhSetting, section.title),
+            `missing zh-CN key for section ${section.title}`,
+          ).toBe(true)
 
           for (const entry of section.entries) {
             expect(ids.has(entry.id), `duplicate id ${entry.id} on ${platform}`).toBe(false)
@@ -103,8 +140,10 @@ describe('settings schema cold import & integrity', () => {
             expect(anchors.has(anchor), `duplicate anchor ${anchor} on ${platform}`).toBe(false)
             anchors.add(anchor)
 
-            expect(enTranslate(entry.label).length).toBeGreaterThan(0)
-            expect(zhTranslate(entry.label).length).toBeGreaterThan(0)
+            expect(
+              hasBundleKey(zhSetting, entry.label),
+              `missing zh-CN key for entry ${entry.id} label "${entry.label}"`,
+            ).toBe(true)
 
             if (entry.blockedBy) {
               // Ensure blocker IDs returned at defaults exist in the schema.
@@ -145,6 +184,15 @@ describe('settings schema cold import & integrity', () => {
       } else {
         expect(bossKey?.compare).toBeDefined()
         expect(confirmQuit?.compare).toBeDefined()
+      }
+    }
+  })
+
+  it('defines all settings search UI keys in every locale bundle', () => {
+    for (const { locale, bundle } of SETTING_BUNDLES) {
+      for (const key of SEARCH_UI_KEYS) {
+        expect(bundle[key], `missing ${locale} key "${key}"`).toBeTypeOf('string')
+        expect(bundle[key]?.trim().length, `empty ${locale} key "${key}"`).toBeGreaterThan(0)
       }
     }
   })

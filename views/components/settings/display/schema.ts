@@ -1,4 +1,5 @@
 import type { Config } from 'lib/config'
+import type { IconSet } from 'lib/icon-set'
 
 import { type ControlLayout, normalizeControlLayout } from 'views/components/info/control-layout'
 
@@ -35,6 +36,59 @@ export const supportsVibrancy = (platform: NodeJS.Platform = process.platform): 
 export type GamePosition = 'left' | 'top' | 'bottom' | 'right'
 export type WindowMode = 'docked' | 'separate' | 'overlay'
 export type TabLayout = 'single' | 'side-by-side' | 'stacked'
+
+export const GAME_POSITION_OPTIONS: Record<GamePosition, string> = {
+  left: 'Game on the left',
+  top: 'Game on top',
+  bottom: 'Game at the bottom',
+  right: 'Game on the right',
+}
+
+export const WINDOW_MODE_OPTIONS: Record<WindowMode, string> = {
+  docked: 'Docked',
+  separate: 'Separate window',
+  overlay: 'Overlay panel',
+}
+
+export const TAB_LAYOUT_OPTIONS: Record<TabLayout, string> = {
+  single: 'Single',
+  'side-by-side': 'Side by side',
+  stacked: 'Stacked',
+}
+
+export const AVATAR_BACKGROUND_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'none', label: 'setting:none' },
+  { value: 'shiptype', label: 'setting:Type' },
+  { value: 'range', label: 'data:Range' },
+  { value: 'tag', label: 'main:Ship tag' },
+  { value: 'speed', label: 'data:Speed' },
+  { value: 'rarity', label: 'setting:Rarity' },
+]
+
+export const ICON_SET_OPTIONS: ReadonlyArray<{ value: IconSet; label: string }> = [
+  { value: 'reconstructed', label: 'HD game-style icons' },
+  { value: 'game', label: 'Original game icons' },
+  { value: 'classic', label: 'Simplified icons' },
+]
+
+export const getBackgroundOptions = (
+  platform: NodeJS.Platform = process.platform,
+): ReadonlyArray<{ value: number; label: string }> =>
+  supportsVibrancy(platform)
+    ? [
+        { value: 0, label: 'Default' },
+        { value: 1, label: 'Vibrance' },
+        { value: 2, label: 'Custom background' },
+      ]
+    : [
+        { value: 0, label: 'Default' },
+        { value: 2, label: 'Custom background' },
+      ]
+
+const toOptionRecord = (
+  options: ReadonlyArray<{ value: string | number; label: string }>,
+): Record<string, string> =>
+  Object.fromEntries(options.map((opt) => [String(opt.value), opt.label]))
 
 export const isDocked = (c: Config): boolean => !c.poi?.layout?.overlay && !c.poi?.layout?.isolate
 
@@ -91,22 +145,9 @@ export const areControlLayoutsEqual = (a: ControlLayout, b: ControlLayout): bool
 export const createDisplaySchema = (
   platform: NodeJS.Platform = process.platform,
 ): SettingsTabSchema => {
-  const backgroundOptions: Record<string, string> = supportsVibrancy(platform)
-    ? {
-        0: 'Default',
-        1: 'Vibrance',
-        2: 'Custom background',
-      }
-    : {
-        0: 'Default',
-        2: 'Custom background',
-      }
-
-  const iconOptions = {
-    reconstructed: 'HD game-style icons',
-    game: 'Original game icons',
-    classic: 'Simplified icons',
-  } as const
+  const backgroundOptions = toOptionRecord(getBackgroundOptions(platform))
+  const avatarBackgroundOptions = toOptionRecord(AVATAR_BACKGROUND_OPTIONS)
+  const iconOptions = toOptionRecord(ICON_SET_OPTIONS)
 
   return {
     id: DISPLAY_TAB_ID,
@@ -119,12 +160,7 @@ export const createDisplaySchema = (
           {
             id: DISPLAY_ENTRY.gamePosition,
             label: 'Game position',
-            options: {
-              left: 'Game on the left',
-              top: 'Game on top',
-              bottom: 'Game at the bottom',
-              right: 'Game on the right',
-            },
+            options: GAME_POSITION_OPTIONS,
             compare: (current, defaults) =>
               isDocked(current) && gamePosition(current) !== gamePosition(defaults),
           } satisfies SettingsEntry,
@@ -132,11 +168,7 @@ export const createDisplaySchema = (
             id: DISPLAY_ENTRY.windowMode,
             label: 'Window mode',
             description: 'Game page will be refreshed when switching to or from a separate window',
-            options: {
-              docked: 'Docked',
-              separate: 'Separate window',
-              overlay: 'Overlay panel',
-            },
+            options: WINDOW_MODE_OPTIONS,
             compare: (current, defaults) => windowMode(current) !== windowMode(defaults),
           } satisfies SettingsEntry,
         ],
@@ -189,11 +221,7 @@ export const createDisplaySchema = (
           {
             id: DISPLAY_ENTRY.tabArea,
             label: 'Tab area',
-            options: {
-              single: 'Single',
-              'side-by-side': 'Side by side',
-              stacked: 'Stacked',
-            },
+            options: TAB_LAYOUT_OPTIONS,
             compare: (current, defaults) => tabLayout(current) !== tabLayout(defaults),
           } satisfies SettingsEntry,
           {
@@ -216,14 +244,7 @@ export const createDisplaySchema = (
           {
             id: DISPLAY_ENTRY.avatarBackground,
             label: 'AvatarBackground',
-            options: {
-              none: 'setting:none',
-              shiptype: 'setting:Type',
-              range: 'data:Range',
-              tag: 'main:Ship tag',
-              speed: 'data:Speed',
-              rarity: 'setting:Rarity',
-            },
+            options: avatarBackgroundOptions,
             blockedBy: (c) =>
               (c.poi?.appearance?.avatar ?? true) ? undefined : DISPLAY_ENTRY.avatar,
             compare: 'poi.appearance.avatarType',

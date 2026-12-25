@@ -239,6 +239,7 @@ export interface SettingsSearchControlsProps {
   onQueryChange: (value: string) => void
   onToggleModifiedOnly: () => void
   onInputFocus?: () => void
+  onInputClick?: () => void
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
   onClear: () => void
 }
@@ -254,6 +255,7 @@ export const SettingsSearchControls = ({
   onQueryChange,
   onToggleModifiedOnly,
   onInputFocus,
+  onInputClick,
   onKeyDown,
   onClear,
 }: SettingsSearchControlsProps) => {
@@ -278,6 +280,7 @@ export const SettingsSearchControls = ({
         aria-label={t('Search settings')}
         onChange={(e) => onQueryChange(e.currentTarget.value)}
         onFocus={onInputFocus}
+        onClick={onInputClick}
         onKeyDown={onKeyDown}
         rightElement={rightElement}
       />
@@ -389,7 +392,7 @@ export const SettingsSearchResults = ({
                 ref={isKbFocused ? activeRef : undefined}
                 type="button"
                 role="option"
-                aria-selected={isSelected || isKbFocused}
+                aria-selected={keyboardActive ? isKbFocused : isSelected}
                 data-entry-id={hit.id}
                 $selected={isSelected}
                 $kbFocused={isKbFocused}

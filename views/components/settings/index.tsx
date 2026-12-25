@@ -386,7 +386,7 @@ export interface SettingsComponentProps {
 const SettingsComponent = ({
   loadBaseline = loadDefaultConfigBaseline,
 }: SettingsComponentProps) => {
-  const { t, i18n } = useTranslation(['setting'])
+  const { t, i18n } = useTranslation(['setting', 'others'])
   const currentConfig = useSelector((state: { config: Config }) => state.config)
   const [activeTab, setActiveTab] = useState(GENERAL_TAB_ID)
   // Subpages are loaded on first visit outside React render (styled-components'
@@ -414,8 +414,13 @@ const SettingsComponent = ({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const scrollTimerRef = useRef(0)
   const highlightTimerRef = useRef(0)
+  const highlightedElRef = useRef<HTMLElement | null>(null)
   const followUpTimerRef = useRef(0)
   const lastFollowUpTargetRef = useRef<string | null>(null)
+  const baselineRef = useRef<{ loaded: boolean; defaults: Config | null }>({
+    loaded: false,
+    defaults: null,
+  })
 
   const { wide, rail } = useFrameLayout(frameRef)
   const isFiltering = query.trim() !== '' || modifiedOnly
@@ -450,11 +455,10 @@ const SettingsComponent = ({
   }, [activeTab, loadedTabs])
 
   const ensureBaseline = useCallback(() => {
-    setBaselineState((prev) => {
-      if (prev.loaded && prev.defaults !== null) return prev
-      const defaults = loadBaseline()
-      return { loaded: true, defaults }
-    })
+    if (baselineRef.current.loaded && baselineRef.current.defaults !== null) return
+    const next = { loaded: true, defaults: loadBaseline() }
+    baselineRef.current = next
+    setBaselineState(next)
   }, [loadBaseline])
 
   const translate = useCallback(
@@ -518,13 +522,21 @@ const SettingsComponent = ({
     }
   }, [])
 
+  const clearHighlight = useCallback(() => {
+    window.clearTimeout(highlightTimerRef.current)
+    if (highlightedElRef.current) {
+      highlightedElRef.current.classList.remove('poi-setting-highlight')
+      highlightedElRef.current = null
+    }
+  }, [])
+
   const focusAnchor = useCallback(
     (anchor: string, openPanel?: 'plugin-options', shouldFocusControl = false) => {
       if (openPanel === 'plugin-options') {
         requestPluginPanel('options')
       }
       window.clearTimeout(scrollTimerRef.current)
-      window.clearTimeout(highlightTimerRef.current)
+      clearHighlight()
       const deadline = Date.now() + ANCHOR_WAIT_MS
 
       const scrollWhenLaidOut = () => {
@@ -532,7 +544,8 @@ const SettingsComponent = ({
         if (target && target.getBoundingClientRect().height > 0) {
           target.scrollIntoView({ block: 'center', behavior: 'smooth' })
           if (shouldFocusControl) {
-            const control = target.querySelector<HTMLElement>(
+            const focusRoot = target.querySelector<HTMLElement>('[data-section-body]') ?? target
+            const control = focusRoot.querySelector<HTMLElement>(
               'input:not(:disabled), select:not(:disabled), button:not(:disabled), [tabindex="0"]',
             )
             if (control) {
@@ -542,12 +555,16 @@ const SettingsComponent = ({
               target.focus({ preventScroll: true })
             }
           }
-          target.classList.remove('poi-setting-highlight')
+          clearHighlight()
           // Force reflow so picking the same anchor twice replays the highlight pulse.
           void target.offsetWidth
           target.classList.add('poi-setting-highlight')
+          highlightedElRef.current = target
           highlightTimerRef.current = window.setTimeout(() => {
             target.classList.remove('poi-setting-highlight')
+            if (highlightedElRef.current === target) {
+              highlightedElRef.current = null
+            }
           }, HIGHLIGHT_MS)
         } else if (Date.now() < deadline) {
           scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
@@ -555,7 +572,7 @@ const SettingsComponent = ({
       }
       scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
     },
-    [],
+    [clearHighlight],
   )
 
   // Follow a blocked selection automatically once the user unlocks its prerequisite.
@@ -592,11 +609,11 @@ const SettingsComponent = ({
     })
     return () => {
       window.clearTimeout(scrollTimerRef.current)
-      window.clearTimeout(highlightTimerRef.current)
+      clearHighlight()
       window.clearTimeout(followUpTimerRef.current)
       unsubscribe()
     }
-  }, [focusAnchor, selectTab])
+  }, [clearHighlight, focusAnchor, selectTab])
 
   const handleQueryChange = (value: string) => {
     if (value.trim() !== '') {
@@ -624,6 +641,7 @@ const SettingsComponent = ({
   }
 
   const handleClearSearch = () => {
+    clearHighlight()
     setQuery('')
     setModifiedOnly(false)
     setNarrowResultsOpen(false)
@@ -636,10 +654,17 @@ const SettingsComponent = ({
     searchInputRef.current?.focus()
   }
 
-  const handleSelectHit = (hit: SettingsSearchHit, shouldFocusControl?: boolean) => {
+  const handleSelectHit = (
+    hit: SettingsSearchHit,
+    shouldFocusControl?: boolean,
+    fromKeyboard = false,
+  ) => {
     const dest = resolveEntryDestination(schema, hit.id, currentConfig)
     if (!dest) return
 
+    const hitIndex = searchResult.hits.findIndex((item) => item.id === hit.id)
+    if (hitIndex >= 0) setCursor(hitIndex)
+    if (!fromKeyboard) setKeyboardActive(false)
     setSelectedEntryId(hit.id)
     setNarrowResultsOpen(false)
     setExternalBlockerNotice(null)
@@ -690,7 +715,7 @@ const SettingsComponent = ({
     if (e.key === 'Enter') {
       e.preventDefault()
       const target = hits[cursor] ?? hits[0]
-      if (target) handleSelectHit(target, true)
+      if (target) handleSelectHit(target, true, true)
     }
   }
 
@@ -712,6 +737,13 @@ const SettingsComponent = ({
     searchResult.hits.length === 0 ? 0 : Math.min(cursor, searchResult.hits.length - 1)
   const selectedIndex = searchResult.hits.findIndex((hit) => hit.id === selectedEntryId)
 
+  const reopenNarrowResults = () => {
+    if (!wide && isFiltering) {
+      window.clearTimeout(scrollTimerRef.current)
+      setNarrowResultsOpen(true)
+    }
+  }
+
   const searchControlsProps = {
     inputRef: searchInputRef,
     query,
@@ -721,12 +753,8 @@ const SettingsComponent = ({
     baselineRequested: baselineState.loaded,
     onQueryChange: handleQueryChange,
     onToggleModifiedOnly: handleToggleModifiedOnly,
-    onInputFocus: () => {
-      if (!wide && isFiltering) {
-        window.clearTimeout(scrollTimerRef.current)
-        setNarrowResultsOpen(true)
-      }
-    },
+    onInputFocus: reopenNarrowResults,
+    onInputClick: reopenNarrowResults,
     onKeyDown: handleSearchKeyDown,
     onClear: handleClearSearch,
   }
@@ -810,7 +838,7 @@ const SettingsComponent = ({
               variant="minimal"
               size="small"
               icon="cross"
-              aria-label={t('Clear search')}
+              aria-label={t('others:Close')}
               onClick={() => {
                 setExternalBlockerNotice(null)
                 setPendingFollowUpId(null)

@@ -7,7 +7,7 @@ import { Card, Classes } from '@blueprintjs/core'
 import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
-import { useSettingAnchor } from './anchor-context'
+import { useIsAnchorModified, useSettingAnchor } from './anchor-context'
 
 interface SectionProps {
   id?: string
@@ -17,13 +17,6 @@ interface SectionProps {
   children: ReactNode
   className?: string
 }
-
-const SectionFrame = styled.section`
-  margin: 0 0 12px;
-
-  /* keep a group in one piece when a wide page flows into two columns */
-  break-inside: avoid;
-`
 
 const SectionHeader = styled.div`
   display: flex;
@@ -48,8 +41,26 @@ const HeaderTitle = styled(SectionTitle)`
   margin: 0;
 `
 
-const SectionBody = styled(Card)`
+const SectionBody = styled(Card)<{ $modified?: boolean }>`
+  position: relative;
   padding: 4px 16px;
+
+  ${({ $modified }) =>
+    $modified
+      ? `
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      border-radius: 1px;
+      background: rgb(45 114 210 / 0.75);
+      pointer-events: none;
+    }
+  `
+      : ''}
 
   /* every block in a card gets a setting row's vertical padding, so a card holding a search
      bar or a contributor list lines up with one holding rows */
@@ -67,9 +78,53 @@ const SectionBody = styled(Card)`
   }
 `
 
+const SectionFrame = styled.section`
+  margin: 0 0 12px;
+
+  /* keep a group in one piece when a wide page flows into two columns */
+  break-inside: avoid;
+
+  &.poi-setting-highlight > ${SectionBody} {
+    animation: poi-section-pulse 1.8s ease-out;
+  }
+
+  @keyframes poi-section-pulse {
+    0% {
+      background-color: rgb(45 114 210 / 0.16);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
+    }
+
+    70% {
+      background-color: rgb(45 114 210 / 0.08);
+      box-shadow:
+        inset 3px 0 0 rgb(45 114 210 / 0.6),
+        inset 0 0 0 1px rgb(45 114 210 / 0.22);
+    }
+
+    100% {
+      box-shadow:
+        inset 3px 0 0 transparent,
+        inset 0 0 0 1px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.poi-setting-highlight > ${SectionBody} {
+      animation: none;
+      background-color: rgb(45 114 210 / 0.14);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
+    }
+  }
+`
+
 export const Section = forwardRef<HTMLElement, SectionProps>(
   ({ id, title, actions, children, className }, ref) => {
     const anchor = useSettingAnchor(id)
+    const isModified = useIsAnchorModified(anchor)
     return (
       <SectionFrame ref={ref} id={anchor} data-setting-anchor={anchor} className={className}>
         {actions ? (
@@ -80,7 +135,9 @@ export const Section = forwardRef<HTMLElement, SectionProps>(
         ) : (
           title && <SectionTitle>{title}</SectionTitle>
         )}
-        <SectionBody>{children}</SectionBody>
+        <SectionBody $modified={isModified} data-section-body="true">
+          {children}
+        </SectionBody>
       </SectionFrame>
     )
   },
