@@ -148,7 +148,9 @@
     "react-hooks-js/error-boundaries": "error",
     "react-hooks-js/purity": "error",
     "react-hooks-js/set-state-in-render": "error",
-    "react-hooks-js/unsupported-syntax": "warn"
+    "react-hooks-js/unsupported-syntax": "warn",
+    "react-hooks-js/config": "error",
+    "react-hooks-js/gating": "error"
   },
   "overrides": [
     {
@@ -198,12 +200,6 @@
       "files": ["views/components/etc/webview.tsx"],
       "rules": {
         "react/no-unknown-property": "off"
-      }
-    },
-    {
-      "files": ["views/polyfills/react-bootstrap.tsx"],
-      "rules": {
-        "no-unused-private-class-members": "off"
       }
     }
   ]
