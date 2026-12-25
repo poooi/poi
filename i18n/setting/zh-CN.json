@@ -381,5 +381,16 @@
   "Allow reading and changing settings": "允许读取和修改设置",
   "Allow app control": "允许控制应用",
   "mcp-allow-app-control-description": "静音、窗口置顶和重新载入游戏。",
-  "Forward notifications": "转发通知"
+  "Forward notifications": "转发通知",
+  "Search settings": "搜索设置",
+  "Modified only": "仅已修改",
+  "Back to results": "返回结果",
+  "Clear search": "清除搜索",
+  "No matching settings": "没有匹配的设置项",
+  "No modified settings": "没有已修改的设置项",
+  "settings-search-count": "{{count}} 项",
+  "settings-search-requires": "需先开启「{{blocker}}」",
+  "settings-search-blocker-banner": "要调整「{{setting}}」，请先修改「{{blocker}}」。",
+  "settings-search-baseline-unavailable": "无法读取默认值，已禁用修改对比；文本搜索仍可正常使用。",
+  "settings-search-modified-badge": "已修改"
 }

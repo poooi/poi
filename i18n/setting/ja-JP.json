@@ -383,5 +383,16 @@
   "Allow reading and changing settings": "設定の読み取りと変更を許可",
   "Allow app control": "アプリの操作を許可",
   "mcp-allow-app-control-description": "ミュート、ウィンドウの最前面固定、ゲームの再読み込み。",
-  "Forward notifications": "通知を転送"
+  "Forward notifications": "通知を転送",
+  "Search settings": "設定を検索",
+  "Modified only": "変更済みのみ",
+  "Back to results": "結果に戻る",
+  "Clear search": "検索をクリア",
+  "No matching settings": "一致する設定がありません",
+  "No modified settings": "変更済みの設定がありません",
+  "settings-search-count": "{{count}} 件",
+  "settings-search-requires": "先に「{{blocker}}」を変更してください",
+  "settings-search-blocker-banner": "「{{setting}}」を調整するには、先に「{{blocker}}」を変更してください。",
+  "settings-search-baseline-unavailable": "既定値を取得できないため変更比較を無効化しています。キーワード検索は利用できます。",
+  "settings-search-modified-badge": "変更済み"
 }

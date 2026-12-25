@@ -7,7 +7,10 @@ import { Card, Classes } from '@blueprintjs/core'
 import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
+import { useSettingAnchor } from './anchor-context'
+
 interface SectionProps {
+  id?: string
   title?: ReactNode
   /** Controls at the end of the caption line, such as a group-wide action. */
   actions?: ReactNode
@@ -65,19 +68,22 @@ const SectionBody = styled(Card)`
 `
 
 export const Section = forwardRef<HTMLElement, SectionProps>(
-  ({ title, actions, children, className }, ref) => (
-    <SectionFrame ref={ref} className={className}>
-      {actions ? (
-        <SectionHeader>
-          <HeaderTitle>{title}</HeaderTitle>
-          {actions}
-        </SectionHeader>
-      ) : (
-        title && <SectionTitle>{title}</SectionTitle>
-      )}
-      <SectionBody>{children}</SectionBody>
-    </SectionFrame>
-  ),
+  ({ id, title, actions, children, className }, ref) => {
+    const anchor = useSettingAnchor(id)
+    return (
+      <SectionFrame ref={ref} id={anchor} data-setting-anchor={anchor} className={className}>
+        {actions ? (
+          <SectionHeader>
+            <HeaderTitle>{title}</HeaderTitle>
+            {actions}
+          </SectionHeader>
+        ) : (
+          title && <SectionTitle>{title}</SectionTitle>
+        )}
+        <SectionBody>{children}</SectionBody>
+      </SectionFrame>
+    )
+  },
 )
 Section.displayName = 'Section'
 

@@ -7,34 +7,12 @@ import { toString, each, debounce } from 'lodash'
 import path from 'path'
 import { initReactI18next } from 'react-i18next'
 import { format } from 'util'
+import { LOCALES, normalizeLanguage } from 'views/utils/locale'
 import { readI18nResources, escapeI18nKey, cjkSpacing } from 'views/utils/tools'
 
 import { config } from './config'
 import { isMain, ROOT } from './const'
 import { dbg } from './dbg'
-
-const LOCALES = [
-  {
-    locale: 'zh-CN',
-    lng: '简体中文',
-  },
-  {
-    locale: 'zh-TW',
-    lng: '正體中文',
-  },
-  {
-    locale: 'ja-JP',
-    lng: '日本語',
-  },
-  {
-    locale: 'en-US',
-    lng: 'English',
-  },
-  {
-    locale: 'ko-KR',
-    lng: '한국어',
-  },
-]
 
 type I18nResources = Record<string, Record<string, object>>
 
@@ -61,7 +39,7 @@ declare global {
   interface Window {
     /** @deprecated Use `config.get('poi.misc.language')` instead */
     language?: string
-    /** @deprecated Use `import { LOCALES } from 'views/env-parts/i18next'` instead */
+    /** @deprecated Use `import { LOCALES } from 'views/utils/locale'` instead */
     LOCALES: Array<{ locale: string; lng: string }>
     /** @deprecated Use `import i18next from 'views/env-parts/i18next'` instead */
     i18next?: ReturnType<typeof createInstance>
@@ -69,23 +47,7 @@ declare global {
     i18n: Record<string, FallbackInstance | ResourcesFallback>
   }
 }
-window.LOCALES = LOCALES
-
-const normalizeLanguage = (language: string) => {
-  if (!LOCALES.map((lng) => lng.locale).includes(language)) {
-    switch (language.slice(0, 2).toLowerCase()) {
-      case 'zh':
-        return 'zh-TW'
-      case 'ja':
-        return 'ja-JP'
-      case 'ko':
-        return 'ko-KR'
-      default:
-        return 'en-US'
-    }
-  }
-  return language
-}
+window.LOCALES = [...LOCALES]
 
 const language = (window.language = normalizeLanguage(
   config.get('poi.misc.language', navigator.language) ?? 'en-US',

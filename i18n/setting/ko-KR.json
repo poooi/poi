@@ -373,5 +373,16 @@
   "Allow reading and changing settings": "설정 읽기 및 변경 허용",
   "Allow app control": "앱 제어 허용",
   "mcp-allow-app-control-description": "음소거, 창 항상 위, 게임 새로고침.",
-  "Forward notifications": "알림 전달"
+  "Forward notifications": "알림 전달",
+  "Search settings": "설정 검색",
+  "Modified only": "수정됨만",
+  "Back to results": "결과로 돌아가기",
+  "Clear search": "검색 지우기",
+  "No matching settings": "일치하는 설정이 없습니다",
+  "No modified settings": "수정된 설정이 없습니다",
+  "settings-search-count": "{{count}}개",
+  "settings-search-requires": "먼저 '{{blocker}}' 변경 필요",
+  "settings-search-blocker-banner": "'{{setting}}' 항목을 조정하려면 먼저 '{{blocker}}' 항목을 변경하세요.",
+  "settings-search-baseline-unavailable": "기본값을 불러올 수 없어 변경 비교가 비활성화되었습니다. 텍스트 검색은 계속 사용할 수 있습니다.",
+  "settings-search-modified-badge": "수정됨"
 }

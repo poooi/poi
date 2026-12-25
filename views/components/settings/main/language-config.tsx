@@ -7,18 +7,8 @@ import i18next from 'views/env-parts/i18next'
 import { Section } from '../components/section'
 import { SettingRow } from '../components/setting-row'
 import { useConfig } from '../components/use-config'
-
-const COLORBLIND_FILTERS = [
-  'none',
-  'protanopia',
-  'protanomaly',
-  'deuteranopia',
-  'deuteranomaly',
-  'tritanopia',
-  'tritanomaly',
-  'achromatopsia',
-  'achromatomaly',
-]
+import { settingEntryAnchor } from '../schema-types'
+import { COLORBLIND_FILTERS, GENERAL_ENTRY, normalizeColorblindFilter } from './schema'
 
 const setWindowI18nLng = (language: string) => {
   each(i18next.options.ns, (ns) => {
@@ -29,7 +19,8 @@ const setWindowI18nLng = (language: string) => {
 export const LanguageConfig = () => {
   const { t } = useTranslation('setting')
   const language = useConfig('poi.misc.language', String(window.language))
-  const colorblindFilter = useConfig('poi.appearance.colorblindFilter', 'none')
+  const storedColorblindFilter = useConfig('poi.appearance.colorblindFilter', 'none')
+  const colorblindFilter = normalizeColorblindFilter(storedColorblindFilter)
 
   const handleSetLanguage = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.currentTarget.value
@@ -44,7 +35,11 @@ export const LanguageConfig = () => {
 
   return (
     <Section title={t('Language & accessibility')}>
-      <SettingRow label={t('Language')} labelFor="setting-language">
+      <SettingRow
+        id={settingEntryAnchor(GENERAL_ENTRY.language)}
+        label={t('Language')}
+        labelFor="setting-language"
+      >
         <HTMLSelect id="setting-language" value={language} onChange={handleSetLanguage}>
           {map(window.LOCALES, (lng) => (
             <option value={lng.locale} key={lng.locale}>
@@ -54,6 +49,7 @@ export const LanguageConfig = () => {
         </HTMLSelect>
       </SettingRow>
       <SettingRow
+        id={settingEntryAnchor(GENERAL_ENTRY.colorblindFilter)}
         label={t('Color blind mode')}
         labelFor="setting-colorblind-filter"
         description={t('colorblind-filter-description')}

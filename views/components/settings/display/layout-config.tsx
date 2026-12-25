@@ -8,6 +8,9 @@ import { OptionTiles, SettingRow } from 'views/components/settings/components/se
 import { useConfig } from 'views/components/settings/components/use-config'
 import { toggleModal } from 'views/env-parts/modal'
 
+import { settingEntryAnchor } from '../schema-types'
+import { DISPLAY_ENTRY } from './schema'
+
 const SVG = {
   horizontal: (
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
@@ -136,7 +139,11 @@ export const LayoutConfig = () => {
 
   return (
     <Section title={t('Layout')}>
-      <SettingRow label={t('Game position')} stacked>
+      <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.gamePosition)}
+        label={t('Game position')}
+        stacked
+      >
         <OptionTiles
           options={[
             {
@@ -172,6 +179,7 @@ export const LayoutConfig = () => {
       </SettingRow>
 
       <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.windowMode)}
         label={t('Window mode')}
         description={t('Game page will be refreshed when switching to or from a separate window')}
         stacked
@@ -220,7 +228,7 @@ export const TabAreaRow = () => {
   }
 
   return (
-    <SettingRow label={t('Tab area')} stacked>
+    <SettingRow id={settingEntryAnchor(DISPLAY_ENTRY.tabArea)} label={t('Tab area')} stacked>
       <OptionTiles
         options={[
           {

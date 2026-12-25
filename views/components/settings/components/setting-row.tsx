@@ -10,6 +10,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
+import { useSettingAnchor } from './anchor-context'
 import { SwitchConfig } from './switch'
 
 interface RowFrameProps {
@@ -24,6 +25,7 @@ const RowFrame = styled.div<RowFrameProps>`
   gap: 8px 16px;
   padding: 8px 0 8px ${({ $indent }) => ($indent ? '24px' : '0')};
   min-height: 30px;
+  border-radius: 3px;
 
   & + & {
     border-top: 1px solid rgb(128 128 128 / 0.2);
@@ -32,6 +34,43 @@ const RowFrame = styled.div<RowFrameProps>`
   /* a switch row's label spans the row and the indicator sits at its end */
   .bp6-control.bp6-switch {
     margin: 0;
+  }
+
+  &.poi-setting-highlight {
+    animation: poi-setting-pulse 1.8s ease-out;
+  }
+
+  @keyframes poi-setting-pulse {
+    0% {
+      background-color: rgb(45 114 210 / 0.24);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.55);
+    }
+
+    70% {
+      background-color: rgb(45 114 210 / 0.12);
+      box-shadow:
+        inset 3px 0 0 rgb(45 114 210 / 0.65),
+        inset 0 0 0 1px rgb(45 114 210 / 0.28);
+    }
+
+    100% {
+      background-color: transparent;
+      box-shadow:
+        inset 3px 0 0 transparent,
+        inset 0 0 0 1px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.poi-setting-highlight {
+      animation: none;
+      background-color: rgb(45 114 210 / 0.18);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
+    }
   }
 `
 
@@ -63,6 +102,8 @@ const StackedControl = styled(RowControl)`
 `
 
 interface SettingRowProps {
+  /** optional anchor id for settings search / deep linking */
+  id?: string
   /** omit for a row that only explains its control */
   label?: ReactNode
   description?: ReactNode
@@ -77,6 +118,7 @@ interface SettingRowProps {
 }
 
 export const SettingRow = ({
+  id,
   label,
   description,
   labelFor,
@@ -85,9 +127,16 @@ export const SettingRow = ({
   children,
   className,
 }: SettingRowProps) => {
+  const anchor = useSettingAnchor(id)
   const Control = stacked ? StackedControl : RowControl
   return (
-    <RowFrame $indent={indent} $stacked={stacked} className={className}>
+    <RowFrame
+      id={anchor}
+      data-setting-anchor={anchor}
+      $indent={indent}
+      $stacked={stacked}
+      className={className}
+    >
       <RowText>
         {label !== undefined &&
           (labelFor ? <RowLabel htmlFor={labelFor}>{label}</RowLabel> : <div>{label}</div>)}
@@ -112,6 +161,7 @@ export const RestartTag = () => {
 }
 
 interface SwitchRowProps {
+  id?: string
   configName: string
   defaultValue?: boolean
   label: ReactNode
@@ -123,6 +173,7 @@ interface SwitchRowProps {
 
 /** A boolean setting: the whole row is the switch's label, indicator at the end. */
 export const SwitchRow = ({
+  id,
   configName,
   defaultValue,
   label,
@@ -130,25 +181,28 @@ export const SwitchRow = ({
   disabled,
   indent,
   requiresRestart,
-}: SwitchRowProps) => (
-  <RowFrame $indent={indent} $stacked>
-    <RowText>
-      <SwitchConfig
-        configName={configName}
-        defaultValue={defaultValue}
-        disabled={disabled}
-        alignIndicator={Alignment.END}
-        label={
-          <>
-            {label}
-            {requiresRestart && <RestartTag />}
-          </>
-        }
-      />
-      {description && <RowDescription>{description}</RowDescription>}
-    </RowText>
-  </RowFrame>
-)
+}: SwitchRowProps) => {
+  const anchor = useSettingAnchor(id)
+  return (
+    <RowFrame id={anchor} data-setting-anchor={anchor} $indent={indent} $stacked>
+      <RowText>
+        <SwitchConfig
+          configName={configName}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          alignIndicator={Alignment.END}
+          label={
+            <>
+              {label}
+              {requiresRestart && <RestartTag />}
+            </>
+          }
+        />
+        {description && <RowDescription>{description}</RowDescription>}
+      </RowText>
+    </RowFrame>
+  )
+}
 
 const TileGrid = styled.div<{ $columns: number; $narrowColumns: number }>`
   display: grid;
