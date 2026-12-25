@@ -201,11 +201,11 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
   handleCertError = (
     _event: unknown,
     url: string,
-    _error: unknown,
+    certError: string,
     certificate: { data: string | Buffer; issuerName: string },
     _callback: unknown,
   ) => {
-    const isSignedByCA = verifyCACert.verify(certificate.data)
+    const isSignedByCA = verifyCACert.verify(certificate.data, url, certError)
     if (isSignedByCA) {
       return
     }

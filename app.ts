@@ -478,7 +478,7 @@ function initializePrimaryInstance() {
 
   app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
     const trusted = config.get('poi.misc.trustedCerts', [])
-    const isSignedByCA = verifyCACert.verify(certificate.data)
+    const isSignedByCA = verifyCACert.verify(certificate.data, url, error)
 
     if (isSignedByCA) {
       event.preventDefault()

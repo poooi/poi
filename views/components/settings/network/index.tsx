@@ -6,9 +6,11 @@ import { SettingRow, SwitchRow } from 'views/components/settings/components/sett
 import { TextConfig } from 'views/components/settings/components/text'
 import { useConfig } from 'views/components/settings/components/use-config'
 
+import { settingEntryAnchor } from '../schema-types'
 import { ConnectionTest } from './connection-test'
 import { CustomCertificateAuthority } from './custom-certificate-authority'
 import { ProxyConfig } from './proxy-config'
+import { NETWORK_ENTRY } from './schema'
 
 export const ProxiesConfig = () => {
   const { t } = useTranslation('setting')
@@ -21,6 +23,7 @@ export const ProxiesConfig = () => {
   return (
     <Section title={t('Proxy')}>
       <SettingRow
+        id={settingEntryAnchor(NETWORK_ENTRY.proxyType)}
         label={t('Type')}
         labelFor="setting-proxy-type"
         description={use === 'none' ? t('Will connect to server directly') : undefined}
@@ -39,6 +42,7 @@ export const ProxiesConfig = () => {
       {use === 'socks5' && <ProxyConfig type="socks5" />}
       {(use === 'http' || use === 'socks5') && (
         <SwitchRow
+          id={settingEntryAnchor(NETWORK_ENTRY.allowDirectFallback)}
           label={t('Allow direct fallback')}
           description={t('allow-direct-fallback-description')}
           configName="proxy.allowDirectFallback"
@@ -46,7 +50,12 @@ export const ProxiesConfig = () => {
         />
       )}
       {use === 'pac' && (
-        <SettingRow label={t('PAC address')} labelFor="setting-proxy-pac" stacked>
+        <SettingRow
+          id={settingEntryAnchor(NETWORK_ENTRY.pacAddress)}
+          label={t('PAC address')}
+          labelFor="setting-proxy-pac"
+          stacked
+        >
           <TextConfig id="setting-proxy-pac" configName="proxy.pacAddr" defaultValue="" fill />
         </SettingRow>
       )}

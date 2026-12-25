@@ -235,6 +235,84 @@ describe('slotRejectsType', () => {
     expect(slotRejectsType(622, 4, 13)).toBe(true)
   })
 
+  spec('五月雨改補 slot 4 accepts only the two listed types', () => {
+    for (const slot of [0, 1, 2]) {
+      expect(slotRejectsType(757, slot, 1)).toBe(false)
+    }
+    for (const allowed of [21, 43]) expect(slotRejectsType(757, 3, allowed)).toBe(false)
+    expect(slotRejectsType(757, 3, 1)).toBe(true)
+    expect(slotRejectsType(757, 3, 12)).toBe(true)
+  })
+
+  spec('北上改三 bars the six listed types from slot 4 onwards', () => {
+    for (const slot of [0, 1, 2]) {
+      expect(slotRejectsType(1071, slot, 1)).toBe(false)
+      expect(slotRejectsType(1071, slot, 45)).toBe(false)
+    }
+    for (const slot of [3, 4]) {
+      for (const barred of [1, 2, 5, 10, 11, 45]) {
+        expect(slotRejectsType(1071, slot, barred)).toBe(true)
+      }
+      expect(slotRejectsType(1071, slot, 22)).toBe(false)
+    }
+  })
+
+  spec('扶桑改二補 accepts only the six listed types from slot 4 onwards', () => {
+    for (const slot of [0, 1, 2]) {
+      expect(slotRejectsType(748, slot, 3)).toBe(false)
+    }
+    for (const slot of [3, 4]) {
+      for (const allowed of [11, 18, 19, 21, 43, 46]) {
+        expect(slotRejectsType(748, slot, allowed)).toBe(false)
+      }
+      expect(slotRejectsType(748, slot, 3)).toBe(true)
+      expect(slotRejectsType(748, slot, 12)).toBe(true)
+    }
+  })
+
+  spec('青葉改偵 bars the nine listed types from slot 4 onwards', () => {
+    for (const slot of [0, 1, 2]) {
+      expect(slotRejectsType(753, slot, 2)).toBe(false)
+      expect(slotRejectsType(753, slot, 10)).toBe(false)
+    }
+    for (const slot of [3, 4]) {
+      for (const barred of [1, 2, 10, 11, 13, 22, 24, 45, 46]) {
+        expect(slotRejectsType(753, slot, barred)).toBe(true)
+      }
+      expect(slotRejectsType(753, slot, 5)).toBe(false)
+      expect(slotRejectsType(753, slot, 12)).toBe(false)
+    }
+  })
+
+  spec('由良改二偵 slot 4 bars the seven listed types and nothing else', () => {
+    for (const slot of [0, 1, 2]) {
+      expect(slotRejectsType(750, slot, 1)).toBe(false)
+    }
+    for (const barred of [1, 2, 5, 13, 22, 24, 46]) {
+      expect(slotRejectsType(750, 3, barred)).toBe(true)
+    }
+    expect(slotRejectsType(750, 3, 10)).toBe(false)
+    expect(slotRejectsType(750, 3, 12)).toBe(false)
+  })
+
+  spec('嵐改襲 slot 4 bars small main guns and torpedoes only', () => {
+    expect(slotRejectsType(755, 2, 1)).toBe(false)
+    expect(slotRejectsType(755, 3, 1)).toBe(true)
+    expect(slotRejectsType(755, 3, 5)).toBe(true)
+    expect(slotRejectsType(755, 3, 12)).toBe(false)
+  })
+
+  spec('伊58改哨 slot 3 bars the six listed types and nothing else', () => {
+    for (const slot of [0, 1]) {
+      expect(slotRejectsType(754, slot, 32)).toBe(false)
+    }
+    for (const barred of [5, 11, 22, 32, 45, 46]) {
+      expect(slotRejectsType(754, 2, barred)).toBe(true)
+    }
+    expect(slotRejectsType(754, 2, 10)).toBe(false)
+    expect(slotRejectsType(754, 2, 12)).toBe(false)
+  })
+
   spec('leaves ships with no rule alone', () => {
     expect(slotRejectsType(1, 0, 3)).toBe(false)
     expect(slotRejectsType(1, 4, 5)).toBe(false)

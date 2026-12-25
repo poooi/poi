@@ -11,12 +11,14 @@ import { writeClipboardText } from 'views/services/clipboard'
 
 import type { TargetDiagnosticResult } from './diagnostics'
 
+import { settingEntryAnchor } from '../schema-types'
 import {
   DIAGNOSTIC_TARGETS,
   formatDiagnosticsReport,
   formatProxyConfigSummary,
   runTargetDiagnostic,
 } from './diagnostics'
+import { NETWORK_ENTRY } from './schema'
 
 const DiagnosticResultsList = styled.div`
   display: flex;
@@ -247,7 +249,10 @@ export const ConnectionTest: FC = () => {
 
   return (
     <>
-      <SettingRow description={t('connection-test-description')}>
+      <SettingRow
+        id={settingEntryAnchor(NETWORK_ENTRY.connectionTest)}
+        description={t('connection-test-description')}
+      >
         <Button
           intent={Intent.PRIMARY}
           variant="outlined"

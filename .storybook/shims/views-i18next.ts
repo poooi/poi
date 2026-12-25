@@ -63,6 +63,7 @@ void i18next.use(initReactI18next).init({
   react: {
     useSuspense: false,
     nsMode: 'fallback',
+    bindI18nStore: 'added',
   },
 })
 

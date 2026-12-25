@@ -581,3 +581,29 @@ export const ScopedShipSearch = {
     </Frame>
   ),
 } satisfies Story
+
+/** Captions follow a language switch while the panel stays open. */
+export const LanguageSwitchWhileOpen = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const caption = () => i18next.t('main:全艦艇', { defaultValue: '全艦艇' })
+    const { language } = i18next
+    await openSearch(canvasElement, 'ship')
+    const before = caption()
+    expect(canvas.getByRole('button', { name: before })).toBeVisible()
+
+    try {
+      await i18next.changeLanguage(language === 'zh-CN' ? 'en-US' : 'zh-CN')
+      expect(caption()).not.toBe(before)
+      expect(await canvas.findByRole('button', { name: caption() })).toBeVisible()
+      expect(canvas.queryByRole('button', { name: before })).toBeNull()
+    } finally {
+      await i18next.changeLanguage(language)
+    }
+  },
+  render: () => (
+    <Frame>
+      <GlobalSearch />
+    </Frame>
+  ),
+} satisfies Story

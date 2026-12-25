@@ -470,6 +470,68 @@ export const WithAvatarToggle = {
   ),
 } satisfies Story
 
+/**
+ * Plugins can add game-name translations after the row has rendered. The row is
+ * compiled by React Compiler, so it must see a new `t` to drop the cached name.
+ */
+export const LateTranslation = {
+  args: { enableAvatar: false },
+  parameters: {
+    portState: healthyState,
+  },
+  play: async ({ canvasElement }) => {
+    const row = getRow(canvasElement, 1)
+    const { language } = i18next
+    const previous = structuredClone(i18next.getResourceBundle(language, 'resources') ?? null)
+    expect(within(row).queryByText('Late Akizuki')).toBeNull()
+
+    i18next.addResourceBundle(language, 'resources', { 秋月改: 'Late Akizuki' }, true, true)
+    try {
+      expect(await within(row).findByText('Late Akizuki')).toBeVisible()
+    } finally {
+      i18next.removeResourceBundle(language, 'resources')
+      if (previous) i18next.addResourceBundle(language, 'resources', previous, true, true)
+    }
+  },
+  render: (args) => (
+    <Frame>
+      <ShipRow {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
+/**
+ * Stat labels in the equipment tooltip come from a helper outside the compiled
+ * component and must follow a language switch too.
+ */
+export const LanguageSwitchWithTooltipOpen = {
+  play: async ({ canvasElement }) => {
+    const row = getRow(canvasElement, 1)
+    const { language } = i18next
+    const label = () => i18next.t('data:Firepower')
+
+    try {
+      // Chinese and Japanese share this label, so always start from English.
+      await i18next.changeLanguage('en-US')
+      const before = label()
+      const slot = row.querySelector('.ship-slot .slotitem-container')
+      const tooltip = await hoverTooltip(slot, before)
+
+      await i18next.changeLanguage('zh-CN')
+      expect(label()).not.toBe(before)
+      await waitFor(() => expect(tooltip.textContent).toContain(label()))
+      expect(tooltip.textContent).not.toContain(before)
+    } finally {
+      await i18next.changeLanguage(language)
+    }
+  },
+  render: (args) => (
+    <Frame>
+      <ShipRow {...args} />
+    </Frame>
+  ),
+} satisfies Story
+
 export const FleetOverview = {
   parameters: {
     portState: fleetOverviewState,
