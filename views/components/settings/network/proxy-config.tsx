@@ -7,7 +7,21 @@ import { TextConfig } from 'views/components/settings/components/text'
 import { useConfig } from 'views/components/settings/components/use-config'
 
 import { settingEntryAnchor } from '../schema-types'
-import { NETWORK_ENTRY, PROXY_DEFAULTS } from './schema'
+import { NETWORK_ENTRY } from './schema'
+
+const PROXY_DEFAULTS = {
+  http: {
+    host: '127.0.0.1',
+    port: 8118,
+    requirePassword: false,
+    username: '',
+    password: '',
+  },
+  socks5: {
+    host: '127.0.0.1',
+    port: 1080,
+  },
+} as const
 
 type ProxyType = keyof typeof PROXY_DEFAULTS
 

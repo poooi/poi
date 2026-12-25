@@ -29,9 +29,6 @@ export const COLORBLIND_FILTERS = [
   'achromatomaly',
 ] as const
 
-export const normalizeColorblindFilter = (value?: string): string =>
-  !value || value === 'null' ? 'none' : value
-
 const LANGUAGE_OPTIONS: Readonly<Record<string, string>> = Object.fromEntries(
   LOCALES.map(({ locale, lng }) => [locale, lng]),
 )

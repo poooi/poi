@@ -11,9 +11,6 @@ export const PLUGIN_ENTRY = {
   npmMirror: 'plugins.npm-mirror',
 } as const
 
-export const defaultPackageMirror = (language: string): string =>
-  language === 'zh-CN' ? 'taobao' : 'npm'
-
 export const createPluginsSchema = (): SettingsTabSchema => ({
   id: PLUGINS_TAB_ID,
   title: PLUGINS_TAB_TITLE,

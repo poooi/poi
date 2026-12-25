@@ -26,11 +26,6 @@ export const GAMING_ENTRY = {
   unusedEquipmentIgnoreUnlocked: 'gaming.unused-equipment-ignore-unlocked',
 } as const
 
-export const SLOT_CHECK_DEFAULTS = {
-  ship: 4,
-  item: 10,
-} as const
-
 export const createGamingSchema = (): SettingsTabSchema => ({
   id: GAMING_TAB_ID,
   title: GAMING_TAB_TITLE,

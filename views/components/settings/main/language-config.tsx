@@ -8,7 +8,7 @@ import { Section } from '../components/section'
 import { SettingRow } from '../components/setting-row'
 import { useConfig } from '../components/use-config'
 import { settingEntryAnchor } from '../schema-types'
-import { COLORBLIND_FILTERS, GENERAL_ENTRY, normalizeColorblindFilter } from './schema'
+import { COLORBLIND_FILTERS, GENERAL_ENTRY } from './schema'
 
 const setWindowI18nLng = (language: string) => {
   each(i18next.options.ns, (ns) => {
@@ -20,7 +20,8 @@ export const LanguageConfig = () => {
   const { t } = useTranslation('setting')
   const language = useConfig('poi.misc.language', String(window.language))
   const storedColorblindFilter = useConfig('poi.appearance.colorblindFilter', 'none')
-  const colorblindFilter = normalizeColorblindFilter(storedColorblindFilter)
+  const colorblindFilter =
+    !storedColorblindFilter || storedColorblindFilter === 'null' ? 'none' : storedColorblindFilter
 
   const handleSetLanguage = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.currentTarget.value

@@ -8,7 +8,7 @@ import { useConfig } from 'views/components/settings/components/use-config'
 import { ROOT } from 'views/env'
 
 import { settingEntryAnchor } from '../schema-types'
-import { defaultPackageMirror, PLUGIN_ENTRY } from './schema'
+import { PLUGIN_ENTRY } from './schema'
 
 const MIRRORS: Record<string, { name: string }> = require(
   path.join(ROOT, 'assets', 'data', 'mirror.json'),
@@ -23,7 +23,10 @@ const MIRROR_OPTIONS = map(entries(MIRRORS), ([server, { name }]) => ({
 export const PluginOptions = () => {
   const { t } = useTranslation('setting')
   const autoswitch = useConfig('poi.autoswitch.enabled', true)
-  const mirror = useConfig('packageManager.mirrorName', defaultPackageMirror(navigator.language))
+  const mirror = useConfig(
+    'packageManager.mirrorName',
+    navigator.language === 'zh-CN' ? 'taobao' : 'npm',
+  )
 
   return (
     <>

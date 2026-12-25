@@ -17,20 +17,6 @@ export const NETWORK_ENTRY = {
   customCa: 'network.custom-ca',
 } as const
 
-export const PROXY_DEFAULTS = {
-  http: {
-    host: '127.0.0.1',
-    port: 8118,
-    requirePassword: false,
-    username: '',
-    password: '',
-  },
-  socks5: {
-    host: '127.0.0.1',
-    port: 1080,
-  },
-} as const
-
 export const createNetworkSchema = (): SettingsTabSchema => ({
   id: NETWORK_TAB_ID,
   title: NETWORK_TAB_TITLE,

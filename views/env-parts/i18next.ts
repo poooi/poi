@@ -7,7 +7,7 @@ import { toString, each, debounce } from 'lodash'
 import path from 'path'
 import { initReactI18next } from 'react-i18next'
 import { format } from 'util'
-import { LOCALES, normalizeLanguage } from 'views/utils/locale'
+import { LOCALES } from 'views/utils/locale'
 import { readI18nResources, escapeI18nKey, cjkSpacing } from 'views/utils/tools'
 
 import { config } from './config'
@@ -48,6 +48,22 @@ declare global {
   }
 }
 window.LOCALES = [...LOCALES]
+
+const normalizeLanguage = (language: string): string => {
+  if (!LOCALES.some((lng) => lng.locale === language)) {
+    switch (language.slice(0, 2).toLowerCase()) {
+      case 'zh':
+        return 'zh-TW'
+      case 'ja':
+        return 'ja-JP'
+      case 'ko':
+        return 'ko-KR'
+      default:
+        return 'en-US'
+    }
+  }
+  return language
+}
 
 const language = (window.language = normalizeLanguage(
   config.get('poi.misc.language', navigator.language) ?? 'en-US',

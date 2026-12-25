@@ -28,12 +28,12 @@ export const DISPLAY_ENTRY = {
 
 export const CONTROL_BAR_ANCHOR = 'settings-control-bar'
 
-export const supportsVibrancy = (platform: NodeJS.Platform = process.platform): boolean =>
+const supportsVibrancy = (platform: NodeJS.Platform = process.platform): boolean =>
   platform === 'darwin' || platform === 'win32'
 
-export type GamePosition = 'left' | 'top' | 'bottom' | 'right'
-export type WindowMode = 'docked' | 'separate' | 'overlay'
-export type TabLayout = 'single' | 'side-by-side' | 'stacked'
+type GamePosition = 'left' | 'top' | 'bottom' | 'right'
+type WindowMode = 'docked' | 'separate' | 'overlay'
+type TabLayout = 'single' | 'side-by-side' | 'stacked'
 
 export const GAME_POSITION_OPTIONS: Record<GamePosition, string> = {
   left: 'Game on the left',
@@ -88,7 +88,7 @@ const toOptionRecord = (
 ): Record<string, string> =>
   Object.fromEntries(options.map((opt) => [String(opt.value), opt.label]))
 
-export const isResolutionFixed = (c: Config): boolean => {
+const isResolutionFixed = (c: Config): boolean => {
   const isolate = Boolean(c.poi?.layout?.isolate)
   const value = isolate
     ? c.poi?.webview?.windowUseFixedResolution

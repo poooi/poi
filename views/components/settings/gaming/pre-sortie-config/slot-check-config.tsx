@@ -5,7 +5,12 @@ import { SettingRow, SwitchRow } from 'views/components/settings/components/sett
 import { useConfig } from 'views/components/settings/components/use-config'
 
 import { settingEntryAnchor } from '../../schema-types'
-import { GAMING_ENTRY, SLOT_CHECK_DEFAULTS } from '../schema'
+import { GAMING_ENTRY } from '../schema'
+
+const SLOT_CHECK_DEFAULTS = {
+  ship: 4,
+  item: 10,
+} as const
 
 interface Props {
   type: 'ship' | 'item'
