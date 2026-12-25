@@ -388,11 +388,13 @@ sync with that name.
 npm run typecheck
 ```
 
-This runs TypeScript 7, which no longer exports the JS compiler API, so tools built on that API
-(typescript-eslint and its dependents) cannot be used here.
+This runs TypeScript 7. Its main entry no longer exports the JS compiler API, so tools built on that API
+(typescript-eslint and its dependents) cannot be used here. The new API is under `typescript/sync` and
+`typescript/ast`.
 
-`postcss-styled-syntax` still parses with TypeScript 6 and brings its own nested copy. Do not
-override or dedupe it to 7: stylelint would then silently report no errors in `.tsx` files.
+`scripts/postcss-styled-syntax/` is a copy of the npm package, ported to that API, that lets stylelint
+read styled-components in `.tsx` files. Do not go back to the package while it depends on TypeScript 6:
+if it gets TypeScript 7 instead, stylelint silently reports no errors in those files.
 
 ### Pre-commit Hooks
 

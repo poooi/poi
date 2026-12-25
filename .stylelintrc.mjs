@@ -1,3 +1,5 @@
+import postcssStyledSyntax from './scripts/postcss-styled-syntax/index.mjs'
+
 /** @type {import('stylelint').Config} */
 export default {
   extends: ['stylelint-config-standard'],
@@ -17,7 +19,7 @@ export default {
   overrides: [
     {
       files: ['**/*.tsx'],
-      customSyntax: 'postcss-styled-syntax',
+      customSyntax: postcssStyledSyntax,
     },
   ],
 }
