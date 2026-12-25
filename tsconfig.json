@@ -24,7 +24,6 @@
     "moduleResolution": "bundler"
   },
   "exclude": [
-    "eslint.config.mts",
     "app_compiled",
     ".storybook",
     "vitest.config.mts",

@@ -28,7 +28,7 @@ export const StorageConfig = () => {
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect
     handleUpdateCacheSize().catch(() => null)
     const cycle = setInterval(handleUpdateCacheSize, 6000000)
     return () => clearInterval(cycle)

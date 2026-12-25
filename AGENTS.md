@@ -46,7 +46,7 @@ poi is an Electron-based game assistant for Kantai Collection (KanColle). It use
 - **Redux** with **@reduxjs/toolkit** for state management
 - **TypeScript** for type safety
 - **Vitest** for testing
-- **ESLint** with Prettier for code formatting
+- **oxlint** for linting (type-aware, through `oxlint-tsgolint`) and **oxfmt** for formatting and import order
 - **npm** as the package manager
 
 KanColle itself offers very limited accessibility support, so accessibility (a11y) is a low priority for poi.
@@ -370,7 +370,17 @@ npm run lint:js -- views/redux/info
 
 # Auto-fix issues
 npm run lint:js -- --fix views/redux/info
+
+# Check or apply formatting and import order
+npm run lint:format
+npm run lint:format:fix
 ```
+
+`.oxlintrc.json` runs `eslint-plugin-react-hooks` as a JS plugin named `react-hooks-js`, because oxlint
+reserves the name `react-hooks` for its own port, which reports different results. Suppress its rules
+with `eslint-disable-next-line react-hooks-js/<rule>`. React Compiler skips components by the same
+comments, so keep `eslintSuppressionRules` in `babel.config.js` and `.storybook/vite-poi-plugin.mts` in
+sync with that name.
 
 ## Type check
 
@@ -378,18 +388,15 @@ npm run lint:js -- --fix views/redux/info
 npm run typecheck
 ```
 
-Two TypeScript versions are installed on purpose:
+This runs TypeScript 7, which no longer exports the JS compiler API, so tools built on that API
+(typescript-eslint and its dependents) cannot be used here.
 
-- `@typescript/native` (an alias of `typescript@7`) runs `npm run typecheck`. Use the script rather
-  than `npx tsc`: both packages provide a `tsc` binary, so which one `npx tsc` runs is not guaranteed.
-- `typescript` stays on 6.x because typescript-eslint and `postcss-styled-syntax` need its JS API,
-  which TypeScript 7 no longer exports. With 7, ESLint crashes and stylelint silently reports no
-  errors in `.tsx` files. Do not bump it until both support 7; typescript-eslint is tracked in
-  [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940).
+`postcss-styled-syntax` still parses with TypeScript 6 and brings its own nested copy. Do not
+override or dedupe it to 7: stylelint would then silently report no errors in `.tsx` files.
 
 ### Pre-commit Hooks
 
-The repository uses lint-staged with husky. ESLint runs automatically on staged files during commit.
+The repository uses lint-staged with husky. oxlint, oxfmt and stylelint run automatically on staged files during commit.
 
 ### Commit message
 
@@ -435,4 +442,4 @@ Before reporting completion:
 3. Cover directly affected slices, middleware, action creators, fixtures, and imports.
 4. Export types needed by consumers and narrow nullable or unknown API values at runtime.
 5. Keep `FIXME` comments for custom types that should eventually move into `kcsapi`.
-6. Run the smallest relevant Vitest target, ESLint target, and `npm run typecheck`.
+6. Run the smallest relevant Vitest target, oxlint target, and `npm run typecheck`.

@@ -246,7 +246,7 @@ const SettingsComponent = () => {
       window.clearTimeout(scrollTimer)
       unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, []) // selectTab only calls state setters
 
   return (

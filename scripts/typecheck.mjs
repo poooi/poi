@@ -7,10 +7,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-// TypeScript 7, installed under an alias because the linters still need the 6.x API.
-// Its exports map hides bin/tsc, so locate it through package.json.
-const nativePackage = createRequire(import.meta.url).resolve('@typescript/native/package.json')
-const tsc = path.join(path.dirname(nativePackage), 'bin/tsc')
+// TypeScript's exports map hides bin/tsc, so locate it through package.json.
+const typescriptPackage = createRequire(import.meta.url).resolve('typescript/package.json')
+const tsc = path.join(path.dirname(typescriptPackage), 'bin/tsc')
 const projects = ['tsconfig.json', '.storybook/tsconfig.json']
 
 const check = (project) =>
