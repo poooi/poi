@@ -286,15 +286,14 @@ export function tokenizer(input, options = {}) {
 
       default: {
         // STYLED PATCH {
-        if (code === DOLLAR_SIGN) {
-          const interpolation = interpolations.find((item) => item.start === pos)
+        const startingInterpolation =
+          code === DOLLAR_SIGN && interpolations.find((item) => item.start === pos)
 
-          if (interpolation) {
-            next = interpolation.end
-            currentToken = ['word', css.slice(pos, next + 1), pos, next]
-            buffer.push(currentToken)
-            pos = next
-          }
+        if (startingInterpolation) {
+          next = startingInterpolation.end
+          currentToken = ['word', css.slice(pos, next + 1), pos, next]
+          buffer.push(currentToken)
+          pos = next
           // } STYLED PATCH
         } else if (code === SLASH && css.charCodeAt(pos + 1) === ASTERISK) {
           next = css.indexOf('*/', pos + 2) + 1

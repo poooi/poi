@@ -1,7 +1,10 @@
 // PostCSS syntax for styled-components templates, used by stylelint for `.tsx` files.
 //
 // Copied from postcss-styled-syntax 0.7.4 (MIT, see LICENSE.md), which depends on TypeScript 6.
-// Only `parseJs.mjs` and `isStyledComponent.mjs` differ in behaviour: they use the TypeScript 7 API.
+// Differences in behaviour:
+// - `parseJs.mjs` and `isStyledComponent.mjs` use the TypeScript 7 API
+// - `parser.mjs` reports the right column for syntax errors on the first line of a template
+// - `tokenizer.mjs` keeps a `$` that doesn't start an interpolation
 // Delete this folder once upstream supports TypeScript 7:
 // https://github.com/hudochenkov/postcss-styled-syntax
 import { parse } from './parse.mjs'

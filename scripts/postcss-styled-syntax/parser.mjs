@@ -431,37 +431,20 @@ export class Parser extends PostCSSParser {
     const error = rawError
 
     if (error.name === 'CssSyntaxError') {
-      if (error.line) {
-        error.line = this.fixLine(error.line)
+      for (const position of [error, error.input]) {
+        if (!position) continue
 
-        if (error.column) {
-          error.column = this.fixColumn(error.line, error.column)
+        // Columns first: `fixColumn` needs the line inside the template
+        if (position.line) {
+          if (position.column) position.column = this.fixColumn(position.line, position.column)
+          position.line = this.fixLine(position.line)
         }
-      }
 
-      if (error.endLine) {
-        error.endLine = this.fixLine(error.endLine)
-
-        if (error.endColumn) {
-          error.endColumn = this.fixColumn(error.endLine, error.endColumn)
-        }
-      }
-
-      if (error.input) {
-        if (error.input.line) {
-          error.input.line = this.fixLine(error.input.line)
-
-          if (error.input.column) {
-            error.input.column = this.fixColumn(error.input.line, error.input.column)
+        if (position.endLine) {
+          if (position.endColumn) {
+            position.endColumn = this.fixColumn(position.endLine, position.endColumn)
           }
-        }
-
-        if (error.input.endLine) {
-          error.input.endLine = this.fixLine(error.input.endLine)
-
-          if (error.input.endColumn) {
-            error.input.endColumn = this.fixColumn(error.input.endLine, error.input.endColumn)
-          }
+          position.endLine = this.fixLine(position.endLine)
         }
       }
 

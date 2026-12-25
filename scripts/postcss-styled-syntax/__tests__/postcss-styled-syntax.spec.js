@@ -74,6 +74,37 @@ describe('syntax', () => {
     expect(output).toBe(code)
   })
 
+  it.each([
+    ['first line of the template', 'const a = 1\nconst b = styled.div`} color: red;`'],
+    ['later line of the template', 'const a = 1\nconst b = styled.div`\n  color: red;\n  }`'],
+    ['first line of the file', 'const b = styled.div`} color: red;`'],
+  ])('reports the file position of a CSS syntax error on the %s', (_, code) => {
+    const linesBefore = code.slice(0, code.indexOf('}')).split('\n')
+    const line = linesBefore.length
+    const column = linesBefore[line - 1].length + 1
+
+    expect(() => syntax.parse(code, { from: 'example.tsx' })).toThrow(
+      expect.objectContaining({
+        line,
+        column,
+        message: expect.stringContaining(`:${line}:${column}: Unexpected }`),
+      }),
+    )
+  })
+
+  it.each(['width: $x;', '$x: 1px;', 'width: $${x};', 'width: calc($x + ${y});'])(
+    'keeps a $ outside an interpolation: %s',
+    (css) => {
+      const code = `const a = styled.div\`${css}\``
+      let output = ''
+      syntax.stringify(syntax.parse(code, { from: 'example.tsx' }), (part) => {
+        output += part
+      })
+
+      expect(output).toBe(code)
+    },
+  )
+
   // Guards against the syntax finding no CSS, which stylelint reports as success
   it('lets stylelint report and fix errors in a .tsx file', async () => {
     const code = 'const a = styled.div`\n  color: ${b};\n  colr: red;\n  color: #FFFFFF;\n`\n'
