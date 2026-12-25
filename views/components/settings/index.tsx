@@ -1,6 +1,6 @@
 import type { Config } from 'lib/config'
 
-import { Button, Callout, Classes, Intent, Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
+import { Button, Classes, Icon, Intent, Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
 import { map } from 'lodash'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
@@ -11,6 +11,7 @@ import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab
 
 import { ABOUT_TAB_ID, ABOUT_TAB_TITLE } from './about/schema'
 import { ADVANCED_TAB_ID, ADVANCED_TAB_TITLE } from './advanced/schema'
+import { ModifiedAnchorsContext } from './components/anchor-context'
 import { loadDefaultConfigBaseline } from './defaults'
 import { DISPLAY_TAB_ID, DISPLAY_TAB_TITLE } from './display/schema'
 import { GAMING_TAB_ID, GAMING_TAB_TITLE } from './gaming/schema'
@@ -18,8 +19,13 @@ import { GENERAL_TAB_ID, GENERAL_TAB_TITLE } from './main/schema'
 import { type SettingsBlockerNotice, requestPluginPanel, subscribeSettingsPage } from './navigation'
 import { NETWORK_TAB_ID, NETWORK_TAB_TITLE } from './network/schema'
 import { PLUGINS_TAB_ID, PLUGINS_TAB_TITLE } from './plugin/schema'
-import { getSettingsSchema } from './schema'
-import { type SettingsSearchHit, querySettings, resolveEntryDestination } from './search'
+import { getSettingsSchema, settingEntryAnchor } from './schema'
+import {
+  type SettingsSearchHit,
+  isEntryModified,
+  querySettings,
+  resolveEntryDestination,
+} from './search'
 import { SettingsSearchControls, SettingsSearchResults } from './settings-search'
 
 export { displayName, icon, name } from './metadata'
@@ -114,19 +120,33 @@ const ShellFrame = styled.div<{ $split: boolean }>`
 
 const TopSearchArea = styled.div`
   flex: none;
-  padding: 6px 4px 4px;
-  border-bottom: 1px solid rgb(128 128 128 / 0.2);
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid rgb(128 128 128 / 0.18);
 `
 
 const Sidebar = styled.aside<{ $wide: boolean }>`
   display: flex;
   flex-direction: column;
   flex: none;
-  width: ${({ $wide }) => ($wide ? '264px' : '168px')};
+  width: ${({ $wide }) => ($wide ? '272px' : '176px')};
   min-height: 0;
-  padding: 6px 8px 6px 2px;
-  gap: 6px;
+  padding: 8px 10px;
+  gap: 8px;
   border-right: 1px solid rgb(128 128 128 / 0.2);
+  transition: width 160ms ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`
+
+const SidebarDividerArea = styled.div`
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid rgb(128 128 128 / 0.18);
+  padding-top: 6px;
 `
 
 const SidebarNav = styled.nav`
@@ -142,19 +162,27 @@ const SidebarNavItem = styled.button<{ $active: boolean }>`
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: ${({ $active }) => ($active ? 600 : 400)};
   text-align: left;
   cursor: pointer;
-  color: ${({ $active }) => ($active ? 'var(--bp-intent-primary-rest, #2d72d2)' : 'inherit')};
-  background: ${({ $active }) => ($active ? 'rgb(45 114 210 / 0.14)' : 'transparent')};
-  box-shadow: ${({ $active }) =>
-    $active ? 'inset 2px 0 0 var(--bp-intent-primary-rest, #2d72d2)' : 'none'};
+  color: ${({ $active }) => ($active ? 'var(--bp-intent-primary-rest, #4c90f0)' : 'inherit')};
+  background: ${({ $active }) => ($active ? 'rgb(45 114 210 / 0.18)' : 'transparent')};
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 
   &:hover {
-    background: ${({ $active }) => ($active ? 'rgb(45 114 210 / 0.2)' : 'rgb(128 128 128 / 0.12)')};
+    background: ${({ $active }) =>
+      $active ? 'rgb(45 114 210 / 0.22)' : 'rgb(128 128 128 / 0.12)'};
+  }
+
+  .fa {
+    opacity: ${({ $active }) => ($active ? 1 : 0.72)};
   }
 
   .poi-settings-tab-label {
@@ -176,9 +204,9 @@ const ResultsColumn = styled.aside`
   display: flex;
   flex-direction: column;
   flex: none;
-  width: 264px;
+  width: 272px;
   min-height: 0;
-  padding: 6px 8px 6px 4px;
+  padding: 6px 8px;
   border-right: 1px solid rgb(128 128 128 / 0.2);
 `
 
@@ -197,9 +225,15 @@ const ReturnStrip = styled.div`
   justify-content: space-between;
   gap: 8px;
   flex: none;
-  padding: 4px 6px;
-  border-bottom: 1px solid rgb(128 128 128 / 0.2);
-  background: rgb(45 114 210 / 0.08);
+  padding: 3px 6px;
+  border-bottom: 1px solid rgb(128 128 128 / 0.18);
+  background: rgb(128 128 128 / 0.08);
+`
+
+const StepperGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 2px;
 `
 
 const NarrowResultsPane = styled.div`
@@ -207,18 +241,21 @@ const NarrowResultsPane = styled.div`
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: 4px 4px 0;
+  padding: 4px 8px 0;
 `
 
-const BlockerBanner = styled(Callout)`
+const BlockerBanner = styled.div<{ $inset: boolean }>`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   flex: none;
-  margin: 6px 4px 0;
-  padding: 6px 10px;
+  margin: ${({ $inset }) => ($inset ? '8px 14px 2px 14px' : '6px 4px 2px 4px')};
+  padding: 7px 10px;
+  border: 1px solid rgb(45 114 210 / 0.35);
+  border-radius: 6px;
+  background: rgb(45 114 210 / 0.14);
   font-size: 12px;
+  line-height: 1.4;
 
   .poi-blocker-banner-text {
     flex: 1;
@@ -249,7 +286,7 @@ const TabsMount = styled.div<{ $hidden: boolean; $hideList: boolean }>`
       display: none;
     }
     .bp6-tab-panel {
-      padding-left: 10px;
+      padding: 6px 12px 12px 14px;
     }
   `
       : ''}
@@ -361,17 +398,24 @@ const SettingsComponent = ({
   const [query, setQuery] = useState('')
   const [modifiedOnly, setModifiedOnly] = useState(false)
   const [narrowResultsOpen, setNarrowResultsOpen] = useState(false)
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
+  const [keyboardActive, setKeyboardActive] = useState(false)
   const [baselineState, setBaselineState] = useState<{
     loaded: boolean
     defaults: Config | null
   }>({ loaded: false, defaults: null })
-  const [blockerNotice, setBlockerNotice] = useState<SettingsBlockerNotice | null>(null)
+  const [externalBlockerNotice, setExternalBlockerNotice] = useState<SettingsBlockerNotice | null>(
+    null,
+  )
+  const [pendingFollowUpId, setPendingFollowUpId] = useState<string | null>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<Tabs | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const scrollTimerRef = useRef(0)
   const highlightTimerRef = useRef(0)
+  const followUpTimerRef = useRef(0)
+  const lastFollowUpTargetRef = useRef<string | null>(null)
 
   const { wide, rail } = useFrameLayout(frameRef)
   const isFiltering = query.trim() !== '' || modifiedOnly
@@ -432,48 +476,115 @@ const SettingsComponent = ({
     [schema, query, modifiedOnly, currentConfig, baselineState, translate],
   )
 
-  const activeBlockerNotice = useMemo(() => {
-    if (!blockerNotice) return null
-    const dest = resolveEntryDestination(schema, blockerNotice.requestedId, currentConfig)
-    return dest?.isBlocked ? blockerNotice : null
-  }, [blockerNotice, schema, currentConfig])
+  const modifiedAnchors = useMemo<ReadonlySet<string>>(() => {
+    if (!baselineState.loaded || searchResult.baselineUnavailable) {
+      return new Set<string>()
+    }
+    const anchors = new Set<string>()
+    for (const tab of schema) {
+      for (const section of tab.sections) {
+        for (const entry of section.entries) {
+          if (isEntryModified(entry, currentConfig, baselineState.defaults) === true) {
+            anchors.add(settingEntryAnchor(entry.id, entry.anchor))
+          }
+        }
+      }
+    }
+    return anchors
+  }, [schema, currentConfig, baselineState, searchResult.baselineUnavailable])
+
+  const activeBlockerNotice = useMemo<SettingsBlockerNotice | null>(() => {
+    const requestedId = pendingFollowUpId ?? externalBlockerNotice?.requestedId
+    if (!requestedId) return null
+    const dest = resolveEntryDestination(schema, requestedId, currentConfig)
+    if (!dest?.isBlocked) return null
+    const requestedLabel = dest.entry.qualifier
+      ? `${translate(dest.entry.qualifier)} · ${translate(dest.entry.label)}`
+      : translate(dest.entry.label)
+    return {
+      requestedId: dest.entry.id,
+      requestedLabel,
+      blockerId: dest.targetEntry.id,
+      blockerLabel: translate(dest.targetEntry.label),
+    }
+  }, [pendingFollowUpId, externalBlockerNotice, schema, currentConfig, translate])
 
   const selectTab = useCallback((id: number, clearNotice = false) => {
     setActiveTab(id)
-    if (clearNotice) setBlockerNotice(null)
+    if (clearNotice) {
+      setExternalBlockerNotice(null)
+      setPendingFollowUpId(null)
+      lastFollowUpTargetRef.current = null
+    }
   }, [])
 
-  const focusAnchor = useCallback((anchor: string, openPanel?: 'plugin-options') => {
-    if (openPanel === 'plugin-options') {
-      requestPluginPanel('options')
-    }
-    window.clearTimeout(scrollTimerRef.current)
-    window.clearTimeout(highlightTimerRef.current)
-    const deadline = Date.now() + ANCHOR_WAIT_MS
-
-    const scrollWhenLaidOut = () => {
-      const target = document.getElementById(anchor)
-      if (target && target.getBoundingClientRect().height > 0) {
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' })
-        target.classList.remove('poi-setting-highlight')
-        // Force reflow so picking the same anchor twice replays the highlight pulse.
-        void target.offsetWidth
-        target.classList.add('poi-setting-highlight')
-        highlightTimerRef.current = window.setTimeout(() => {
-          target.classList.remove('poi-setting-highlight')
-        }, HIGHLIGHT_MS)
-      } else if (Date.now() < deadline) {
-        scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+  const focusAnchor = useCallback(
+    (anchor: string, openPanel?: 'plugin-options', shouldFocusControl = false) => {
+      if (openPanel === 'plugin-options') {
+        requestPluginPanel('options')
       }
+      window.clearTimeout(scrollTimerRef.current)
+      window.clearTimeout(highlightTimerRef.current)
+      const deadline = Date.now() + ANCHOR_WAIT_MS
+
+      const scrollWhenLaidOut = () => {
+        const target = document.getElementById(anchor)
+        if (target && target.getBoundingClientRect().height > 0) {
+          target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          if (shouldFocusControl) {
+            const control = target.querySelector<HTMLElement>(
+              'input:not(:disabled), select:not(:disabled), button:not(:disabled), [tabindex="0"]',
+            )
+            if (control) {
+              control.focus({ preventScroll: true })
+            } else {
+              if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+              target.focus({ preventScroll: true })
+            }
+          }
+          target.classList.remove('poi-setting-highlight')
+          // Force reflow so picking the same anchor twice replays the highlight pulse.
+          void target.offsetWidth
+          target.classList.add('poi-setting-highlight')
+          highlightTimerRef.current = window.setTimeout(() => {
+            target.classList.remove('poi-setting-highlight')
+          }, HIGHLIGHT_MS)
+        } else if (Date.now() < deadline) {
+          scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+        }
+      }
+      scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
+    },
+    [],
+  )
+
+  // Follow a blocked selection automatically once the user unlocks its prerequisite.
+  useEffect(() => {
+    window.clearTimeout(followUpTimerRef.current)
+    if (!pendingFollowUpId) {
+      lastFollowUpTargetRef.current = null
+      return
     }
-    scrollTimerRef.current = window.setTimeout(scrollWhenLaidOut, ANCHOR_POLL_MS)
-  }, [])
+    const dest = resolveEntryDestination(schema, pendingFollowUpId, currentConfig)
+    if (!dest) return
+    if (lastFollowUpTargetRef.current === dest.targetEntry.id) return
+    lastFollowUpTargetRef.current = dest.targetEntry.id
+    focusAnchor(dest.anchor, dest.openPanel, !dest.isBlocked)
+    if (!dest.isBlocked) {
+      followUpTimerRef.current = window.setTimeout(() => {
+        setPendingFollowUpId(null)
+        lastFollowUpTargetRef.current = null
+      }, 0)
+    }
+  }, [pendingFollowUpId, schema, currentConfig, focusAnchor])
 
   // another part of the window (e.g. the control bar's menu) asked for a page
   useEffect(() => {
     const unsubscribe = subscribeSettingsPage((request) => {
       setNarrowResultsOpen(false)
-      setBlockerNotice(request.blockerNotice ?? null)
+      setPendingFollowUpId(null)
+      lastFollowUpTargetRef.current = null
+      setExternalBlockerNotice(request.blockerNotice ?? null)
       selectTab(request.tabId)
       if (request.anchor) {
         focusAnchor(request.anchor, request.openPanel)
@@ -482,6 +593,7 @@ const SettingsComponent = ({
     return () => {
       window.clearTimeout(scrollTimerRef.current)
       window.clearTimeout(highlightTimerRef.current)
+      window.clearTimeout(followUpTimerRef.current)
       unsubscribe()
     }
   }, [focusAnchor, selectTab])
@@ -495,6 +607,7 @@ const SettingsComponent = ({
     }
     setQuery(value)
     setCursor(0)
+    setKeyboardActive(false)
   }
 
   const handleToggleModifiedOnly = () => {
@@ -502,6 +615,7 @@ const SettingsComponent = ({
     const next = !modifiedOnly
     setModifiedOnly(next)
     setCursor(0)
+    setKeyboardActive(false)
     if (next || query.trim() !== '') {
       setNarrowResultsOpen(true)
     } else {
@@ -513,31 +627,44 @@ const SettingsComponent = ({
     setQuery('')
     setModifiedOnly(false)
     setNarrowResultsOpen(false)
+    setSelectedEntryId(null)
     setCursor(0)
-    setBlockerNotice(null)
+    setKeyboardActive(false)
+    setExternalBlockerNotice(null)
+    setPendingFollowUpId(null)
+    lastFollowUpTargetRef.current = null
     searchInputRef.current?.focus()
   }
 
-  const handleSelectHit = (hit: SettingsSearchHit) => {
+  const handleSelectHit = (hit: SettingsSearchHit, shouldFocusControl?: boolean) => {
     const dest = resolveEntryDestination(schema, hit.id, currentConfig)
     if (!dest) return
 
+    setSelectedEntryId(hit.id)
     setNarrowResultsOpen(false)
+    setExternalBlockerNotice(null)
     if (dest.isBlocked) {
-      const requestedLabel = dest.entry.qualifier
-        ? `${translate(dest.entry.qualifier)} · ${translate(dest.entry.label)}`
-        : translate(dest.entry.label)
-      setBlockerNotice({
-        requestedId: dest.entry.id,
-        requestedLabel,
-        blockerId: dest.targetEntry.id,
-        blockerLabel: translate(dest.targetEntry.label),
-      })
+      lastFollowUpTargetRef.current = dest.targetEntry.id
+      setPendingFollowUpId(dest.entry.id)
     } else {
-      setBlockerNotice(null)
+      lastFollowUpTargetRef.current = null
+      setPendingFollowUpId(null)
     }
     selectTab(dest.tabId)
-    focusAnchor(dest.anchor, dest.openPanel)
+    focusAnchor(dest.anchor, dest.openPanel, shouldFocusControl ?? !wide)
+  }
+
+  const handleStepHit = (delta: -1 | 1) => {
+    const hits = searchResult.hits
+    if (hits.length === 0) return
+    const currentIndex = hits.findIndex((hit) => hit.id === selectedEntryId)
+    const nextIndex =
+      currentIndex < 0
+        ? delta > 0
+          ? 0
+          : hits.length - 1
+        : (currentIndex + hits.length + delta) % hits.length
+    handleSelectHit(hits[nextIndex], false)
   }
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -556,13 +683,14 @@ const SettingsComponent = ({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const delta = e.key === 'ArrowDown' ? 1 : -1
+      setKeyboardActive(true)
       setCursor((prev) => (prev + hits.length + delta) % hits.length)
       return
     }
     if (e.key === 'Enter') {
       e.preventDefault()
       const target = hits[cursor] ?? hits[0]
-      if (target) handleSelectHit(target)
+      if (target) handleSelectHit(target, true)
     }
   }
 
@@ -571,11 +699,18 @@ const SettingsComponent = ({
       e.preventDefault()
       searchInputRef.current?.focus()
       searchInputRef.current?.select()
+      return
+    }
+    if (e.key === 'Escape' && showReturnStrip && !isEditableTarget(e.target)) {
+      e.preventDefault()
+      setNarrowResultsOpen(true)
+      searchInputRef.current?.focus()
     }
   }
 
   const clampedCursor =
     searchResult.hits.length === 0 ? 0 : Math.min(cursor, searchResult.hits.length - 1)
+  const selectedIndex = searchResult.hits.findIndex((hit) => hit.id === selectedEntryId)
 
   const searchControlsProps = {
     inputRef: searchInputRef,
@@ -586,6 +721,12 @@ const SettingsComponent = ({
     baselineRequested: baselineState.loaded,
     onQueryChange: handleQueryChange,
     onToggleModifiedOnly: handleToggleModifiedOnly,
+    onInputFocus: () => {
+      if (!wide && isFiltering) {
+        window.clearTimeout(scrollTimerRef.current)
+        setNarrowResultsOpen(true)
+      }
+    },
     onKeyDown: handleSearchKeyDown,
     onClear: handleClearSearch,
   }
@@ -596,97 +737,126 @@ const SettingsComponent = ({
       query={query}
       modifiedOnly={modifiedOnly}
       baselineUnavailable={baselineState.loaded && searchResult.baselineUnavailable}
+      selectedEntryId={selectedEntryId}
       cursor={clampedCursor}
-      onCursorChange={setCursor}
+      keyboardActive={keyboardActive}
       onSelect={handleSelectHit}
       onClear={handleClearSearch}
     />
   )
 
+  const returnCounter =
+    baselineState.loaded && searchResult.baselineUnavailable && modifiedOnly
+      ? ''
+      : selectedIndex >= 0
+        ? ` (${selectedIndex + 1}/${searchResult.hits.length})`
+        : ` (${t('settings-search-count', { count: searchResult.hits.length })})`
+
   const contentPane = (
-    <ContentPane>
-      {showReturnStrip && (
-        <ReturnStrip className="poi-settings-return-strip">
-          <Button
-            size="small"
-            variant="minimal"
-            icon="arrow-left"
-            onClick={() => setNarrowResultsOpen(true)}
-          >
-            {t('Back to results')}
-            {!(baselineState.loaded && searchResult.baselineUnavailable && modifiedOnly) && (
-              <span className={Classes.TEXT_MUTED}>
-                {` (${t('settings-search-count', { count: searchResult.hits.length })})`}
-              </span>
-            )}
-          </Button>
-          <Button size="small" variant="minimal" onClick={handleClearSearch}>
-            {t('Clear search')}
-          </Button>
-        </ReturnStrip>
-      )}
-
-      {showNarrowResults && <NarrowResultsPane>{resultsElement}</NarrowResultsPane>}
-
-      {!showNarrowResults && activeBlockerNotice && (
-        <BlockerBanner
-          intent={Intent.PRIMARY}
-          icon="info-sign"
-          compact
-          className="poi-settings-blocker-banner"
-        >
-          <span className="poi-blocker-banner-text">
-            {t('settings-search-blocker-banner', {
-              setting: activeBlockerNotice.requestedLabel,
-              blocker: activeBlockerNotice.blockerLabel,
-            })}
-          </span>
-          <Button
-            variant="minimal"
-            size="small"
-            icon="cross"
-            aria-label={t('Clear search')}
-            onClick={() => setBlockerNotice(null)}
-          />
-        </BlockerBanner>
-      )}
-
-      <TabsMount $hidden={showNarrowResults} $hideList={hideTabList}>
-        <SettingsTabs
-          ref={tabsRef}
-          selectedTabId={activeTab}
-          id="settings-view-tabs"
-          className="settings-view-tabs"
-          onChange={(id) => selectTab(Number(id), true)}
-        >
-          {map(TABS, (tab) => {
-            const Component = loadedTabs.has(tab.id) ? loadedTabCache.get(tab.id) : undefined
-            // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
-            const label = t(tab.title, { context: 'tab' })
-            return (
-              <Tab
-                key={tab.id}
-                id={tab.id}
-                aria-label={label}
-                icon={
-                  <Tooltip
-                    disabled={density !== 'icon'}
-                    position={Position.BOTTOM}
-                    content={label}
-                    hoverOpenDelay={200}
-                  >
-                    <FontAwesome name={tab.icon} />
-                  </Tooltip>
-                }
-                title={<span className="poi-settings-tab-label">{label}</span>}
-                className="poi-settings-tab"
-                panel={Component ? <Component /> : undefined}
+    <ModifiedAnchorsContext.Provider value={modifiedAnchors}>
+      <ContentPane>
+        {showReturnStrip && (
+          <ReturnStrip className="poi-settings-return-strip">
+            <Button
+              size="small"
+              variant="minimal"
+              icon="arrow-left"
+              onClick={() => setNarrowResultsOpen(true)}
+            >
+              {t('Back to results')}
+              {returnCounter && <span className={Classes.TEXT_MUTED}>{returnCounter}</span>}
+            </Button>
+            {searchResult.hits.length >= 2 ? (
+              <StepperGroup>
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon="chevron-left"
+                  aria-label={t('Previous result')}
+                  onClick={() => handleStepHit(-1)}
+                />
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon="chevron-right"
+                  aria-label={t('Next result')}
+                  onClick={() => handleStepHit(1)}
+                />
+              </StepperGroup>
+            ) : modifiedOnly && query.trim() === '' ? (
+              <Button
+                size="small"
+                variant="minimal"
+                icon="cross"
+                aria-label={t('Clear search')}
+                onClick={handleClearSearch}
               />
-            )
-          })}
-        </SettingsTabs>
-      </TabsMount>
-    </ContentPane>
+            ) : null}
+          </ReturnStrip>
+        )}
+
+        {showNarrowResults && <NarrowResultsPane>{resultsElement}</NarrowResultsPane>}
+
+        {!showNarrowResults && activeBlockerNotice && (
+          <BlockerBanner role="status" $inset={hideTabList} className="poi-settings-blocker-banner">
+            <Icon icon="info-sign" size={14} intent={Intent.PRIMARY} />
+            <span className="poi-blocker-banner-text">
+              {t('settings-search-blocker-banner', {
+                setting: activeBlockerNotice.requestedLabel,
+                blocker: activeBlockerNotice.blockerLabel,
+              })}
+            </span>
+            <Button
+              variant="minimal"
+              size="small"
+              icon="cross"
+              aria-label={t('Clear search')}
+              onClick={() => {
+                setExternalBlockerNotice(null)
+                setPendingFollowUpId(null)
+                lastFollowUpTargetRef.current = null
+              }}
+            />
+          </BlockerBanner>
+        )}
+
+        <TabsMount $hidden={showNarrowResults} $hideList={hideTabList}>
+          <SettingsTabs
+            ref={tabsRef}
+            selectedTabId={activeTab}
+            id="settings-view-tabs"
+            className="settings-view-tabs"
+            onChange={(id) => selectTab(Number(id), true)}
+          >
+            {map(TABS, (tab) => {
+              const Component = loadedTabs.has(tab.id) ? loadedTabCache.get(tab.id) : undefined
+              // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
+              const label = t(tab.title, { context: 'tab' })
+              return (
+                <Tab
+                  key={tab.id}
+                  id={tab.id}
+                  aria-label={label}
+                  icon={
+                    <Tooltip
+                      disabled={density !== 'icon'}
+                      position={Position.BOTTOM}
+                      content={label}
+                      hoverOpenDelay={200}
+                    >
+                      <FontAwesome name={tab.icon} />
+                    </Tooltip>
+                  }
+                  title={<span className="poi-settings-tab-label">{label}</span>}
+                  className="poi-settings-tab"
+                  panel={Component ? <Component /> : undefined}
+                />
+              )
+            })}
+          </SettingsTabs>
+        </TabsMount>
+      </ContentPane>
+    </ModifiedAnchorsContext.Provider>
   )
 
   return (
@@ -695,27 +865,29 @@ const SettingsComponent = ({
         <>
           <Sidebar $wide={masterDetail}>
             <SettingsSearchControls {...searchControlsProps} stacked />
-            {masterDetail ? (
-              resultsElement
-            ) : (
-              <SidebarNav aria-label={t('Settings')}>
-                {map(TABS, (tab) => {
-                  const label = t(tab.title, { context: 'tab' })
-                  return (
-                    <SidebarNavItem
-                      key={tab.id}
-                      type="button"
-                      aria-pressed={activeTab === tab.id}
-                      $active={activeTab === tab.id}
-                      onClick={() => selectTab(tab.id, true)}
-                    >
-                      <FontAwesome name={tab.icon} fixedWidth />
-                      <span className="poi-settings-tab-label">{label}</span>
-                    </SidebarNavItem>
-                  )
-                })}
-              </SidebarNav>
-            )}
+            <SidebarDividerArea>
+              {masterDetail ? (
+                resultsElement
+              ) : (
+                <SidebarNav aria-label={t('Settings')}>
+                  {map(TABS, (tab) => {
+                    const label = t(tab.title, { context: 'tab' })
+                    return (
+                      <SidebarNavItem
+                        key={tab.id}
+                        type="button"
+                        aria-pressed={activeTab === tab.id}
+                        $active={activeTab === tab.id}
+                        onClick={() => selectTab(tab.id, true)}
+                      >
+                        <FontAwesome name={tab.icon} fixedWidth />
+                        <span className="poi-settings-tab-label">{label}</span>
+                      </SidebarNavItem>
+                    )
+                  })}
+                </SidebarNav>
+              )}
+            </SidebarDividerArea>
           </Sidebar>
           {contentPane}
         </>

@@ -392,5 +392,7 @@
   "settings-search-requires": "需先开启「{{blocker}}」",
   "settings-search-blocker-banner": "要调整「{{setting}}」，请先修改「{{blocker}}」。",
   "settings-search-baseline-unavailable": "无法读取默认值，已禁用修改对比；文本搜索仍可正常使用。",
-  "settings-search-modified-badge": "已修改"
+  "settings-search-modified-badge": "已修改",
+  "Previous result": "上一个结果",
+  "Next result": "下一个结果"
 }

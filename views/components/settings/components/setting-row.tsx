@@ -10,12 +10,13 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
-import { useSettingAnchor } from './anchor-context'
+import { useIsAnchorModified, useSettingAnchor } from './anchor-context'
 import { SwitchConfig } from './switch'
 
 interface RowFrameProps {
   $indent?: boolean
   $stacked?: boolean
+  $modified?: boolean
 }
 
 const RowFrame = styled.div<RowFrameProps>`
@@ -23,9 +24,11 @@ const RowFrame = styled.div<RowFrameProps>`
   grid-template-columns: ${({ $stacked }) => ($stacked ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto')};
   align-items: center;
   gap: 8px 16px;
-  padding: 8px 0 8px ${({ $indent }) => ($indent ? '24px' : '0')};
+  padding: 8px 8px 8px ${({ $indent }) => ($indent ? '32px' : '8px')};
+  margin-inline: -8px;
   min-height: 30px;
-  border-radius: 3px;
+  border-radius: 5px;
+  box-shadow: ${({ $modified }) => ($modified ? 'inset 2px 0 0 rgb(45 114 210 / 0.65)' : 'none')};
 
   & + & {
     border-top: 1px solid rgb(128 128 128 / 0.2);
@@ -42,17 +45,17 @@ const RowFrame = styled.div<RowFrameProps>`
 
   @keyframes poi-setting-pulse {
     0% {
-      background-color: rgb(45 114 210 / 0.24);
+      background-color: rgb(45 114 210 / 0.22);
       box-shadow:
         inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
-        inset 0 0 0 1px rgb(45 114 210 / 0.55);
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
     }
 
     70% {
-      background-color: rgb(45 114 210 / 0.12);
+      background-color: rgb(45 114 210 / 0.1);
       box-shadow:
-        inset 3px 0 0 rgb(45 114 210 / 0.65),
-        inset 0 0 0 1px rgb(45 114 210 / 0.28);
+        inset 3px 0 0 rgb(45 114 210 / 0.6),
+        inset 0 0 0 1px rgb(45 114 210 / 0.22);
     }
 
     100% {
@@ -128,6 +131,7 @@ export const SettingRow = ({
   className,
 }: SettingRowProps) => {
   const anchor = useSettingAnchor(id)
+  const isModified = useIsAnchorModified(anchor)
   const Control = stacked ? StackedControl : RowControl
   return (
     <RowFrame
@@ -135,6 +139,7 @@ export const SettingRow = ({
       data-setting-anchor={anchor}
       $indent={indent}
       $stacked={stacked}
+      $modified={isModified}
       className={className}
     >
       <RowText>
@@ -183,8 +188,15 @@ export const SwitchRow = ({
   requiresRestart,
 }: SwitchRowProps) => {
   const anchor = useSettingAnchor(id)
+  const isModified = useIsAnchorModified(anchor)
   return (
-    <RowFrame id={anchor} data-setting-anchor={anchor} $indent={indent} $stacked>
+    <RowFrame
+      id={anchor}
+      data-setting-anchor={anchor}
+      $indent={indent}
+      $stacked
+      $modified={isModified}
+    >
       <RowText>
         <SwitchConfig
           configName={configName}

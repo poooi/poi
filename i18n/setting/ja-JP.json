@@ -394,5 +394,7 @@
   "settings-search-requires": "先に「{{blocker}}」を変更してください",
   "settings-search-blocker-banner": "「{{setting}}」を調整するには、先に「{{blocker}}」を変更してください。",
   "settings-search-baseline-unavailable": "既定値を取得できないため変更比較を無効化しています。キーワード検索は利用できます。",
-  "settings-search-modified-badge": "変更済み"
+  "settings-search-modified-badge": "変更済み",
+  "Previous result": "前の結果",
+  "Next result": "次の結果"
 }

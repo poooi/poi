@@ -384,5 +384,7 @@
   "settings-search-requires": "먼저 '{{blocker}}' 변경 필요",
   "settings-search-blocker-banner": "'{{setting}}' 항목을 조정하려면 먼저 '{{blocker}}' 항목을 변경하세요.",
   "settings-search-baseline-unavailable": "기본값을 불러올 수 없어 변경 비교가 비활성화되었습니다. 텍스트 검색은 계속 사용할 수 있습니다.",
-  "settings-search-modified-badge": "수정됨"
+  "settings-search-modified-badge": "수정됨",
+  "Previous result": "이전 결과",
+  "Next result": "다음 결과"
 }

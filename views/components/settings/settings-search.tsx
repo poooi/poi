@@ -1,5 +1,5 @@
 import { Button, Callout, Classes, Icon, InputGroup, Intent, Tag } from '@blueprintjs/core'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
@@ -18,37 +18,52 @@ const ControlsRow = styled.div<{ $stacked: boolean }>`
   }
 
   .poi-settings-search-input input[type='search'] {
-    border-radius: 4px;
+    height: 28px;
+    border-radius: 5px;
   }
 `
 
 const ModifiedToggle = styled(Button)<{ $stacked: boolean }>`
   flex: none;
+  min-height: 28px;
+  border-radius: 5px;
   justify-content: ${({ $stacked }) => ($stacked ? 'flex-start' : 'center')};
   white-space: nowrap;
 
   .bp6-button-text {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     ${({ $stacked }) => ($stacked ? 'flex: 1;' : '')}
   }
 `
 
-const CountTag = styled(Tag)<{ $pushEnd?: boolean }>`
+const CountTag = styled(Tag)<{ $pushEnd?: boolean; $hasCount?: boolean; $solid?: boolean }>`
   margin-inline-start: ${({ $pushEnd }) => ($pushEnd ? 'auto' : '2px')};
+  min-width: 18px;
+  padding: 0 5px;
   font-size: 11px;
   font-weight: 600;
+  text-align: center;
+  opacity: ${({ $hasCount, $solid }) => ($hasCount || $solid ? 1 : 0.6)};
+  ${({ $hasCount, $solid }) =>
+    $hasCount && !$solid
+      ? `
+    background: rgb(45 114 210 / 0.2);
+    color: var(--bp-intent-primary-rest, #4c90f0);
+  `
+      : ''}
 `
 
 const ResultsContainer = styled.div`
   display: flex;
   flex-direction: column;
   flex: 1;
+  gap: 3px;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
-  padding: 2px 4px 8px 0;
+  padding: 4px 4px 8px 0;
   scrollbar-width: thin;
 `
 
@@ -57,37 +72,70 @@ const ResultsMeta = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 4px 6px 8px;
+  min-height: 22px;
+  padding: 0 4px 4px 8px;
   font-size: 11px;
 `
 
-const GroupHeading = styled.div.attrs({ className: Classes.TEXT_MUTED })`
-  padding: 8px 8px 3px;
+const GroupHeading = styled.div.attrs({ className: Classes.TEXT_MUTED })<{ $first?: boolean }>`
+  padding: ${({ $first }) => ($first ? '2px 10px 4px' : '10px 10px 4px')};
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+  opacity: 0.75;
 `
 
-const ResultItem = styled.button<{ $active: boolean }>`
+const KbdHint = styled.kbd`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 6px;
+  padding: 0 5px;
+  height: 18px;
+  border: 1px solid rgb(128 128 128 / 0.3);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  color: inherit;
+  opacity: 0.6;
+  pointer-events: none;
+`
+
+const ResultChevron = styled(Icon)<{ $active: boolean }>`
+  flex: none;
+  opacity: ${({ $active }) => ($active ? 0.85 : 0.35)};
+  transition: opacity 120ms ease;
+`
+
+const ResultItem = styled.button<{ $selected: boolean; $kbFocused: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid ${({ $selected }) => ($selected ? 'rgb(45 114 210 / 0.45)' : 'transparent')};
+  border-radius: 6px;
   text-align: left;
   cursor: pointer;
   color: inherit;
-  background: ${({ $active }) => ($active ? 'rgb(45 114 210 / 0.22)' : 'transparent')};
-  outline: ${({ $active }) => ($active ? '1px solid rgb(45 114 210 / 0.45)' : 'none')};
-  outline-offset: -1px;
+  background: ${({ $selected }) => ($selected ? 'rgb(45 114 210 / 0.18)' : 'transparent')};
+  box-shadow: ${({ $kbFocused }) =>
+    $kbFocused ? 'inset 0 0 0 1.5px rgb(72 175 240 / 0.75)' : 'none'};
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 
   &:hover {
-    background: ${({ $active }) =>
-      $active ? 'rgb(45 114 210 / 0.26)' : 'rgb(128 128 128 / 0.14)'};
+    background: ${({ $selected }) =>
+      $selected ? 'rgb(45 114 210 / 0.22)' : 'rgb(128 128 128 / 0.12)'};
+  }
+
+  &:hover ${ResultChevron} {
+    opacity: 0.85;
   }
 `
 
@@ -99,7 +147,6 @@ const ResultLine = styled.div`
 `
 
 const ResultLabel = styled.span`
-  flex: 1;
   min-width: 0;
   font-size: 13px;
   font-weight: 500;
@@ -107,14 +154,39 @@ const ResultLabel = styled.span`
   overflow-wrap: anywhere;
 `
 
+const ResultLineSpacer = styled.span`
+  flex: 1;
+  min-width: 0;
+`
+
+const QualifierTag = styled.span`
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  background: rgb(128 128 128 / 0.18);
+  color: inherit;
+  opacity: 0.85;
+`
+
 const ResultPath = styled.div.attrs({ className: Classes.TEXT_MUTED })`
   font-size: 11px;
   line-height: 1.35;
+  opacity: 0.85;
   overflow-wrap: anywhere;
 `
 
-const BlockerHint = styled.span`
-  color: var(--bp-intent-warning-rest, #d9822b);
+const BlockerLine = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: color-mix(in srgb, var(--bp-intent-warning-rest, #d9822b) 80%, currentcolor);
 `
 
 const ModifiedDot = styled.span`
@@ -126,8 +198,8 @@ const ModifiedDot = styled.span`
 `
 
 const HighlightMark = styled.mark`
-  padding: 0;
-  background: rgb(45 114 210 / 0.3);
+  padding: 0 1px;
+  background: rgb(72 175 240 / 0.24);
   color: inherit;
   border-radius: 2px;
 `
@@ -137,13 +209,14 @@ const EmptyState = styled.div.attrs({ className: Classes.TEXT_MUTED })`
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 24px 12px;
+  padding: 28px 12px;
   text-align: center;
   font-size: 12px;
 `
 
 const NoticeCallout = styled(Callout)`
-  margin: 4px 0 8px;
+  margin: 4px 0 6px;
+  border-radius: 6px;
   font-size: 12px;
 `
 
@@ -179,6 +252,7 @@ export interface SettingsSearchControlsProps {
   stacked?: boolean
   onQueryChange: (value: string) => void
   onToggleModifiedOnly: () => void
+  onInputFocus?: () => void
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
   onClear: () => void
 }
@@ -193,11 +267,28 @@ export const SettingsSearchControls = ({
   stacked = false,
   onQueryChange,
   onToggleModifiedOnly,
+  onInputFocus,
   onKeyDown,
   onClear,
 }: SettingsSearchControlsProps) => {
   const { t } = useTranslation('setting')
+  const [focused, setFocused] = useState(false)
   const showCount = baselineRequested && !baselineUnavailable && modifiedCount !== null
+
+  let rightElement: React.JSX.Element | undefined
+  if (query) {
+    rightElement = (
+      <Button
+        variant="minimal"
+        size="small"
+        icon="cross"
+        aria-label={t('Clear search')}
+        onClick={onClear}
+      />
+    )
+  } else if (!focused) {
+    rightElement = <KbdHint aria-hidden="true">/</KbdHint>
+  }
 
   return (
     <ControlsRow $stacked={stacked}>
@@ -213,18 +304,13 @@ export const SettingsSearchControls = ({
         placeholder={t('Search settings')}
         aria-label={t('Search settings')}
         onChange={(e) => onQueryChange(e.currentTarget.value)}
+        onFocus={() => {
+          setFocused(true)
+          onInputFocus?.()
+        }}
+        onBlur={() => setFocused(false)}
         onKeyDown={onKeyDown}
-        rightElement={
-          query ? (
-            <Button
-              variant="minimal"
-              size="small"
-              icon="cross"
-              aria-label={t('Clear search')}
-              onClick={onClear}
-            />
-          ) : undefined
-        }
+        rightElement={rightElement}
       />
       <ModifiedToggle
         $stacked={stacked}
@@ -238,7 +324,14 @@ export const SettingsSearchControls = ({
       >
         <span>{t('Modified only')}</span>
         {showCount && (
-          <CountTag $pushEnd={stacked} minimal round className="poi-settings-modified-count">
+          <CountTag
+            $pushEnd={stacked}
+            $hasCount={modifiedCount > 0}
+            $solid={modifiedOnly}
+            minimal
+            round
+            className="poi-settings-modified-count"
+          >
             {modifiedCount}
           </CountTag>
         )}
@@ -252,9 +345,10 @@ export interface SettingsSearchResultsProps {
   query: string
   modifiedOnly: boolean
   baselineUnavailable: boolean
+  selectedEntryId: string | null
   cursor: number
-  onCursorChange: (index: number) => void
-  onSelect: (hit: SettingsSearchHit) => void
+  keyboardActive: boolean
+  onSelect: (hit: SettingsSearchHit, shouldFocusControl?: boolean) => void
   onClear: () => void
 }
 
@@ -263,8 +357,9 @@ export const SettingsSearchResults = ({
   query,
   modifiedOnly,
   baselineUnavailable,
+  selectedEntryId,
   cursor,
-  onCursorChange,
+  keyboardActive,
   onSelect,
   onClear,
 }: SettingsSearchResultsProps) => {
@@ -272,11 +367,16 @@ export const SettingsSearchResults = ({
   const activeRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [cursor])
+    if (keyboardActive) {
+      activeRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [cursor, keyboardActive])
 
-  const groupByTab = modifiedOnly && query.trim() === ''
+  const hasQuery = query.trim() !== ''
+  const groupByTab = modifiedOnly && !hasQuery
   const showUnavailable = baselineUnavailable && modifiedOnly
+  const showInlineClear = modifiedOnly && !hasQuery
+  const showAllDefaultState = modifiedOnly && !hasQuery && hits.length === 0
 
   return (
     <ResultsContainer className="poi-settings-search-results" role="listbox">
@@ -290,7 +390,7 @@ export const SettingsSearchResults = ({
           <span className={Classes.TEXT_MUTED}>
             {t('settings-search-count', { count: hits.length })}
           </span>
-          {(query || modifiedOnly) && (
+          {showInlineClear && (
             <Button variant="minimal" size="small" onClick={onClear}>
               {t('Clear search')}
             </Button>
@@ -299,52 +399,60 @@ export const SettingsSearchResults = ({
       )}
       {showUnavailable ? null : hits.length === 0 ? (
         <EmptyState>
-          <Icon icon="search" size={20} />
+          {showAllDefaultState ? (
+            <Icon icon="tick-circle" size={20} intent={Intent.SUCCESS} />
+          ) : (
+            <Icon icon="search" size={20} />
+          )}
           <div>{modifiedOnly ? t('No modified settings') : t('No matching settings')}</div>
-          <Button size="small" variant="outlined" onClick={onClear}>
+          <Button size="small" variant="minimal" intent={Intent.PRIMARY} onClick={onClear}>
             {t('Clear search')}
           </Button>
         </EmptyState>
       ) : (
         hits.map((hit, index) => {
-          const isActive = index === cursor
+          const isSelected = hit.id === selectedEntryId
+          const isKbFocused = keyboardActive && index === cursor
           const showGroup = groupByTab && (index === 0 || hits[index - 1].tabId !== hit.tabId)
           return (
             <React.Fragment key={hit.id}>
-              {showGroup && <GroupHeading>{hit.tabTitle}</GroupHeading>}
+              {showGroup && <GroupHeading $first={index === 0}>{hit.tabTitle}</GroupHeading>}
               <ResultItem
-                ref={isActive ? activeRef : undefined}
+                ref={isKbFocused ? activeRef : undefined}
                 type="button"
                 role="option"
-                aria-selected={isActive}
+                aria-selected={isSelected || isKbFocused}
                 data-entry-id={hit.id}
-                $active={isActive}
-                onMouseEnter={() => onCursorChange(index)}
-                onClick={() => onSelect(hit)}
+                $selected={isSelected}
+                $kbFocused={isKbFocused}
+                onClick={() => onSelect(hit, false)}
               >
                 <ResultLine>
                   <ResultLabel>{highlightText(hit.label, query)}</ResultLabel>
-                  {hit.modified === true && (
+                  {hit.qualifier && <QualifierTag>{hit.qualifier}</QualifierTag>}
+                  <ResultLineSpacer />
+                  {!modifiedOnly && hit.modified === true && (
                     <ModifiedDot
                       title={t('settings-search-modified-badge')}
                       aria-label={t('settings-search-modified-badge')}
                     />
                   )}
-                  <Icon icon="chevron-right" size={12} className={Classes.TEXT_MUTED} />
+                  <ResultChevron
+                    icon="chevron-right"
+                    size={12}
+                    $active={isSelected || isKbFocused}
+                  />
                 </ResultLine>
                 <ResultPath>
-                  {!groupByTab && `${hit.tabTitle} · `}
+                  {!groupByTab && `${hit.tabTitle} › `}
                   {hit.sectionTitle}
-                  {hit.qualifier && ` · ${hit.qualifier}`}
-                  {hit.blockerLabel && (
-                    <>
-                      {' · '}
-                      <BlockerHint>
-                        {t('settings-search-requires', { blocker: hit.blockerLabel })}
-                      </BlockerHint>
-                    </>
-                  )}
                 </ResultPath>
+                {hit.blockerLabel && (
+                  <BlockerLine>
+                    <Icon icon="lock" size={10} />
+                    <span>{t('settings-search-requires', { blocker: hit.blockerLabel })}</span>
+                  </BlockerLine>
+                )}
               </ResultItem>
             </React.Fragment>
           )

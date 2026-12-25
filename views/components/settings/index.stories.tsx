@@ -60,6 +60,15 @@ export const NarrowSearchAndJump = {
     expect(
       canvas.getByRole('button', { name: new RegExp(i18next.t('setting:Back to results')) }),
     ).toBeVisible()
+
+    // Step to the next result (SOCKS5 Port) via the compact return-strip stepper.
+    const nextButton = canvas.getByRole('button', { name: i18next.t('setting:Next result') })
+    await userEvent.click(nextButton)
+    await waitFor(() => expect(canvas.getByText(/SOCKS5/i)).toBeVisible())
+
+    // Focusing the search input again reopens the results list seamlessly.
+    await userEvent.click(searchInput)
+    await waitFor(() => expect(canvas.getByRole('listbox')).toBeVisible())
   },
   render: () => (
     <Frame $w={360} $h={640}>
@@ -85,6 +94,18 @@ export const WideMasterDetailAndBlocker = {
       expect(canvasElement.querySelector('.poi-settings-blocker-banner')).toBeVisible(),
     )
     expect(canvas.getByRole('listbox')).toBeVisible()
+
+    // Unlocking the prerequisite automatically dismisses the banner and jumps to MCP Port.
+    const enableMcp = canvas.getByRole('checkbox', {
+      name: i18next.t('setting:Enable MCP server'),
+    })
+    await userEvent.click(enableMcp)
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.poi-settings-blocker-banner')).toBeNull(),
+    )
+    await waitFor(() =>
+      expect(canvasElement.querySelector('#setting-entry-advanced\\.mcp-port')).toBeVisible(),
+    )
   },
   render: () => (
     <Frame $w={960} $h={480}>

@@ -350,5 +350,7 @@
   "settings-search-requires": "Requires {{blocker}}",
   "settings-search-blocker-banner": "To adjust \"{{setting}}\", change \"{{blocker}}\" first.",
   "settings-search-baseline-unavailable": "Default values are unavailable; text search still works.",
-  "settings-search-modified-badge": "Modified"
+  "settings-search-modified-badge": "Modified",
+  "Previous result": "Previous result",
+  "Next result": "Next result"
 }
