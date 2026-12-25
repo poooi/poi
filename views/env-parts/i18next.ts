@@ -108,6 +108,9 @@ i18next.use(initReactI18next).init({
   react: {
     useSuspense: true,
     nsMode: 'fallback',
+    // Plugins add bundles after startup. Without this `t` keeps its identity and
+    // components memoized on it (React Compiler) never show the new text.
+    bindI18nStore: 'added',
   },
   saveMissing: dbg && dbg?.extra('i18next-save-missing')?.isEnabled(),
   missingKeyHandler: function (lng, ns, key, fallbackValue) {
@@ -179,8 +182,20 @@ export const emitResourceAddedDebounce = debounce(() => {
   i18next.store.emit('added', 'zh-CN', 'others', {})
 }, 500)
 
-export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (...props) => {
-  const response = i18next.addResourceBundle(...props)
+// Every mounted `useTranslation` re-renders on `added` (see `bindI18nStore`), and
+// a plugin adds one bundle per locale, so add silently and notify once.
+export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (
+  lng,
+  ns,
+  resources,
+  deep,
+  overwrite,
+  options,
+) => {
+  const response = i18next.addResourceBundle(lng, ns, resources, deep, overwrite, {
+    ...options,
+    silent: true,
+  })
   emitResourceAddedDebounce()
   return response
 }

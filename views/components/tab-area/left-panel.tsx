@@ -2,7 +2,7 @@ import type { Tabs } from '@blueprintjs/core'
 import type { Plugin } from 'views/services/plugin-manager'
 
 import { Position, Tab, Tooltip } from '@blueprintjs/core'
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab-strip'
@@ -60,20 +60,23 @@ const NavIcon = ({
  * then keeps it mounted. `active` is the tab key the tab area dispatches
  * (`activeMainTab`), which is also what `window.openSettings()` selects.
  */
+let cachedSettingsClass: React.ComponentType | null = null
+
 const SettingsView = ({ active }: { active: boolean }): React.ReactElement | null => {
-  const [hasOpened, setHasOpened] = useState(active)
-  // Render-time adjustment so a programmatic open mounts in the same commit.
-  if (active && !hasOpened) setHasOpened(true)
+  const [loaded, setLoaded] = useState(() => cachedSettingsClass !== null)
 
-  const shouldLoad = active || hasOpened
-  const Component = useMemo(
+  useLayoutEffect(() => {
+    if (!active || cachedSettingsClass !== null) return
     // Native `import('../settings')` cannot resolve the extensionless directory
-    // (babel excludes transform-dynamic-import), so require the CJS module. It
-    // works for both source (babel-hook) and `settings/index.js` builds.
-    () => (shouldLoad ? require('../settings').reactClass : null),
-    [shouldLoad],
-  )
+    // (babel excludes transform-dynamic-import), so require the CJS module here
+    // rather than during render: styled-components' dev check calls React.useState()
+    // when module-level styled.* definitions run, which corrupts hooks during render.
+    cachedSettingsClass = require('../settings').reactClass
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoaded(true)
+  }, [active])
 
+  const Component = loaded ? cachedSettingsClass : null
   return Component ? <Component /> : null
 }
 
