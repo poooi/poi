@@ -1,12 +1,11 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "baseUrl": "..",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "paths": {
-      "views/*": ["views/*"],
-      "redux-observers": ["shims/vendor/redux-observers.d.ts"]
+      "*": ["../*"],
+      "redux-observers": ["../shims/vendor/redux-observers.d.ts"]
     }
   },
   "include": [

@@ -241,9 +241,7 @@ describe('reducer name', () => {
   })
 
   it('should handle specific action', () => {
-    const body = {
-      /* mock response */
-    }
+    const body = {/* mock response */}
     const result = reducer(initialState, {
       type: '@@Response/kcsapi/api_path/endpoint',
       body,
@@ -379,6 +377,15 @@ npm run lint:js -- --fix views/redux/info
 ```bash
 npm run typecheck
 ```
+
+Two TypeScript versions are installed on purpose:
+
+- `@typescript/native` (an alias of `typescript@7`) runs `npm run typecheck`. Use the script rather
+  than `npx tsc`: both packages provide a `tsc` binary, so which one `npx tsc` runs is not guaranteed.
+- `typescript` stays on 6.x because typescript-eslint and `postcss-styled-syntax` need its JS API,
+  which TypeScript 7 no longer exports. With 7, ESLint crashes and stylelint silently reports no
+  errors in `.tsx` files. Do not bump it until both support 7; typescript-eslint is tracked in
+  [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940).
 
 ### Pre-commit Hooks
 
