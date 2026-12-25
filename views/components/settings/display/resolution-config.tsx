@@ -10,6 +10,9 @@ import { Section } from 'views/components/settings/components/section'
 import { SettingRow } from 'views/components/settings/components/setting-row'
 import { MIN_WEBVIEW_WIDTH } from 'views/services/utils'
 
+import { settingEntryAnchor } from '../schema-types'
+import { DISPLAY_ENTRY } from './schema'
+
 const Icon = styled.div`
   margin: 0 8px;
 `
@@ -158,6 +161,7 @@ export const ResolutionConfig = () => {
   return (
     <Section title={<Trans>setting:Game resolution</Trans>}>
       <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.fixedResolution)}
         label={<Trans>setting:Use fixed resolution for game area</Trans>}
         labelFor="setting-fixed-resolution"
       >
@@ -169,7 +173,7 @@ export const ResolutionConfig = () => {
         />
       </SettingRow>
 
-      <SettingRow indent stacked>
+      <SettingRow id={settingEntryAnchor(DISPLAY_ENTRY.resolutionWidth)} indent stacked>
         <ResolutionControls>
           <HTMLSelect
             value={width}

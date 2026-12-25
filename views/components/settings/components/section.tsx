@@ -7,20 +7,16 @@ import { Card, Classes } from '@blueprintjs/core'
 import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
+import { useSettingAnchor } from './anchor-context'
+
 interface SectionProps {
+  id?: string
   title?: ReactNode
   /** Controls at the end of the caption line, such as a group-wide action. */
   actions?: ReactNode
   children: ReactNode
   className?: string
 }
-
-const SectionFrame = styled.section`
-  margin: 0 0 12px;
-
-  /* keep a group in one piece when a wide page flows into two columns */
-  break-inside: avoid;
-`
 
 const SectionHeader = styled.div`
   display: flex;
@@ -64,20 +60,66 @@ const SectionBody = styled(Card)`
   }
 `
 
+const SectionFrame = styled.section`
+  margin: 0 0 12px;
+
+  /* keep a group in one piece when a wide page flows into two columns */
+  break-inside: avoid;
+
+  &.poi-setting-highlight > ${SectionBody} {
+    animation: poi-section-pulse 1.8s ease-out;
+  }
+
+  @keyframes poi-section-pulse {
+    0% {
+      background-color: rgb(45 114 210 / 0.16);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
+    }
+
+    70% {
+      background-color: rgb(45 114 210 / 0.08);
+      box-shadow:
+        inset 3px 0 0 rgb(45 114 210 / 0.6),
+        inset 0 0 0 1px rgb(45 114 210 / 0.22);
+    }
+
+    100% {
+      box-shadow:
+        inset 3px 0 0 transparent,
+        inset 0 0 0 1px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.poi-setting-highlight > ${SectionBody} {
+      animation: none;
+      background-color: rgb(45 114 210 / 0.14);
+      box-shadow:
+        inset 3px 0 0 var(--bp-intent-primary-rest, #2d72d2),
+        inset 0 0 0 1px rgb(45 114 210 / 0.45);
+    }
+  }
+`
+
 export const Section = forwardRef<HTMLElement, SectionProps>(
-  ({ title, actions, children, className }, ref) => (
-    <SectionFrame ref={ref} className={className}>
-      {actions ? (
-        <SectionHeader>
-          <HeaderTitle>{title}</HeaderTitle>
-          {actions}
-        </SectionHeader>
-      ) : (
-        title && <SectionTitle>{title}</SectionTitle>
-      )}
-      <SectionBody>{children}</SectionBody>
-    </SectionFrame>
-  ),
+  ({ id, title, actions, children, className }, ref) => {
+    const anchor = useSettingAnchor(id)
+    return (
+      <SectionFrame ref={ref} id={anchor} data-setting-anchor={anchor} className={className}>
+        {actions ? (
+          <SectionHeader>
+            <HeaderTitle>{title}</HeaderTitle>
+            {actions}
+          </SectionHeader>
+        ) : (
+          title && <SectionTitle>{title}</SectionTitle>
+        )}
+        <SectionBody data-section-body="true">{children}</SectionBody>
+      </SectionFrame>
+    )
+  },
 )
 Section.displayName = 'Section'
 

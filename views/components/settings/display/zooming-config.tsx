@@ -5,6 +5,9 @@ import { styled } from 'styled-components'
 import { SettingRow } from 'views/components/settings/components/setting-row'
 import { useConfig } from 'views/components/settings/components/use-config'
 
+import { settingEntryAnchor } from '../schema-types'
+import { DISPLAY_ENTRY } from './schema'
+
 /* the value is read out in the description, so the slider needs no tick labels and fits 360px */
 const ZoomSlider = styled(Slider)`
   width: 150px;
@@ -35,7 +38,11 @@ export const ZoomRow = () => {
   }
 
   return (
-    <SettingRow label={t('Zoom')} description={formatZoom(zoomLevel)}>
+    <SettingRow
+      id={settingEntryAnchor(DISPLAY_ENTRY.zoom)}
+      label={t('Zoom')}
+      description={formatZoom(zoomLevel)}
+    >
       <ZoomSlider
         onChange={handleChangeZoomLevel}
         onRelease={handleSaveZoomLevel}
