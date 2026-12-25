@@ -27,7 +27,6 @@ export const createAboutSchema = (): SettingsTabSchema => ({
         {
           id: ABOUT_ENTRY.betaUpdate,
           label: 'Check update of beta version',
-          compare: 'poi.update.beta',
         } satisfies SettingsEntry,
         {
           id: ABOUT_ENTRY.fcd,

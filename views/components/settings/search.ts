@@ -1,51 +1,8 @@
 import type { Config } from 'lib/config'
 
-import { normalizeLanguage } from 'views/utils/locale'
-
-import { defaultPackageMirror } from './plugin/schema'
 import { type SettingsEntry, type SettingsTabSchema, settingEntryAnchor } from './schema-types'
 
 export type SettingsTranslate = (key: string, options?: { context?: string }) => string
-
-export interface RuntimeBaselineInputs {
-  readonly screenshotPath?: string
-  readonly cachePath?: string
-  readonly systemLanguage: string
-}
-
-export const buildRuntimeDefaultBaseline = (
-  snapshot: Config,
-  runtime: RuntimeBaselineInputs,
-): Config => {
-  const screenshotPath = runtime.screenshotPath ?? snapshot.poi?.misc?.screenshot?.path
-  const cachePath = snapshot.poi?.misc?.cache?.path ?? runtime.cachePath
-  const language = normalizeLanguage(runtime.systemLanguage)
-  const mirrorName =
-    snapshot.packageManager?.mirrorName ?? defaultPackageMirror(runtime.systemLanguage)
-
-  return {
-    ...snapshot,
-    poi: {
-      ...snapshot.poi,
-      misc: {
-        ...snapshot.poi.misc,
-        language,
-        screenshot: {
-          ...snapshot.poi.misc.screenshot,
-          ...(screenshotPath !== undefined ? { path: screenshotPath } : {}),
-        },
-        cache: {
-          ...snapshot.poi.misc.cache,
-          ...(cachePath !== undefined ? { path: cachePath } : {}),
-        },
-      },
-    },
-    packageManager: {
-      ...snapshot.packageManager,
-      mirrorName,
-    },
-  }
-}
 
 export interface SettingsSearchHit {
   readonly id: string
@@ -60,22 +17,17 @@ export interface SettingsSearchHit {
   readonly openPanel?: 'plugin-options'
   readonly blockerId?: string
   readonly blockerLabel?: string
-  readonly modified: boolean | null
 }
 
 export interface QuerySettingsOptions {
   readonly tabs: readonly SettingsTabSchema[]
   readonly query: string
-  readonly modifiedOnly: boolean
   readonly current: Config
-  readonly defaults: Config | null
   readonly translate: SettingsTranslate
 }
 
 export interface QuerySettingsResult {
   readonly hits: readonly SettingsSearchHit[]
-  readonly modifiedCount: number | null
-  readonly baselineUnavailable: boolean
 }
 
 export interface ResolvedDestination {
@@ -92,20 +44,6 @@ interface IndexedEntry {
   readonly sectionId: string
   readonly sectionTitle: string
   readonly entry: SettingsEntry
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const readPath = (root: unknown, path: string): unknown => {
-  let current: unknown = root
-  for (const segment of path.split('.')) {
-    if (!isRecord(current) || !(segment in current)) {
-      return undefined
-    }
-    current = current[segment]
-  }
-  return current
 }
 
 const buildEntryMap = (tabs: readonly SettingsTabSchema[]): Map<string, IndexedEntry> => {
@@ -125,38 +63,7 @@ const buildEntryMap = (tabs: readonly SettingsTabSchema[]): Map<string, IndexedE
   return map
 }
 
-export const isEntryModified = (
-  entry: SettingsEntry,
-  current: Config,
-  defaults: Config | null,
-): boolean | null => {
-  if (defaults === null) return null
-  if (!entry.compare) return false
-  if (entry.blockedBy?.(current)) return false
-
-  if (typeof entry.compare === 'function') {
-    return entry.compare(current, defaults)
-  }
-
-  const defaultValue = readPath(defaults, entry.compare)
-  const storedValue = readPath(current, entry.compare)
-  const effectiveValue = storedValue === undefined ? defaultValue : storedValue
-  return !Object.is(effectiveValue, defaultValue)
-}
-
 const normalizeText = (value: string): string => value.trim().toLowerCase()
-
-const matchesScalarPathToken = (scalarPath: string, token: string): boolean => {
-  if (!scalarPath) return false
-  // Explicit path queries (e.g. "proxy.http.port") match substring.
-  if (token.includes('.')) return scalarPath.toLowerCase().includes(token)
-  // Plain word queries match dot-separated segments exactly to avoid mid-word
-  // false positives like "port" matching "poi.misc.exceptionReporting".
-  return scalarPath
-    .toLowerCase()
-    .split('.')
-    .some((segment) => segment === token)
-}
 
 const matchScore = (
   tokens: readonly string[],
@@ -171,10 +78,9 @@ const matchScore = (
     sectionTitle: string
     options: readonly string[]
     description: string
-    scalarPath: string
   },
 ): number => {
-  if (tokens.length === 0) return 0
+  if (tokens.length === 0) return -1
 
   const label = normalizeText(fields.label)
   const qualifier = normalizeText(fields.qualifier)
@@ -185,7 +91,6 @@ const matchScore = (
   const sectionTitle = normalizeText(fields.sectionTitle)
   const options = fields.options.map(normalizeText)
   const description = normalizeText(fields.description)
-  const scalarPath = normalizeText(fields.scalarPath)
 
   const haystack = [
     tabTitle,
@@ -200,7 +105,7 @@ const matchScore = (
   ].join('\n')
 
   for (const token of tokens) {
-    if (!haystack.includes(token) && !matchesScalarPathToken(scalarPath, token)) return -1
+    if (!haystack.includes(token)) return -1
   }
 
   const joinedQuery = rawQuery.replace(/\s+/g, '')
@@ -221,7 +126,6 @@ const matchScore = (
   if (tokens.every((token) => sectionJoined.includes(token) || label.includes(token))) score += 15
   if (sectionTitle.includes(rawQuery) || tabTitle.includes(rawQuery)) score += 10
   if (description.includes(rawQuery)) score += 5
-  if (scalarPath && tokens.every((token) => matchesScalarPathToken(scalarPath, token))) score += 2
 
   return score
 }
@@ -229,17 +133,14 @@ const matchScore = (
 export const querySettings = ({
   tabs,
   query,
-  modifiedOnly,
   current,
-  defaults,
   translate,
 }: QuerySettingsOptions): QuerySettingsResult => {
-  const baselineUnavailable = defaults === null
-  const entryMap = buildEntryMap(tabs)
   const rawQuery = normalizeText(query)
   const tokens = rawQuery ? rawQuery.split(/\s+/).filter(Boolean) : []
+  if (tokens.length === 0) return { hits: [] }
 
-  let modifiedCount = baselineUnavailable ? null : 0
+  const entryMap = buildEntryMap(tabs)
   const scoredHits: Array<{ hit: SettingsSearchHit; score: number; order: number }> = []
   let order = 0
 
@@ -258,16 +159,6 @@ export const querySettings = ({
           ? Object.values(entry.options).map((k) => translate(k))
           : []
         const aliasLabels = entry.aliases ? entry.aliases.map((k) => translate(k)) : []
-        const scalarPath = typeof entry.compare === 'string' ? entry.compare : ''
-
-        const blockerId = entry.blockedBy?.(current)
-        const blockerIndexed = blockerId ? entryMap.get(blockerId) : undefined
-        const blockerLabel = blockerIndexed ? translate(blockerIndexed.entry.label) : undefined
-
-        const modified = isEntryModified(entry, current, defaults)
-        if (modified === true && modifiedCount !== null) {
-          modifiedCount += 1
-        }
 
         const score = matchScore(tokens, rawQuery, {
           label,
@@ -279,15 +170,14 @@ export const querySettings = ({
           sectionTitle,
           options: optionLabels,
           description: description ?? '',
-          scalarPath,
         })
 
         const currentOrder = order++
         if (score < 0) continue
 
-        if (modifiedOnly) {
-          if (baselineUnavailable || modified !== true) continue
-        }
+        const blockerId = entry.blockedBy?.(current)
+        const blockerIndexed = blockerId ? entryMap.get(blockerId) : undefined
+        const blockerLabel = blockerIndexed ? translate(blockerIndexed.entry.label) : undefined
 
         scoredHits.push({
           hit: {
@@ -303,7 +193,6 @@ export const querySettings = ({
             openPanel: entry.openPanel,
             blockerId,
             blockerLabel,
-            modified,
           },
           score,
           order: currentOrder,
@@ -312,14 +201,10 @@ export const querySettings = ({
     }
   }
 
-  if (tokens.length > 0) {
-    scoredHits.sort((a, b) => b.score - a.score || a.order - b.order)
-  }
+  scoredHits.sort((a, b) => b.score - a.score || a.order - b.order)
 
   return {
     hits: scoredHits.map((item) => item.hit),
-    modifiedCount,
-    baselineUnavailable,
   }
 }
 

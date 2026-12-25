@@ -2,7 +2,7 @@ import type { DeepKeyOf, DeepKeyOfArray, DeepValueOf, DeepValueOfArray } from 's
 
 import CSON from 'cson'
 import fs from 'fs-extra'
-import { cloneDeep, set, get, isEqual, keys, unset } from 'lodash'
+import { set, get, isEqual, keys, unset } from 'lodash'
 import path from 'path'
 
 import dbg from './debug'
@@ -56,18 +56,18 @@ class PoiConfig {
   private listeners: Partial<Record<keyof ConfigEventMap, StoredListener[]>> = {}
 
   constructor() {
-    this.defaultConfigData = cloneDeep(defaultConfig)
-    this.configData = cloneDeep(defaultConfig)
+    this.configData = defaultConfig
     try {
       fs.accessSync(configPath, fs.constants.R_OK | fs.constants.W_OK)
       const stored: unknown = CSON.parseCSONFile(configPath)
       const migrated = migrateIconSettings(stored)
-      this.configData = mergeConfig(cloneDeep(defaultConfig), stored)
+      this.configData = mergeConfig(defaultConfig, stored)
       if (migrated) this.save()
       dbg.log(`Config loaded from: ${configPath}`)
     } catch (e) {
       dbg.log(e)
     }
+    this.defaultConfigData = defaultConfig
   }
 
   addListener = <E extends keyof ConfigEventMap>(event: E, listener: ConfigListener<E>): void => {

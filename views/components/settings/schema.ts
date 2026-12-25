@@ -9,7 +9,6 @@ import { createNetworkSchema } from './network/schema'
 import { createPluginsSchema } from './plugin/schema'
 
 export {
-  type ScalarConfigPath,
   type SettingsEntry,
   type SettingsSectionSchema,
   type SettingsTabSchema,

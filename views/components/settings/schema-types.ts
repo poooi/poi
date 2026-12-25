@@ -1,6 +1,4 @@
-import type { Config, ConfigStringPath } from 'lib/config'
-
-export type ScalarConfigPath = Exclude<ConfigStringPath, ''>
+import type { Config } from 'lib/config'
 
 export interface SettingsEntry {
   readonly id: string
@@ -10,7 +8,6 @@ export interface SettingsEntry {
   readonly options?: Readonly<Record<string, string>>
   readonly aliases?: readonly string[]
   readonly blockedBy?: (current: Config) => string | undefined
-  readonly compare?: ScalarConfigPath | ((current: Config, defaults: Config) => boolean)
   readonly anchor?: string
   readonly openPanel?: 'plugin-options'
 }

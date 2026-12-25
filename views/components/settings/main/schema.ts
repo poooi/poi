@@ -1,4 +1,4 @@
-import { LOCALES, normalizeLanguage } from 'views/utils/locale'
+import { LOCALES } from 'views/utils/locale'
 
 import type { SettingsEntry, SettingsTabSchema } from '../schema-types'
 
@@ -57,7 +57,6 @@ export const createGeneralSchema = (
             id: GENERAL_ENTRY.homepage,
             label: 'Browser',
             aliases: ['Set as homepage', 'Load homepage', 'Input address'],
-            compare: 'poi.misc.homepage',
           } satisfies SettingsEntry,
         ],
       },
@@ -69,22 +68,12 @@ export const createGeneralSchema = (
             id: GENERAL_ENTRY.language,
             label: 'Language',
             options: LANGUAGE_OPTIONS,
-            compare: (current, defaults) => {
-              const defLang = normalizeLanguage(defaults.poi?.misc?.language ?? 'en-US')
-              const curLang = normalizeLanguage(
-                current.poi?.misc?.language ?? defaults.poi?.misc?.language ?? 'en-US',
-              )
-              return curLang !== defLang
-            },
           } satisfies SettingsEntry,
           {
             id: GENERAL_ENTRY.colorblindFilter,
             label: 'Color blind mode',
             description: 'colorblind-filter-description',
             options: COLORBLIND_OPTIONS,
-            compare: (current, defaults) =>
-              normalizeColorblindFilter(current.poi?.appearance?.colorblindFilter) !==
-              normalizeColorblindFilter(defaults.poi?.appearance?.colorblindFilter),
           } satisfies SettingsEntry,
         ],
       },
@@ -95,26 +84,10 @@ export const createGeneralSchema = (
           {
             id: GENERAL_ENTRY.bossKey,
             label: 'Boss key',
-            ...(isMacOS
-              ? {}
-              : {
-                  compare: (current, defaults) => {
-                    const curKey =
-                      typeof current.poi?.shortcut?.bosskey === 'string'
-                        ? current.poi.shortcut.bosskey
-                        : ''
-                    const defKey =
-                      typeof defaults.poi?.shortcut?.bosskey === 'string'
-                        ? defaults.poi.shortcut.bosskey
-                        : ''
-                    return curKey !== defKey
-                  },
-                }),
           } satisfies SettingsEntry,
           {
             id: GENERAL_ENTRY.searchShortcut,
             label: 'Search ships and equipment',
-            compare: 'poi.shortcut.search',
           } satisfies SettingsEntry,
           {
             id: GENERAL_ENTRY.confirmQuit,
@@ -123,9 +96,7 @@ export const createGeneralSchema = (
               ? {
                   description: 'Set this in the OS X App Menu',
                 }
-              : {
-                  compare: 'poi.confirm.quit',
-                }),
+              : {}),
           } satisfies SettingsEntry,
         ],
       },
@@ -140,22 +111,15 @@ export const createGeneralSchema = (
               png: 'PNG',
               jpg: 'JPEG',
             },
-            compare: 'poi.misc.screenshot.format',
           } satisfies SettingsEntry,
           {
             id: GENERAL_ENTRY.screenshotPath,
             label: 'Save to',
             aliases: ['Screenshot Folder'],
-            compare: (current, defaults) => {
-              const defPath = defaults.poi?.misc?.screenshot?.path ?? ''
-              const curPath = current.poi?.misc?.screenshot?.path ?? defPath
-              return curPath !== defPath
-            },
           } satisfies SettingsEntry,
           {
             id: GENERAL_ENTRY.screenshotCanvas,
             label: 'Capture screenshot using canvas directly',
-            compare: 'poi.misc.screenshot.usecanvas',
           } satisfies SettingsEntry,
         ],
       },

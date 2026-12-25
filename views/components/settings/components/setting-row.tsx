@@ -10,17 +10,15 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
-import { useIsAnchorModified, useSettingAnchor } from './anchor-context'
+import { useSettingAnchor } from './anchor-context'
 import { SwitchConfig } from './switch'
 
 interface RowFrameProps {
   $indent?: boolean
   $stacked?: boolean
-  $modified?: boolean
 }
 
 const RowFrame = styled.div<RowFrameProps>`
-  position: relative;
   display: grid;
   grid-template-columns: ${({ $stacked }) => ($stacked ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto')};
   align-items: center;
@@ -29,23 +27,6 @@ const RowFrame = styled.div<RowFrameProps>`
   margin-inline: -8px;
   min-height: 30px;
   border-radius: 5px;
-
-  ${({ $modified }) =>
-    $modified
-      ? `
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 6px;
-      bottom: 6px;
-      width: 2px;
-      border-radius: 1px;
-      background: rgb(45 114 210 / 0.75);
-      pointer-events: none;
-    }
-  `
-      : ''}
 
   & + & {
     border-top: 1px solid rgb(128 128 128 / 0.2);
@@ -148,7 +129,6 @@ export const SettingRow = ({
   className,
 }: SettingRowProps) => {
   const anchor = useSettingAnchor(id)
-  const isModified = useIsAnchorModified(anchor)
   const Control = stacked ? StackedControl : RowControl
   return (
     <RowFrame
@@ -156,7 +136,6 @@ export const SettingRow = ({
       data-setting-anchor={anchor}
       $indent={indent}
       $stacked={stacked}
-      $modified={isModified}
       className={className}
     >
       <RowText>
@@ -205,15 +184,8 @@ export const SwitchRow = ({
   requiresRestart,
 }: SwitchRowProps) => {
   const anchor = useSettingAnchor(id)
-  const isModified = useIsAnchorModified(anchor)
   return (
-    <RowFrame
-      id={anchor}
-      data-setting-anchor={anchor}
-      $indent={indent}
-      $stacked
-      $modified={isModified}
-    >
+    <RowFrame id={anchor} data-setting-anchor={anchor} $indent={indent} $stacked>
       <RowText>
         <SwitchConfig
           configName={configName}

@@ -7,7 +7,7 @@ import { Card, Classes } from '@blueprintjs/core'
 import React, { forwardRef } from 'react'
 import { styled } from 'styled-components'
 
-import { useIsAnchorModified, useSettingAnchor } from './anchor-context'
+import { useSettingAnchor } from './anchor-context'
 
 interface SectionProps {
   id?: string
@@ -41,26 +41,8 @@ const HeaderTitle = styled(SectionTitle)`
   margin: 0;
 `
 
-const SectionBody = styled(Card)<{ $modified?: boolean }>`
-  position: relative;
+const SectionBody = styled(Card)`
   padding: 4px 16px;
-
-  ${({ $modified }) =>
-    $modified
-      ? `
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 8px;
-      bottom: 8px;
-      width: 2px;
-      border-radius: 1px;
-      background: rgb(45 114 210 / 0.75);
-      pointer-events: none;
-    }
-  `
-      : ''}
 
   /* every block in a card gets a setting row's vertical padding, so a card holding a search
      bar or a contributor list lines up with one holding rows */
@@ -124,7 +106,6 @@ const SectionFrame = styled.section`
 export const Section = forwardRef<HTMLElement, SectionProps>(
   ({ id, title, actions, children, className }, ref) => {
     const anchor = useSettingAnchor(id)
-    const isModified = useIsAnchorModified(anchor)
     return (
       <SectionFrame ref={ref} id={anchor} data-setting-anchor={anchor} className={className}>
         {actions ? (
@@ -135,9 +116,7 @@ export const Section = forwardRef<HTMLElement, SectionProps>(
         ) : (
           title && <SectionTitle>{title}</SectionTitle>
         )}
-        <SectionBody $modified={isModified} data-section-body="true">
-          {children}
-        </SectionBody>
+        <SectionBody data-section-body="true">{children}</SectionBody>
       </SectionFrame>
     )
   },

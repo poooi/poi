@@ -42,28 +42,24 @@ export const createGamingSchema = (): SettingsTabSchema => ({
         {
           id: GAMING_ENTRY.notifications,
           label: 'Enable notification',
-          compare: 'poi.notify.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.volume,
           label: 'Volume',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.volume',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyConstruction,
           label: 'Construction',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.construction.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyExpedition,
           label: 'Expedition',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.expedition.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyExpeditionValue,
@@ -73,21 +69,18 @@ export const createGamingSchema = (): SettingsTabSchema => ({
             if (!(c.poi?.notify?.expedition?.enabled ?? true)) return GAMING_ENTRY.notifyExpedition
             return undefined
           },
-          compare: 'poi.notify.expedition.value',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyRepair,
           label: 'Repair',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.repair.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyMorale,
           label: 'Morale',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.morale.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyMoraleValue,
@@ -97,14 +90,12 @@ export const createGamingSchema = (): SettingsTabSchema => ({
             if (!(c.poi?.notify?.morale?.enabled ?? true)) return GAMING_ENTRY.notifyMorale
             return undefined
           },
-          compare: 'poi.notify.morale.value',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyBattleEnd,
           label: 'Battleend',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.battleEnd.enabled',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyBattleEndBackground,
@@ -112,7 +103,6 @@ export const createGamingSchema = (): SettingsTabSchema => ({
           // Matches the existing control: depends only on battleEnd.enabled, not the master switch.
           blockedBy: (c) =>
             (c.poi?.notify?.battleEnd?.enabled ?? true) ? undefined : GAMING_ENTRY.notifyBattleEnd,
-          compare: 'poi.notify.battleEnd.onlyBackground',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyBattleEndMuted,
@@ -120,14 +110,12 @@ export const createGamingSchema = (): SettingsTabSchema => ({
           // Matches the existing control: depends only on battleEnd.enabled, not the master switch.
           blockedBy: (c) =>
             (c.poi?.notify?.battleEnd?.enabled ?? true) ? undefined : GAMING_ENTRY.notifyBattleEnd,
-          compare: 'poi.notify.battleEnd.onlyMuted',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.notifyOthers,
           label: 'Others',
           blockedBy: (c) =>
             (c.poi?.notify?.enabled ?? true) ? undefined : GAMING_ENTRY.notifications,
-          compare: 'poi.notify.others.enabled',
         } satisfies SettingsEntry,
       ],
     },
@@ -138,7 +126,6 @@ export const createGamingSchema = (): SettingsTabSchema => ({
         {
           id: GAMING_ENTRY.shipSlotCheck,
           label: 'setting:ship slots',
-          compare: 'poi.mapStartCheck.ship.enable',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.shipSlotThreshold,
@@ -147,12 +134,10 @@ export const createGamingSchema = (): SettingsTabSchema => ({
           aliases: ['setting:ship slots'],
           blockedBy: (c) =>
             c.poi?.mapStartCheck?.ship?.enable ? undefined : GAMING_ENTRY.shipSlotCheck,
-          compare: 'poi.mapStartCheck.ship.minFreeSlots',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.itemSlotCheck,
           label: 'setting:item slots',
-          compare: 'poi.mapStartCheck.item.enable',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.itemSlotThreshold,
@@ -161,29 +146,24 @@ export const createGamingSchema = (): SettingsTabSchema => ({
           aliases: ['setting:item slots'],
           blockedBy: (c) =>
             c.poi?.mapStartCheck?.item?.enable ? undefined : GAMING_ENTRY.itemSlotCheck,
-          compare: 'poi.mapStartCheck.item.minFreeSlots',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.eventSortieCheck,
           label: 'Display Event Ship Locking Notification',
-          compare: 'poi.eventSortieCheck.enable',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.expeditionResupplyCheck,
           label: 'Display Expedition Resupply Notification',
-          compare: 'poi.expeditionResupplyCheck.enable',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.unusedEquipmentCheck,
           label: 'Display Unused Equipment Slot Notification',
-          compare: 'poi.unusedEquipmentSlotCheck.enable',
         } satisfies SettingsEntry,
         {
           id: GAMING_ENTRY.unusedEquipmentIgnoreUnlocked,
           label: 'Ignore Unlocked Ships',
           blockedBy: (c) =>
             c.poi?.unusedEquipmentSlotCheck?.enable ? undefined : GAMING_ENTRY.unusedEquipmentCheck,
-          compare: 'poi.unusedEquipmentSlotCheck.ignoreUnlocked',
         } satisfies SettingsEntry,
       ],
     },

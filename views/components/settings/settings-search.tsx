@@ -1,15 +1,13 @@
-import { Button, Callout, Classes, Icon, InputGroup, Intent, Tag } from '@blueprintjs/core'
+import { Button, Classes, Icon, InputGroup, Intent } from '@blueprintjs/core'
 import React, { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
 import type { SettingsSearchHit } from './search'
 
-const ControlsRow = styled.div<{ $stacked: boolean }>`
+const ControlsRow = styled.div`
   display: flex;
-  flex-direction: ${({ $stacked }) => ($stacked ? 'column' : 'row')};
-  align-items: ${({ $stacked }) => ($stacked ? 'stretch' : 'center')};
-  gap: 6px;
+  align-items: center;
   min-width: 0;
 
   .poi-settings-search-input {
@@ -20,42 +18,6 @@ const ControlsRow = styled.div<{ $stacked: boolean }>`
   .poi-settings-search-input input[type='search'] {
     border-radius: 4px;
   }
-`
-
-const ModifiedToggle = styled(Button)<{ $stacked: boolean }>`
-  flex: none;
-  border-radius: 4px;
-  justify-content: ${({ $stacked }) => ($stacked ? 'flex-start' : 'center')};
-  white-space: nowrap;
-
-  .bp6-button-text {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    ${({ $stacked }) => ($stacked ? 'flex: 1;' : '')}
-  }
-`
-
-const CountTag = styled(Tag)<{ $pushEnd?: boolean; $hasCount?: boolean; $solid?: boolean }>`
-  margin-inline-start: ${({ $pushEnd }) => ($pushEnd ? 'auto' : '2px')};
-  min-width: 18px;
-  padding: 0 5px;
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-  opacity: ${({ $hasCount, $solid }) => ($hasCount || $solid ? 1 : 0.6)};
-  ${({ $hasCount, $solid }) =>
-    $solid
-      ? `
-    background: rgb(255 255 255 / 0.22);
-    color: inherit;
-  `
-      : $hasCount
-        ? `
-    background: rgb(45 114 210 / 0.2);
-    color: var(--bp-intent-primary-rest, #4c90f0);
-  `
-        : ''}
 `
 
 const ResultsContainer = styled.div`
@@ -78,15 +40,6 @@ const ResultsMeta = styled.div`
   min-height: 22px;
   padding: 0 4px 4px 8px;
   font-size: 11px;
-`
-
-const GroupHeading = styled.div.attrs({ className: Classes.TEXT_MUTED })<{ $first?: boolean }>`
-  padding: ${({ $first }) => ($first ? '2px 10px 4px' : '10px 10px 4px')};
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  opacity: 0.75;
 `
 
 const ResultChevron = styled(Icon)<{ $active: boolean }>`
@@ -175,14 +128,6 @@ const BlockerLine = styled.div`
   color: color-mix(in srgb, var(--bp-intent-warning-rest, #d9822b) 80%, currentcolor);
 `
 
-const ModifiedDot = styled.span`
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--bp-intent-primary-rest, #2d72d2);
-`
-
 const HighlightMark = styled.mark`
   padding: 0 1px;
   background: rgb(72 175 240 / 0.24);
@@ -197,12 +142,6 @@ const EmptyState = styled.div.attrs({ className: Classes.TEXT_MUTED })`
   gap: 8px;
   padding: 28px 12px;
   text-align: center;
-  font-size: 12px;
-`
-
-const NoticeCallout = styled(Callout)`
-  margin: 4px 0 6px;
-  border-radius: 6px;
   font-size: 12px;
 `
 
@@ -231,13 +170,7 @@ const highlightText = (text: string, query: string): React.ReactNode => {
 export interface SettingsSearchControlsProps {
   inputRef: React.MutableRefObject<HTMLInputElement | null>
   query: string
-  modifiedOnly: boolean
-  modifiedCount: number | null
-  baselineUnavailable: boolean
-  baselineRequested: boolean
-  stacked?: boolean
   onQueryChange: (value: string) => void
-  onToggleModifiedOnly: () => void
   onInputFocus?: () => void
   onInputClick?: () => void
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
@@ -247,27 +180,20 @@ export interface SettingsSearchControlsProps {
 export const SettingsSearchControls = ({
   inputRef,
   query,
-  modifiedOnly,
-  modifiedCount,
-  baselineUnavailable,
-  baselineRequested,
-  stacked = false,
   onQueryChange,
-  onToggleModifiedOnly,
   onInputFocus,
   onInputClick,
   onKeyDown,
   onClear,
 }: SettingsSearchControlsProps) => {
   const { t } = useTranslation('setting')
-  const showCount = baselineRequested && !baselineUnavailable && modifiedCount !== null
 
   const rightElement = query ? (
     <Button variant="minimal" icon="cross" aria-label={t('Clear search')} onClick={onClear} />
   ) : undefined
 
   return (
-    <ControlsRow $stacked={stacked}>
+    <ControlsRow>
       <InputGroup
         className="poi-settings-search-input"
         inputRef={(el) => {
@@ -284,29 +210,6 @@ export const SettingsSearchControls = ({
         onKeyDown={onKeyDown}
         rightElement={rightElement}
       />
-      <ModifiedToggle
-        $stacked={stacked}
-        icon="filter"
-        variant={modifiedOnly ? 'solid' : 'outlined'}
-        intent={modifiedOnly ? Intent.PRIMARY : Intent.NONE}
-        aria-pressed={modifiedOnly}
-        onClick={onToggleModifiedOnly}
-        className="poi-settings-modified-toggle"
-      >
-        <span>{t('Modified only')}</span>
-        {showCount && (
-          <CountTag
-            $pushEnd={stacked}
-            $hasCount={modifiedCount > 0}
-            $solid={modifiedOnly}
-            minimal
-            round
-            className="poi-settings-modified-count"
-          >
-            {modifiedCount}
-          </CountTag>
-        )}
-      </ModifiedToggle>
     </ControlsRow>
   )
 }
@@ -314,8 +217,6 @@ export const SettingsSearchControls = ({
 export interface SettingsSearchResultsProps {
   hits: readonly SettingsSearchHit[]
   query: string
-  modifiedOnly: boolean
-  baselineUnavailable: boolean
   selectedEntryId: string | null
   cursor: number
   keyboardActive: boolean
@@ -326,8 +227,6 @@ export interface SettingsSearchResultsProps {
 export const SettingsSearchResults = ({
   hits,
   query,
-  modifiedOnly,
-  baselineUnavailable,
   selectedEntryId,
   cursor,
   keyboardActive,
@@ -343,39 +242,17 @@ export const SettingsSearchResults = ({
     }
   }, [cursor, keyboardActive])
 
-  const hasQuery = query.trim() !== ''
-  const groupByTab = modifiedOnly && !hasQuery
-  const showUnavailable = baselineUnavailable && modifiedOnly
-  const showInlineClear = modifiedOnly && !hasQuery
-  const showAllDefaultState = modifiedOnly && !hasQuery && hits.length === 0
-
   return (
     <ResultsContainer className="poi-settings-search-results" role="listbox">
-      {baselineUnavailable && (
-        <NoticeCallout intent={Intent.WARNING} icon="warning-sign" compact>
-          {t('settings-search-baseline-unavailable')}
-        </NoticeCallout>
-      )}
-      {!showUnavailable && (
-        <ResultsMeta>
-          <span className={Classes.TEXT_MUTED}>
-            {t('settings-search-count', { count: hits.length })}
-          </span>
-          {showInlineClear && (
-            <Button variant="minimal" size="small" onClick={onClear}>
-              {t('Clear search')}
-            </Button>
-          )}
-        </ResultsMeta>
-      )}
-      {showUnavailable ? null : hits.length === 0 ? (
+      <ResultsMeta>
+        <span className={Classes.TEXT_MUTED}>
+          {t('settings-search-count', { count: hits.length })}
+        </span>
+      </ResultsMeta>
+      {hits.length === 0 ? (
         <EmptyState>
-          {showAllDefaultState ? (
-            <Icon icon="tick-circle" size={20} intent={Intent.SUCCESS} />
-          ) : (
-            <Icon icon="search" size={20} />
-          )}
-          <div>{modifiedOnly ? t('No modified settings') : t('No matching settings')}</div>
+          <Icon icon="search" size={20} />
+          <div>{t('No matching settings')}</div>
           <Button size="small" variant="minimal" intent={Intent.PRIMARY} onClick={onClear}>
             {t('Clear search')}
           </Button>
@@ -384,48 +261,32 @@ export const SettingsSearchResults = ({
         hits.map((hit, index) => {
           const isSelected = hit.id === selectedEntryId
           const isKbFocused = keyboardActive && index === cursor
-          const showGroup = groupByTab && (index === 0 || hits[index - 1].tabId !== hit.tabId)
           return (
-            <React.Fragment key={hit.id}>
-              {showGroup && <GroupHeading $first={index === 0}>{hit.tabTitle}</GroupHeading>}
-              <ResultItem
-                ref={isKbFocused ? activeRef : undefined}
-                type="button"
-                role="option"
-                aria-selected={keyboardActive ? isKbFocused : isSelected}
-                data-entry-id={hit.id}
-                $selected={isSelected}
-                $kbFocused={isKbFocused}
-                onClick={() => onSelect(hit, false)}
-              >
-                <ResultLine>
-                  <ResultLabel>{highlightText(hit.label, query)}</ResultLabel>
-                  {hit.qualifier && <QualifierTag>{hit.qualifier}</QualifierTag>}
-                  <ResultLineSpacer />
-                  {!modifiedOnly && hit.modified === true && (
-                    <ModifiedDot
-                      title={t('settings-search-modified-badge')}
-                      aria-label={t('settings-search-modified-badge')}
-                    />
-                  )}
-                  <ResultChevron
-                    icon="chevron-right"
-                    size={12}
-                    $active={isSelected || isKbFocused}
-                  />
-                </ResultLine>
-                <ResultPath>
-                  {!groupByTab && `${hit.tabTitle} › `}
-                  {hit.sectionTitle}
-                </ResultPath>
-                {hit.blockerLabel && (
-                  <BlockerLine>
-                    <Icon icon="lock" size={10} />
-                    <span>{t('settings-search-requires', { blocker: hit.blockerLabel })}</span>
-                  </BlockerLine>
-                )}
-              </ResultItem>
-            </React.Fragment>
+            <ResultItem
+              key={hit.id}
+              ref={isKbFocused ? activeRef : undefined}
+              type="button"
+              role="option"
+              aria-selected={keyboardActive ? isKbFocused : isSelected}
+              data-entry-id={hit.id}
+              $selected={isSelected}
+              $kbFocused={isKbFocused}
+              onClick={() => onSelect(hit, false)}
+            >
+              <ResultLine>
+                <ResultLabel>{highlightText(hit.label, query)}</ResultLabel>
+                {hit.qualifier && <QualifierTag>{hit.qualifier}</QualifierTag>}
+                <ResultLineSpacer />
+                <ResultChevron icon="chevron-right" size={12} $active={isSelected || isKbFocused} />
+              </ResultLine>
+              <ResultPath>{`${hit.tabTitle} › ${hit.sectionTitle}`}</ResultPath>
+              {hit.blockerLabel && (
+                <BlockerLine>
+                  <Icon icon="lock" size={10} />
+                  <span>{t('settings-search-requires', { blocker: hit.blockerLabel })}</span>
+                </BlockerLine>
+              )}
+            </ResultItem>
           )
         })
       )}

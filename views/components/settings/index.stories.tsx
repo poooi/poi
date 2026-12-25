@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import type { Config } from 'lib/config'
 
 import React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -7,9 +6,7 @@ import { styled } from 'styled-components'
 import i18next from 'views/env-parts/i18next'
 
 import { createPresetPortState } from '../../../.storybook/fixtures/presets'
-import { config as storyConfig } from '../../../.storybook/shims/config-instance'
 import { reactClass as SettingsComponent } from './index'
-import { buildRuntimeDefaultBaseline } from './search'
 
 const Frame = styled.div<{ $w: number; $h: number }>`
   width: ${({ $w }) => $w}px;
@@ -19,13 +16,6 @@ const Frame = styled.div<{ $w: number; $h: number }>`
   border-radius: 4px;
   overflow: hidden;
 `
-
-const defaultBaseline = (): Config =>
-  buildRuntimeDefaultBaseline(storyConfig.defaultConfigData, {
-    screenshotPath: 'screenshots',
-    cachePath: 'cache',
-    systemLanguage: navigator.language || 'en-US',
-  })
 
 const meta = {
   component: SettingsComponent,
@@ -83,7 +73,7 @@ export const NarrowSearchAndJump = {
   },
   render: () => (
     <Frame $w={360} $h={640}>
-      <SettingsComponent loadBaseline={defaultBaseline} />
+      <SettingsComponent />
     </Frame>
   ),
 } satisfies Story
@@ -120,61 +110,7 @@ export const WideMasterDetailAndBlocker = {
   },
   render: () => (
     <Frame $w={960} $h={480}>
-      <SettingsComponent loadBaseline={defaultBaseline} />
-    </Frame>
-  ),
-} satisfies Story
-
-export const ModifiedOnlyFilter = {
-  parameters: {
-    portState: createPresetPortState({
-      config: {
-        poi: {
-          layout: {
-            mode: 'vertical',
-            reverse: true,
-          },
-          tabarea: {
-            double: false,
-            vertical: true,
-          },
-          misc: {
-            language: 'ja-JP',
-          },
-        },
-        proxy: {
-          use: 'http',
-          http: {
-            port: 8080,
-          },
-        },
-      },
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const toggle = canvas.getByRole('button', {
-      name: new RegExp(i18next.t('setting:Modified only')),
-    })
-    await userEvent.click(toggle)
-
-    // Leftover tabarea.vertical under Single must NOT be counted as modified.
-    await waitFor(() => expect(canvas.getByRole('listbox')).toBeVisible())
-    expect(
-      canvas.queryByRole('option', { name: new RegExp(i18next.t('setting:Tab area')) }),
-    ).toBeNull()
-    expect(
-      canvas.getByRole('option', { name: new RegExp(i18next.t('setting:Game position')) }),
-    ).toBeVisible()
-    expect(
-      canvas.getByRole('option', {
-        name: new RegExp(i18next.t('setting:Proxy server port')),
-      }),
-    ).toBeVisible()
-  },
-  render: () => (
-    <Frame $w={960} $h={520}>
-      <SettingsComponent loadBaseline={defaultBaseline} />
+      <SettingsComponent />
     </Frame>
   ),
 } satisfies Story
@@ -199,41 +135,7 @@ export const TallWideMasterDetail = {
   },
   render: () => (
     <Frame $w={960} $h={720}>
-      <SettingsComponent loadBaseline={defaultBaseline} />
-    </Frame>
-  ),
-} satisfies Story
-
-export const BaselineUnavailable = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const toggle = canvas.getByRole('button', {
-      name: new RegExp(i18next.t('setting:Modified only')),
-    })
-    await userEvent.click(toggle)
-
-    await waitFor(() =>
-      expect(
-        canvas.getByText(i18next.t('setting:settings-search-baseline-unavailable')),
-      ).toBeVisible(),
-    )
-    expect(canvasElement.querySelector('.poi-settings-modified-count')).toBeNull()
-
-    // Toggle Modified only off before asserting text search remains usable.
-    await userEvent.click(toggle)
-    const searchInput = canvas.getByRole('searchbox', {
-      name: i18next.t('setting:Search settings'),
-    })
-    await userEvent.type(searchInput, 'proxy port')
-    expect(
-      await canvas.findAllByRole('option', {
-        name: new RegExp(i18next.t('setting:Proxy server port'), 'i'),
-      }),
-    ).toHaveLength(2)
-  },
-  render: () => (
-    <Frame $w={360} $h={640}>
-      <SettingsComponent loadBaseline={() => null} />
+      <SettingsComponent />
     </Frame>
   ),
 } satisfies Story

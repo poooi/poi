@@ -26,7 +26,6 @@ export const createPluginsSchema = (): SettingsTabSchema => ({
           id: PLUGIN_ENTRY.autoswitch,
           openPanel: 'plugin-options',
           label: 'Switch to Plugin Automatically',
-          compare: 'poi.autoswitch.enabled',
         } satisfies SettingsEntry,
         {
           id: PLUGIN_ENTRY.autoswitchMain,
@@ -34,19 +33,16 @@ export const createPluginsSchema = (): SettingsTabSchema => ({
           label: 'Enable autoswitch for main panel',
           blockedBy: (c) =>
             (c.poi?.autoswitch?.enabled ?? true) ? undefined : PLUGIN_ENTRY.autoswitch,
-          compare: 'poi.autoswitch.main',
         } satisfies SettingsEntry,
         {
           id: PLUGIN_ENTRY.autoUpdate,
           openPanel: 'plugin-options',
           label: 'Update plugins at startup',
-          compare: 'packageManager.enableAutoUpdate',
         } satisfies SettingsEntry,
         {
           id: PLUGIN_ENTRY.beta,
           openPanel: 'plugin-options',
           label: 'Try plugin beta version',
-          compare: 'packageManager.enableBetaPluginCheck',
         } satisfies SettingsEntry,
         {
           id: PLUGIN_ENTRY.npmMirror,
@@ -56,11 +52,6 @@ export const createPluginsSchema = (): SettingsTabSchema => ({
             taobao: 'Taobao (CN)',
             cnpm: 'cnpm (CN)',
             npm: 'npmjs (US)',
-          },
-          compare: (current, defaults) => {
-            const defMirror = defaults.packageManager?.mirrorName ?? 'npm'
-            const curMirror = current.packageManager?.mirrorName ?? defMirror
-            return curMirror !== defMirror
           },
         } satisfies SettingsEntry,
       ],

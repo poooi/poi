@@ -1,8 +1,6 @@
 import type { Config } from 'lib/config'
 import type { IconSet } from 'lib/icon-set'
 
-import { type ControlLayout, normalizeControlLayout } from 'views/components/info/control-layout'
-
 import type { SettingsEntry, SettingsTabSchema } from '../schema-types'
 
 export const DISPLAY_TAB_ID = 1
@@ -90,56 +88,12 @@ const toOptionRecord = (
 ): Record<string, string> =>
   Object.fromEntries(options.map((opt) => [String(opt.value), opt.label]))
 
-export const isDocked = (c: Config): boolean => !c.poi?.layout?.overlay && !c.poi?.layout?.isolate
-
-export const windowMode = (c: Config): WindowMode => {
-  if (c.poi?.layout?.isolate) return 'separate'
-  if (c.poi?.layout?.overlay) return 'overlay'
-  return 'docked'
-}
-
-export const gamePosition = (c: Config): GamePosition => {
-  const mode = c.poi?.layout?.mode ?? 'horizontal'
-  const reverse = Boolean(c.poi?.layout?.reverse)
-  if (mode === 'vertical') return reverse ? 'bottom' : 'top'
-  return reverse ? 'right' : 'left'
-}
-
-export const tabLayout = (c: Config): TabLayout => {
-  if (!c.poi?.tabarea?.double) return 'single'
-  return c.poi?.tabarea?.vertical ? 'stacked' : 'side-by-side'
-}
-
 export const isResolutionFixed = (c: Config): boolean => {
   const isolate = Boolean(c.poi?.layout?.isolate)
   const value = isolate
     ? c.poi?.webview?.windowUseFixedResolution
     : c.poi?.webview?.useFixedResolution
   return value ?? true
-}
-
-export const resolutionWidth = (c: Config): number => {
-  const isolate = Boolean(c.poi?.layout?.isolate)
-  const value = isolate ? c.poi?.webview?.windowWidth : c.poi?.webview?.width
-  return typeof value === 'number' && Number.isFinite(value) ? value : 1200
-}
-
-export const areControlLayoutsEqual = (a: ControlLayout, b: ControlLayout): boolean => {
-  if (a.order.length !== b.order.length) return false
-  if (a.hidden.length !== b.hidden.length) return false
-  for (let i = 0; i < a.order.length; i++) {
-    if (a.order[i] !== b.order[i]) return false
-  }
-  for (let i = 0; i < a.hidden.length; i++) {
-    if (a.hidden[i] !== b.hidden[i]) return false
-  }
-  const aKeys = Object.keys(a.alternate)
-  const bKeys = Object.keys(b.alternate)
-  if (aKeys.length !== bKeys.length) return false
-  for (const [key, value] of Object.entries(a.alternate)) {
-    if (Reflect.get(b.alternate, key) !== value) return false
-  }
-  return true
 }
 
 export const createDisplaySchema = (
@@ -161,15 +115,12 @@ export const createDisplaySchema = (
             id: DISPLAY_ENTRY.gamePosition,
             label: 'Game position',
             options: GAME_POSITION_OPTIONS,
-            compare: (current, defaults) =>
-              isDocked(current) && gamePosition(current) !== gamePosition(defaults),
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.windowMode,
             label: 'Window mode',
             description: 'Game page will be refreshed when switching to or from a separate window',
             options: WINDOW_MODE_OPTIONS,
-            compare: (current, defaults) => windowMode(current) !== windowMode(defaults),
           } satisfies SettingsEntry,
         ],
       },
@@ -184,22 +135,17 @@ export const createDisplaySchema = (
               light: 'Light',
               dark: 'Dark',
             },
-            compare: 'poi.appearance.theme',
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.background,
             label: 'Background',
             options: backgroundOptions,
-            compare: 'poi.appearance.vibrant',
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.customBackground,
             label: 'Custom background',
             blockedBy: (c) =>
               c.poi?.appearance?.vibrant === 2 ? undefined : DISPLAY_ENTRY.background,
-            compare: (current, defaults) =>
-              (current.poi?.appearance?.background ?? '') !==
-              (defaults.poi?.appearance?.background ?? ''),
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.customCss,
@@ -210,7 +156,6 @@ export const createDisplaySchema = (
           {
             id: DISPLAY_ENTRY.zoom,
             label: 'Zoom',
-            compare: 'poi.appearance.zoom',
           } satisfies SettingsEntry,
         ],
       },
@@ -222,24 +167,18 @@ export const createDisplaySchema = (
             id: DISPLAY_ENTRY.tabArea,
             label: 'Tab area',
             options: TAB_LAYOUT_OPTIONS,
-            compare: (current, defaults) => tabLayout(current) !== tabLayout(defaults),
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.smoothTransition,
             label: 'Enable Smooth Transition',
-            compare: 'poi.transition.enable',
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.fleetDetail,
             label: 'Display detailed fleet info in main panel',
-            compare: (current, defaults) =>
-              Boolean(current.poi?.appearance?.enableOverviewFleetDetail) !==
-              Boolean(defaults.poi?.appearance?.enableOverviewFleetDetail),
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.avatar,
             label: 'Show shipgirl avatar',
-            compare: 'poi.appearance.avatar',
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.avatarBackground,
@@ -247,7 +186,6 @@ export const createDisplaySchema = (
             options: avatarBackgroundOptions,
             blockedBy: (c) =>
               (c.poi?.appearance?.avatar ?? true) ? undefined : DISPLAY_ENTRY.avatar,
-            compare: 'poi.appearance.avatarType',
           } satisfies SettingsEntry,
         ],
       },
@@ -260,11 +198,6 @@ export const createDisplaySchema = (
             anchor: CONTROL_BAR_ANCHOR,
             label: 'Control bar',
             description: 'control-bar-drag-hint',
-            compare: (current, defaults) =>
-              !areControlLayoutsEqual(
-                normalizeControlLayout(current.poi?.control),
-                normalizeControlLayout(defaults.poi?.control),
-              ),
           } satisfies SettingsEntry,
         ],
       },
@@ -276,13 +209,11 @@ export const createDisplaySchema = (
             id: DISPLAY_ENTRY.equipmentIcons,
             label: 'Equipment icons',
             options: iconOptions,
-            compare: 'poi.appearance.equipmentIcons',
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.resourceIcons,
             label: 'Resource icons',
             options: iconOptions,
-            compare: 'poi.appearance.resourceIcons',
           } satisfies SettingsEntry,
         ],
       },
@@ -293,36 +224,12 @@ export const createDisplaySchema = (
           {
             id: DISPLAY_ENTRY.fixedResolution,
             label: 'Use fixed resolution for game area',
-            compare: (current, defaults) => {
-              const isolate = Boolean(current.poi?.layout?.isolate)
-              const curVal =
-                (isolate
-                  ? current.poi?.webview?.windowUseFixedResolution
-                  : current.poi?.webview?.useFixedResolution) ?? true
-              const defVal =
-                (isolate
-                  ? defaults.poi?.webview?.windowUseFixedResolution
-                  : defaults.poi?.webview?.useFixedResolution) ?? true
-              return curVal !== defVal
-            },
           } satisfies SettingsEntry,
           {
             id: DISPLAY_ENTRY.resolutionWidth,
             label: 'Game resolution',
             aliases: ['width', 'px'],
             blockedBy: (c) => (isResolutionFixed(c) ? undefined : DISPLAY_ENTRY.fixedResolution),
-            compare: (current, defaults) => {
-              const isolate = Boolean(current.poi?.layout?.isolate)
-              const curRaw = isolate
-                ? current.poi?.webview?.windowWidth
-                : current.poi?.webview?.width
-              const defRaw = isolate
-                ? defaults.poi?.webview?.windowWidth
-                : defaults.poi?.webview?.width
-              const curVal = typeof curRaw === 'number' && Number.isFinite(curRaw) ? curRaw : 1200
-              const defVal = typeof defRaw === 'number' && Number.isFinite(defRaw) ? defRaw : 1200
-              return curVal !== defVal
-            },
           } satisfies SettingsEntry,
         ],
       },

@@ -49,7 +49,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
             none: 'No proxy',
           },
           aliases: ['HTTP', 'SOCKS5', 'PAC'],
-          compare: 'proxy.use',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.httpHost,
@@ -57,7 +56,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'HTTP',
           aliases: ['HTTP'],
           blockedBy: (c) => (c.proxy?.use === 'http' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: 'proxy.http.host',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.httpPort,
@@ -65,7 +63,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'HTTP',
           aliases: ['HTTP'],
           blockedBy: (c) => (c.proxy?.use === 'http' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: 'proxy.http.port',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.httpRequirePassword,
@@ -73,7 +70,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'HTTP',
           aliases: ['HTTP'],
           blockedBy: (c) => (c.proxy?.use === 'http' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: 'proxy.http.requirePassword',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.httpUsername,
@@ -101,7 +97,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'SOCKS5',
           aliases: ['SOCKS5'],
           blockedBy: (c) => (c.proxy?.use === 'socks5' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: 'proxy.socks5.host',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.socks5Port,
@@ -109,15 +104,12 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'SOCKS5',
           aliases: ['SOCKS5'],
           blockedBy: (c) => (c.proxy?.use === 'socks5' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: 'proxy.socks5.port',
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.pacAddress,
           label: 'PAC address',
           aliases: ['PAC'],
           blockedBy: (c) => (c.proxy?.use === 'pac' ? undefined : NETWORK_ENTRY.proxyType),
-          compare: (current, defaults) =>
-            (current.proxy?.pacAddr ?? '') !== (defaults.proxy?.pacAddr ?? ''),
         } satisfies SettingsEntry,
       ],
     },
@@ -142,9 +134,6 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           label: 'Custom Certificate Authority',
           description: 'custom-certificate-authority-description',
           aliases: ['CA', 'PEM'],
-          compare: (current, defaults) =>
-            (current.poi?.network?.customCertificateAuthority ?? '') !==
-            (defaults.poi?.network?.customCertificateAuthority ?? ''),
         } satisfies SettingsEntry,
       ],
     },

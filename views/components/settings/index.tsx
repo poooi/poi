@@ -11,21 +11,14 @@ import { useFitDensity, useTabIndicatorSync } from 'views/components/etc/use-tab
 
 import { ABOUT_TAB_ID, ABOUT_TAB_TITLE } from './about/schema'
 import { ADVANCED_TAB_ID, ADVANCED_TAB_TITLE } from './advanced/schema'
-import { ModifiedAnchorsContext } from './components/anchor-context'
-import { loadDefaultConfigBaseline } from './defaults'
 import { DISPLAY_TAB_ID, DISPLAY_TAB_TITLE } from './display/schema'
 import { GAMING_TAB_ID, GAMING_TAB_TITLE } from './gaming/schema'
 import { GENERAL_TAB_ID, GENERAL_TAB_TITLE } from './main/schema'
 import { type SettingsBlockerNotice, requestPluginPanel, subscribeSettingsPage } from './navigation'
 import { NETWORK_TAB_ID, NETWORK_TAB_TITLE } from './network/schema'
 import { PLUGINS_TAB_ID, PLUGINS_TAB_TITLE } from './plugin/schema'
-import { getSettingsSchema, settingEntryAnchor } from './schema'
-import {
-  type SettingsSearchHit,
-  isEntryModified,
-  querySettings,
-  resolveEntryDestination,
-} from './search'
+import { getSettingsSchema } from './schema'
+import { type SettingsSearchHit, querySettings, resolveEntryDestination } from './search'
 import { SettingsSearchControls, SettingsSearchResults } from './settings-search'
 
 export { displayName, icon, name } from './metadata'
@@ -378,14 +371,7 @@ const useFrameLayout = (frameRef: React.RefObject<HTMLDivElement | null>) => {
   return layout
 }
 
-export interface SettingsComponentProps {
-  /** Injectable for tests/stories verifying baseline failure behavior. */
-  loadBaseline?: () => Config | null
-}
-
-const SettingsComponent = ({
-  loadBaseline = loadDefaultConfigBaseline,
-}: SettingsComponentProps) => {
+const SettingsComponent = () => {
   const { t, i18n } = useTranslation(['setting', 'others'])
   const currentConfig = useSelector((state: { config: Config }) => state.config)
   const [activeTab, setActiveTab] = useState(GENERAL_TAB_ID)
@@ -396,15 +382,10 @@ const SettingsComponent = ({
     () => new Set(loadedTabCache.keys()),
   )
   const [query, setQuery] = useState('')
-  const [modifiedOnly, setModifiedOnly] = useState(false)
   const [narrowResultsOpen, setNarrowResultsOpen] = useState(false)
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
   const [keyboardActive, setKeyboardActive] = useState(false)
-  const [baselineState, setBaselineState] = useState<{
-    loaded: boolean
-    defaults: Config | null
-  }>({ loaded: false, defaults: null })
   const [externalBlockerNotice, setExternalBlockerNotice] = useState<SettingsBlockerNotice | null>(
     null,
   )
@@ -417,13 +398,9 @@ const SettingsComponent = ({
   const highlightedElRef = useRef<HTMLElement | null>(null)
   const followUpTimerRef = useRef(0)
   const lastFollowUpTargetRef = useRef<string | null>(null)
-  const baselineRef = useRef<{ loaded: boolean; defaults: Config | null }>({
-    loaded: false,
-    defaults: null,
-  })
 
   const { wide, rail } = useFrameLayout(frameRef)
-  const isFiltering = query.trim() !== '' || modifiedOnly
+  const isFiltering = query.trim() !== ''
   const masterDetail = wide && isFiltering
   const showTopResultsSplit = !rail && masterDetail
   const hideTabList = rail || masterDetail
@@ -454,13 +431,6 @@ const SettingsComponent = ({
     })
   }, [activeTab, loadedTabs])
 
-  const ensureBaseline = useCallback(() => {
-    if (baselineRef.current.loaded && baselineRef.current.defaults !== null) return
-    const next = { loaded: true, defaults: loadBaseline() }
-    baselineRef.current = next
-    setBaselineState(next)
-  }, [loadBaseline])
-
   const translate = useCallback(
     (key: string, options?: { context?: string }): string =>
       options?.context ? t(key, { context: options.context }) : t(key),
@@ -472,30 +442,11 @@ const SettingsComponent = ({
       querySettings({
         tabs: schema,
         query,
-        modifiedOnly,
         current: currentConfig,
-        defaults: baselineState.loaded ? baselineState.defaults : null,
         translate,
       }),
-    [schema, query, modifiedOnly, currentConfig, baselineState, translate],
+    [schema, query, currentConfig, translate],
   )
-
-  const modifiedAnchors = useMemo<ReadonlySet<string>>(() => {
-    if (!baselineState.loaded || searchResult.baselineUnavailable) {
-      return new Set<string>()
-    }
-    const anchors = new Set<string>()
-    for (const tab of schema) {
-      for (const section of tab.sections) {
-        for (const entry of section.entries) {
-          if (isEntryModified(entry, currentConfig, baselineState.defaults) === true) {
-            anchors.add(settingEntryAnchor(entry.id, entry.anchor))
-          }
-        }
-      }
-    }
-    return anchors
-  }, [schema, currentConfig, baselineState, searchResult.baselineUnavailable])
 
   const activeBlockerNotice = useMemo<SettingsBlockerNotice | null>(() => {
     const requestedId = pendingFollowUpId ?? externalBlockerNotice?.requestedId
@@ -616,34 +567,15 @@ const SettingsComponent = ({
   }, [clearHighlight, focusAnchor, selectTab])
 
   const handleQueryChange = (value: string) => {
-    if (value.trim() !== '') {
-      ensureBaseline()
-      setNarrowResultsOpen(true)
-    } else if (!modifiedOnly) {
-      setNarrowResultsOpen(false)
-    }
+    setNarrowResultsOpen(value.trim() !== '')
     setQuery(value)
     setCursor(0)
     setKeyboardActive(false)
   }
 
-  const handleToggleModifiedOnly = () => {
-    ensureBaseline()
-    const next = !modifiedOnly
-    setModifiedOnly(next)
-    setCursor(0)
-    setKeyboardActive(false)
-    if (next || query.trim() !== '') {
-      setNarrowResultsOpen(true)
-    } else {
-      setNarrowResultsOpen(false)
-    }
-  }
-
   const handleClearSearch = () => {
     clearHighlight()
     setQuery('')
-    setModifiedOnly(false)
     setNarrowResultsOpen(false)
     setSelectedEntryId(null)
     setCursor(0)
@@ -747,12 +679,7 @@ const SettingsComponent = ({
   const searchControlsProps = {
     inputRef: searchInputRef,
     query,
-    modifiedOnly,
-    modifiedCount: searchResult.modifiedCount,
-    baselineUnavailable: baselineState.loaded && searchResult.baselineUnavailable,
-    baselineRequested: baselineState.loaded,
     onQueryChange: handleQueryChange,
-    onToggleModifiedOnly: handleToggleModifiedOnly,
     onInputFocus: reopenNarrowResults,
     onInputClick: reopenNarrowResults,
     onKeyDown: handleSearchKeyDown,
@@ -763,8 +690,6 @@ const SettingsComponent = ({
     <SettingsSearchResults
       hits={searchResult.hits}
       query={query}
-      modifiedOnly={modifiedOnly}
-      baselineUnavailable={baselineState.loaded && searchResult.baselineUnavailable}
       selectedEntryId={selectedEntryId}
       cursor={clampedCursor}
       keyboardActive={keyboardActive}
@@ -774,117 +699,105 @@ const SettingsComponent = ({
   )
 
   const returnCounter =
-    baselineState.loaded && searchResult.baselineUnavailable && modifiedOnly
-      ? ''
-      : selectedIndex >= 0
-        ? ` (${selectedIndex + 1}/${searchResult.hits.length})`
-        : ` (${t('settings-search-count', { count: searchResult.hits.length })})`
+    selectedIndex >= 0
+      ? ` (${selectedIndex + 1}/${searchResult.hits.length})`
+      : ` (${t('settings-search-count', { count: searchResult.hits.length })})`
 
   const contentPane = (
-    <ModifiedAnchorsContext.Provider value={modifiedAnchors}>
-      <ContentPane>
-        {showReturnStrip && (
-          <ReturnStrip className="poi-settings-return-strip">
-            <Button
-              size="small"
-              variant="minimal"
-              icon="arrow-left"
-              onClick={() => setNarrowResultsOpen(true)}
-            >
-              {t('Back to results')}
-              {returnCounter && <span className={Classes.TEXT_MUTED}>{returnCounter}</span>}
-            </Button>
-            {searchResult.hits.length >= 2 ? (
-              <StepperGroup>
-                <Button
-                  size="small"
-                  variant="minimal"
-                  icon="chevron-left"
-                  aria-label={t('Previous result')}
-                  onClick={() => handleStepHit(-1)}
-                />
-                <Button
-                  size="small"
-                  variant="minimal"
-                  icon="chevron-right"
-                  aria-label={t('Next result')}
-                  onClick={() => handleStepHit(1)}
-                />
-              </StepperGroup>
-            ) : modifiedOnly && query.trim() === '' ? (
+    <ContentPane>
+      {showReturnStrip && (
+        <ReturnStrip className="poi-settings-return-strip">
+          <Button
+            size="small"
+            variant="minimal"
+            icon="arrow-left"
+            onClick={() => setNarrowResultsOpen(true)}
+          >
+            {t('Back to results')}
+            <span className={Classes.TEXT_MUTED}>{returnCounter}</span>
+          </Button>
+          {searchResult.hits.length >= 2 && (
+            <StepperGroup>
               <Button
                 size="small"
                 variant="minimal"
-                icon="cross"
-                aria-label={t('Clear search')}
-                onClick={handleClearSearch}
+                icon="chevron-left"
+                aria-label={t('Previous result')}
+                onClick={() => handleStepHit(-1)}
               />
-            ) : null}
-          </ReturnStrip>
-        )}
+              <Button
+                size="small"
+                variant="minimal"
+                icon="chevron-right"
+                aria-label={t('Next result')}
+                onClick={() => handleStepHit(1)}
+              />
+            </StepperGroup>
+          )}
+        </ReturnStrip>
+      )}
 
-        {showNarrowResults && <NarrowResultsPane>{resultsElement}</NarrowResultsPane>}
+      {showNarrowResults && <NarrowResultsPane>{resultsElement}</NarrowResultsPane>}
 
-        {!showNarrowResults && activeBlockerNotice && (
-          <BlockerBanner role="status" $inset={hideTabList} className="poi-settings-blocker-banner">
-            <Icon icon="info-sign" size={14} intent={Intent.PRIMARY} />
-            <span className="poi-blocker-banner-text">
-              {t('settings-search-blocker-banner', {
-                setting: activeBlockerNotice.requestedLabel,
-                blocker: activeBlockerNotice.blockerLabel,
-              })}
-            </span>
-            <Button
-              variant="minimal"
-              size="small"
-              icon="cross"
-              aria-label={t('others:Close')}
-              onClick={() => {
-                setExternalBlockerNotice(null)
-                setPendingFollowUpId(null)
-                lastFollowUpTargetRef.current = null
-              }}
-            />
-          </BlockerBanner>
-        )}
-
-        <TabsMount $hidden={showNarrowResults} $hideList={hideTabList}>
-          <SettingsTabs
-            ref={tabsRef}
-            selectedTabId={activeTab}
-            id="settings-view-tabs"
-            className="settings-view-tabs"
-            onChange={(id) => selectTab(Number(id), true)}
-          >
-            {map(TABS, (tab) => {
-              const Component = loadedTabs.has(tab.id) ? loadedTabCache.get(tab.id) : undefined
-              // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
-              const label = t(tab.title, { context: 'tab' })
-              return (
-                <Tab
-                  key={tab.id}
-                  id={tab.id}
-                  aria-label={label}
-                  icon={
-                    <Tooltip
-                      disabled={density !== 'icon'}
-                      position={Position.BOTTOM}
-                      content={label}
-                      hoverOpenDelay={200}
-                    >
-                      <FontAwesome name={tab.icon} />
-                    </Tooltip>
-                  }
-                  title={<span className="poi-settings-tab-label">{label}</span>}
-                  className="poi-settings-tab"
-                  panel={Component ? <Component /> : undefined}
-                />
-              )
+      {!showNarrowResults && activeBlockerNotice && (
+        <BlockerBanner role="status" $inset={hideTabList} className="poi-settings-blocker-banner">
+          <Icon icon="info-sign" size={14} intent={Intent.PRIMARY} />
+          <span className="poi-blocker-banner-text">
+            {t('settings-search-blocker-banner', {
+              setting: activeBlockerNotice.requestedLabel,
+              blocker: activeBlockerNotice.blockerLabel,
             })}
-          </SettingsTabs>
-        </TabsMount>
-      </ContentPane>
-    </ModifiedAnchorsContext.Provider>
+          </span>
+          <Button
+            variant="minimal"
+            size="small"
+            icon="cross"
+            aria-label={t('others:Close')}
+            onClick={() => {
+              setExternalBlockerNotice(null)
+              setPendingFollowUpId(null)
+              lastFollowUpTargetRef.current = null
+            }}
+          />
+        </BlockerBanner>
+      )}
+
+      <TabsMount $hidden={showNarrowResults} $hideList={hideTabList}>
+        <SettingsTabs
+          ref={tabsRef}
+          selectedTabId={activeTab}
+          id="settings-view-tabs"
+          className="settings-view-tabs"
+          onChange={(id) => selectTab(Number(id), true)}
+        >
+          {map(TABS, (tab) => {
+            const Component = loadedTabs.has(tab.id) ? loadedTabCache.get(tab.id) : undefined
+            // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
+            const label = t(tab.title, { context: 'tab' })
+            return (
+              <Tab
+                key={tab.id}
+                id={tab.id}
+                aria-label={label}
+                icon={
+                  <Tooltip
+                    disabled={density !== 'icon'}
+                    position={Position.BOTTOM}
+                    content={label}
+                    hoverOpenDelay={200}
+                  >
+                    <FontAwesome name={tab.icon} />
+                  </Tooltip>
+                }
+                title={<span className="poi-settings-tab-label">{label}</span>}
+                className="poi-settings-tab"
+                panel={Component ? <Component /> : undefined}
+              />
+            )
+          })}
+        </SettingsTabs>
+      </TabsMount>
+    </ContentPane>
   )
 
   return (
@@ -897,7 +810,7 @@ const SettingsComponent = ({
       <BodySplit>
         {rail ? (
           <Sidebar $wide={masterDetail}>
-            <SettingsSearchControls {...searchControlsProps} stacked />
+            <SettingsSearchControls {...searchControlsProps} />
             <SidebarDividerArea>
               {masterDetail ? (
                 resultsElement

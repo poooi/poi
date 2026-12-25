@@ -21,7 +21,7 @@ vi.mock('cson', () => {
   const stringify = vi.fn((value: unknown) => JSON.stringify(value))
   return { parseCSONFile, stringify, default: { parseCSONFile, stringify } }
 })
-vi.mock('../default-config.ts', () => ({ default: { foo: 'bar', nested: { flag: false } } }))
+vi.mock('../default-config.ts', () => ({ default: { foo: 'bar' } }))
 
 import CSON from 'cson'
 import fs from 'fs-extra'
@@ -56,25 +56,7 @@ describe('config', () => {
   it('initially, should be filled with default value', async () => {
     const { config } = await loadConfig()
     expect(vi.mocked(CSON.parseCSONFile)).toHaveBeenCalledTimes(1)
-    expect(config.get('')).toEqual({ foo: 'bar', nested: { flag: false } })
-  })
-
-  it('keeps defaultConfigData isolated from writes on a fresh config', async () => {
-    vi.mocked(fs.accessSync).mockImplementationOnce(() => {
-      throw new Error('ENOENT')
-    })
-    const { config, loose } = await loadConfig()
-    loose.set('nested.flag', true)
-    expect(loose.get('nested.flag')).toBe(true)
-    expect(config.getDefault('')).toEqual({ foo: 'bar', nested: { flag: false } })
-  })
-
-  it('keeps defaultConfigData isolated from writes under missing subtrees', async () => {
-    vi.mocked(CSON.parseCSONFile).mockReturnValueOnce({ foo: 'custom' })
-    const { config, loose } = await loadConfig()
-    loose.set('nested.flag', true)
-    expect(loose.get('nested.flag')).toBe(true)
-    expect(config.getDefault('')).toEqual({ foo: 'bar', nested: { flag: false } })
+    expect(config.get('')).toEqual({ foo: 'bar' })
   })
 
   it('should set and get values', async () => {
@@ -104,7 +86,7 @@ describe('config', () => {
     const [tmpPath, data] = vi.mocked(fs.writeFile).mock.calls[0]
     expect(isTmpPath(tmpPath)).toBe(true)
     expect(String(tmpPath).includes(global.EXROOT)).toBe(true)
-    expect(JSON.parse(String(data))).toEqual({ foo: 'bar', nested: { flag: false }, a: 1, b: 2 })
+    expect(JSON.parse(String(data))).toEqual({ foo: 'bar', a: 1, b: 2 })
     expect(fs.renameSync).toHaveBeenCalledWith(tmpPath, expect.stringMatching(/config\.cson$/))
     expect(config.hasPendingSave()).toBe(false)
   })
@@ -136,7 +118,7 @@ describe('config', () => {
     expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
     const [tmpPath, data] = vi.mocked(fs.writeFileSync).mock.calls[0]
     expect(isTmpPath(tmpPath)).toBe(true)
-    expect(JSON.parse(String(data))).toEqual({ foo: 'bar', nested: { flag: false }, a: 1 })
+    expect(JSON.parse(String(data))).toEqual({ foo: 'bar', a: 1 })
     expect(fs.renameSync).toHaveBeenCalledWith(tmpPath, expect.stringMatching(/config\.cson$/))
     expect(config.hasPendingSave()).toBe(false)
 
@@ -181,7 +163,6 @@ describe('config', () => {
     expect(fs.removeSync).toHaveBeenCalledWith(asyncTmpPath)
     expect(JSON.parse(String(vi.mocked(fs.writeFileSync).mock.calls[0][1]))).toEqual({
       foo: 'bar',
-      nested: { flag: false },
       a: 2,
     })
   })
@@ -196,7 +177,7 @@ describe('config', () => {
 
     const direct = vi.mocked(fs.writeFileSync).mock.calls.find(([file]) => isConfigPath(file))
     expect(direct).toBeDefined()
-    expect(JSON.parse(String(direct?.[1]))).toEqual({ foo: 'bar', nested: { flag: false }, a: 1 })
+    expect(JSON.parse(String(direct?.[1]))).toEqual({ foo: 'bar', a: 1 })
     expect(config.hasPendingSave()).toBe(false)
   })
 
@@ -231,7 +212,6 @@ describe('config save failures', () => {
     expect(fs.writeFile).toHaveBeenCalledTimes(1)
     expect(JSON.parse(String(vi.mocked(fs.writeFile).mock.calls[0][1]))).toEqual({
       foo: 'bar',
-      nested: { flag: false },
       a: 1,
       b: 2,
     })
@@ -265,7 +245,6 @@ describe('config save failures', () => {
     expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
     expect(JSON.parse(String(vi.mocked(fs.writeFileSync).mock.calls[0][1]))).toEqual({
       foo: 'bar',
-      nested: { flag: false },
       a: 1,
     })
 
