@@ -1,6 +1,6 @@
 import { Position, Tabs, Tab, Tooltip } from '@blueprintjs/core'
 import { map } from 'lodash'
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import FontAwesome from 'react-fontawesome'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
@@ -61,6 +61,18 @@ const TABS: Array<{
     load: () => require('./about').About,
   },
 ]
+
+const loadedTabCache = new Map<number, React.ComponentType>()
+
+const loadTabComponent = (id: number): React.ComponentType | undefined => {
+  const cached = loadedTabCache.get(id)
+  if (cached) return cached
+  const tab = TABS.find((item) => item.id === id)
+  if (!tab) return undefined
+  const loaded = tab.load()
+  loadedTabCache.set(id, loaded)
+  return loaded
+}
 
 /**
  * How much of each tab the strip can show. Labels vary a lot by language (Japanese ones are
@@ -194,9 +206,12 @@ const useSideRail = (frameRef: React.RefObject<HTMLDivElement | null>) => {
 const SettingsComponent = () => {
   const { t, i18n } = useTranslation(['setting'])
   const [activeTab, setActiveTab] = useState(0)
-  // Subpages are loaded on first visit. `require` is cached by Node, so a tab
-  // loaded once keeps its component (and state) when the user switches back.
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
+  // Subpages are loaded on first visit outside React render (styled-components'
+  // dev check calls React.useState() when module-level styled.* definitions run).
+  // Loaded tabs stay in `loadedTabs` forever so switching back keeps their state.
+  const [loadedTabs, setLoadedTabs] = useState<ReadonlySet<number>>(
+    () => new Set(loadedTabCache.keys()),
+  )
   const frameRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<Tabs | null>(null)
   const rail = useSideRail(frameRef)
@@ -204,22 +219,21 @@ const SettingsComponent = () => {
   const density = useFitDensity(frameRef, '.bp6-tab-list', DENSITIES, i18n.language, !rail)
   useTabIndicatorSync(tabsRef, frameRef, `${i18n.language}:${rail}`)
 
-  const panels = useMemo(() => {
-    const loaded = new Map<number, React.ComponentType>()
-    for (const tab of TABS) {
-      if (visited.has(tab.id)) loaded.set(tab.id, tab.load())
-    }
-    return loaded
-  }, [visited])
+  useLayoutEffect(() => {
+    if (loadedTabs.has(activeTab)) return
+    const loaded = loadTabComponent(activeTab)
+    if (!loaded) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoadedTabs((prev) => {
+      if (prev.has(activeTab)) return prev
+      const next = new Set(prev)
+      next.add(activeTab)
+      return next
+    })
+  }, [activeTab, loadedTabs])
 
   const selectTab = (id: number) => {
     setActiveTab(id)
-    setVisited((prev) => {
-      if (prev.has(id)) return prev
-      const next = new Set(prev)
-      next.add(id)
-      return next
-    })
   }
 
   // another part of the window (e.g. the control bar's menu) asked for a page
@@ -260,7 +274,7 @@ const SettingsComponent = () => {
         onChange={(id) => selectTab(Number(id))}
       >
         {map(TABS, (tab) => {
-          const Component = panels.get(tab.id)
+          const Component = loadedTabs.has(tab.id) ? loadedTabCache.get(tab.id) : undefined
           // `_tab` context: a locale may give a shorter tab label (falls back to the plain key)
           const label = t(tab.title, { context: 'tab' })
           return (
