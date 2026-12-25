@@ -110,18 +110,18 @@ const ANCHOR_WAIT_MS = 3000
 const ANCHOR_POLL_MS = 50
 const HIGHLIGHT_MS = 2000
 
-const ShellFrame = styled.div<{ $split: boolean }>`
+const ShellFrame = styled.div`
   display: flex;
-  flex-direction: ${({ $split }) => ($split ? 'row' : 'column')};
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   min-width: 0;
 `
 
-const TopSearchArea = styled.div`
+const TopSearchArea = styled.div<{ $bordered: boolean }>`
   flex: none;
-  padding: 8px 8px 6px;
-  border-bottom: 1px solid rgb(128 128 128 / 0.18);
+  padding: 6px 0 8px;
+  ${({ $bordered }) => ($bordered ? 'border-bottom: 1px solid rgb(128 128 128 / 0.18);' : '')}
 `
 
 const Sidebar = styled.aside<{ $wide: boolean }>`
@@ -206,7 +206,7 @@ const ResultsColumn = styled.aside`
   flex: none;
   width: 272px;
   min-height: 0;
-  padding: 6px 8px;
+  padding: 6px 8px 6px 0;
   border-right: 1px solid rgb(128 128 128 / 0.2);
 `
 
@@ -286,7 +286,7 @@ const TabsMount = styled.div<{ $hidden: boolean; $hideList: boolean }>`
       display: none;
     }
     .bp6-tab-panel {
-      padding: 6px 12px 12px 14px;
+      padding: 0 0 12px 12px;
     }
   `
       : ''}
@@ -860,9 +860,14 @@ const SettingsComponent = ({
   )
 
   return (
-    <ShellFrame ref={frameRef} $split={rail} onKeyDown={handleFrameKeyDown}>
-      {rail ? (
-        <>
+    <ShellFrame ref={frameRef} onKeyDown={handleFrameKeyDown}>
+      {!rail && (
+        <TopSearchArea $bordered={showTopResultsSplit || showNarrowResults || showReturnStrip}>
+          <SettingsSearchControls {...searchControlsProps} />
+        </TopSearchArea>
+      )}
+      <BodySplit>
+        {rail ? (
           <Sidebar $wide={masterDetail}>
             <SettingsSearchControls {...searchControlsProps} stacked />
             <SidebarDividerArea>
@@ -889,19 +894,11 @@ const SettingsComponent = ({
               )}
             </SidebarDividerArea>
           </Sidebar>
-          {contentPane}
-        </>
-      ) : (
-        <>
-          <TopSearchArea>
-            <SettingsSearchControls {...searchControlsProps} />
-          </TopSearchArea>
-          <BodySplit>
-            {showTopResultsSplit && <ResultsColumn>{resultsElement}</ResultsColumn>}
-            {contentPane}
-          </BodySplit>
-        </>
-      )}
+        ) : showTopResultsSplit ? (
+          <ResultsColumn>{resultsElement}</ResultsColumn>
+        ) : null}
+        {contentPane}
+      </BodySplit>
     </ShellFrame>
   )
 }

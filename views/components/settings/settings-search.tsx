@@ -1,5 +1,5 @@
 import { Button, Callout, Classes, Icon, InputGroup, Intent, Tag } from '@blueprintjs/core'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 
@@ -18,15 +18,13 @@ const ControlsRow = styled.div<{ $stacked: boolean }>`
   }
 
   .poi-settings-search-input input[type='search'] {
-    height: 28px;
-    border-radius: 5px;
+    border-radius: 4px;
   }
 `
 
 const ModifiedToggle = styled(Button)<{ $stacked: boolean }>`
   flex: none;
-  min-height: 28px;
-  border-radius: 5px;
+  border-radius: 4px;
   justify-content: ${({ $stacked }) => ($stacked ? 'flex-start' : 'center')};
   white-space: nowrap;
 
@@ -47,12 +45,17 @@ const CountTag = styled(Tag)<{ $pushEnd?: boolean; $hasCount?: boolean; $solid?:
   text-align: center;
   opacity: ${({ $hasCount, $solid }) => ($hasCount || $solid ? 1 : 0.6)};
   ${({ $hasCount, $solid }) =>
-    $hasCount && !$solid
+    $solid
       ? `
+    background: rgb(255 255 255 / 0.22);
+    color: inherit;
+  `
+      : $hasCount
+        ? `
     background: rgb(45 114 210 / 0.2);
     color: var(--bp-intent-primary-rest, #4c90f0);
   `
-      : ''}
+        : ''}
 `
 
 const ResultsContainer = styled.div`
@@ -84,23 +87,6 @@ const GroupHeading = styled.div.attrs({ className: Classes.TEXT_MUTED })<{ $firs
   letter-spacing: 0.05em;
   text-transform: uppercase;
   opacity: 0.75;
-`
-
-const KbdHint = styled.kbd`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-inline-end: 6px;
-  padding: 0 5px;
-  height: 18px;
-  border: 1px solid rgb(128 128 128 / 0.3);
-  border-radius: 3px;
-  font-family: inherit;
-  font-size: 11px;
-  line-height: 1;
-  color: inherit;
-  opacity: 0.6;
-  pointer-events: none;
 `
 
 const ResultChevron = styled(Icon)<{ $active: boolean }>`
@@ -272,23 +258,11 @@ export const SettingsSearchControls = ({
   onClear,
 }: SettingsSearchControlsProps) => {
   const { t } = useTranslation('setting')
-  const [focused, setFocused] = useState(false)
   const showCount = baselineRequested && !baselineUnavailable && modifiedCount !== null
 
-  let rightElement: React.JSX.Element | undefined
-  if (query) {
-    rightElement = (
-      <Button
-        variant="minimal"
-        size="small"
-        icon="cross"
-        aria-label={t('Clear search')}
-        onClick={onClear}
-      />
-    )
-  } else if (!focused) {
-    rightElement = <KbdHint aria-hidden="true">/</KbdHint>
-  }
+  const rightElement = query ? (
+    <Button variant="minimal" icon="cross" aria-label={t('Clear search')} onClick={onClear} />
+  ) : undefined
 
   return (
     <ControlsRow $stacked={stacked}>
@@ -298,23 +272,17 @@ export const SettingsSearchControls = ({
           inputRef.current = el
         }}
         type="search"
-        size="small"
         leftIcon="search"
         value={query}
         placeholder={t('Search settings')}
         aria-label={t('Search settings')}
         onChange={(e) => onQueryChange(e.currentTarget.value)}
-        onFocus={() => {
-          setFocused(true)
-          onInputFocus?.()
-        }}
-        onBlur={() => setFocused(false)}
+        onFocus={onInputFocus}
         onKeyDown={onKeyDown}
         rightElement={rightElement}
       />
       <ModifiedToggle
         $stacked={stacked}
-        size="small"
         icon="filter"
         variant={modifiedOnly ? 'solid' : 'outlined'}
         intent={modifiedOnly ? Intent.PRIMARY : Intent.NONE}

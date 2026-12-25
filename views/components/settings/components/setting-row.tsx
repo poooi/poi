@@ -20,6 +20,7 @@ interface RowFrameProps {
 }
 
 const RowFrame = styled.div<RowFrameProps>`
+  position: relative;
   display: grid;
   grid-template-columns: ${({ $stacked }) => ($stacked ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto')};
   align-items: center;
@@ -28,7 +29,23 @@ const RowFrame = styled.div<RowFrameProps>`
   margin-inline: -8px;
   min-height: 30px;
   border-radius: 5px;
-  box-shadow: ${({ $modified }) => ($modified ? 'inset 2px 0 0 rgb(45 114 210 / 0.65)' : 'none')};
+
+  ${({ $modified }) =>
+    $modified
+      ? `
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      border-radius: 1px;
+      background: rgb(45 114 210 / 0.75);
+      pointer-events: none;
+    }
+  `
+      : ''}
 
   & + & {
     border-top: 1px solid rgb(128 128 128 / 0.2);
