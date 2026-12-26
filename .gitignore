@@ -41,6 +41,8 @@ node_modules
 build/download
 app_compiled/
 dist/
+.electron-symbols/
+sentry.properties
 
 # Storybook
 storybook-static/
