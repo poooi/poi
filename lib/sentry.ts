@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/electron'
-import { isString, get, each, takeRight, split } from 'lodash'
-import path from 'path'
+import { isString } from 'lodash'
+
+import { scrubBreadcrumb, scrubEvent } from './sentry-scrubber'
 
 interface InitOptions {
   build: string
@@ -8,48 +9,15 @@ interface InitOptions {
 }
 
 export const init = ({ build, paths }: InitOptions) => {
-  const fromatRelative = (url: string) => {
-    if (url.startsWith('app://')) {
-      return url
-    }
-
-    let result = url
-    each(paths, (parent) => {
-      if (url.startsWith(parent)) {
-        const relative = path.relative(parent, url)
-        if (!relative.startsWith('..')) {
-          result = relative
-          return false // this terminates `each`
-        }
-      }
-    })
-    if (path.isAbsolute(result)) {
-      return takeRight(split(result, path.sep), 3).join(path.sep)
-    }
-    return result
-  }
-
   Sentry.init({
     dsn: 'https://5e47d6b6bdb5f3b9979a59d9f01c5fca@o171991.ingest.us.sentry.io/1250935',
+    sendDefaultPii: false,
     ignoreErrors: ['React is running in production mode', ':17027'],
     beforeSend(event) {
-      each(get(event, 'exception.values'), (value) => {
-        each(get(value, 'stacktrace.frames'), (frame) => {
-          if (frame.filename) {
-            frame.filename = fromatRelative(frame.filename)
-          }
-        })
-      })
-
-      // console.log(util.inspect(event, { depth: null }))
-      return event
+      return scrubEvent(event, paths)
     },
     beforeBreadcrumb(breadcrumb) {
-      if (breadcrumb.category === 'console') {
-        return null
-      }
-
-      return breadcrumb
+      return scrubBreadcrumb(breadcrumb, paths)
     },
   })
 
