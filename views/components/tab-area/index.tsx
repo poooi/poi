@@ -406,7 +406,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
         require('electron').ipcRenderer.removeListener('touchbartab', onTouchbarTab)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -430,7 +430,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
     for (const pluginId in pinConfig) {
       if (!openedWindow[pluginId]) {
         const plugin = plugins.find((p) => p.id === pluginId)
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+        // eslint-disable-next-line react-hooks-js/set-state-in-effect
         if (plugin) openWindow(plugin)
       }
     }
@@ -487,7 +487,7 @@ const ControlledTabAreaFC = (): React.ReactElement => {
     >
       <ResizableArea
         ref={resizableAreaRef}
-        // eslint-disable-next-line react-hooks/refs
+        // eslint-disable-next-line react-hooks-js/refs
         parentContainer={resizeContainerRef.current ?? undefined}
         {...resizableAreaProps}
       >

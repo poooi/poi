@@ -1,10 +1,11 @@
-const lintScripts = ['eslint --fix']
-const lintViews = [...lintScripts, 'stylelint']
+const lintScripts = [
+  'oxlint --fix --no-error-on-unmatched-pattern',
+  'oxfmt --no-error-on-unmatched-pattern',
+]
 
 module.exports = {
-  '*.js': lintScripts,
-  '*.ts': lintScripts,
-  '*.tsx': lintViews,
+  '*.{js,mjs,ts,mts}': lintScripts,
+  '*.tsx': [...lintScripts, 'stylelint'],
   '*.css': ['stylelint'],
-  '*.md': ['prettier --write'],
+  '*.md': ['oxfmt'],
 }

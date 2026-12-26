@@ -7,7 +7,6 @@ import fs from 'fs-extra'
 import path from 'path'
 
 import type * as analyticsType from './lib/analytics'
-// eslint-disable-next-line import-x/no-rename-default
 import type configType from './lib/config'
 import type * as kcsResourceType from './lib/kcs-resource'
 import type * as mcpServiceType from './lib/mcp-service'

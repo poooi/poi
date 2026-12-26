@@ -93,7 +93,15 @@ module.exports = {
       plugins: [
         [
           require.resolve('babel-plugin-react-compiler'),
-          { compilationMode: 'annotation', target: '18' },
+          {
+            compilationMode: 'annotation',
+            target: '18',
+            // Matches the oxlint alias of eslint-plugin-react-hooks in .oxlintrc.json
+            eslintSuppressionRules: [
+              'react-hooks-js/exhaustive-deps',
+              'react-hooks-js/rules-of-hooks',
+            ],
+          },
         ],
       ],
     },

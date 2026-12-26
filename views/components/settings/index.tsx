@@ -422,7 +422,7 @@ const SettingsComponent = () => {
     if (loadedTabs.has(activeTab)) return
     const loaded = loadTabComponent(activeTab)
     if (!loaded) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect
     setLoadedTabs((prev) => {
       if (prev.has(activeTab)) return prev
       const next = new Set(prev)

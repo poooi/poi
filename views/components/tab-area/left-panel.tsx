@@ -72,7 +72,7 @@ const SettingsView = ({ active }: { active: boolean }): React.ReactElement | nul
     // rather than during render: styled-components' dev check calls React.useState()
     // when module-level styled.* definitions run, which corrupts hooks during render.
     cachedSettingsClass = require('../settings').reactClass
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect
     setLoaded(true)
   }, [active])
 

@@ -271,7 +271,7 @@ ${stylesheetTagsWithID}${stylesheetTagsWithHref}`
           console.error(e)
         }
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks-js/exhaustive-deps
     }, [])
 
     if (

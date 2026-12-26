@@ -276,7 +276,8 @@ export interface McpQueryRequest {
 }
 
 export type McpQueryReply =
-  { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string }
+  | { id: number; ok: true; result: unknown }
+  | { id: number; ok: false; error: string }
 
 export type McpQuery = <Q extends McpQueryName>(
   query: Q,
