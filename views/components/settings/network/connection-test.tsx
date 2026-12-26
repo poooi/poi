@@ -5,6 +5,9 @@ import React, { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingRow } from 'views/components/settings/components/setting-row'
 
+import { settingEntryAnchor } from '../schema-types'
+import { NETWORK_ENTRY } from './schema'
+
 enum ErrorMessage {
   ConnectionError = 'could not connect',
   TimeoutError = 'network timeout',
@@ -53,7 +56,10 @@ export const ConnectionTest: FC = () => {
   }, [connect, t])
 
   return (
-    <SettingRow description={t('connection-test-description')}>
+    <SettingRow
+      id={settingEntryAnchor(NETWORK_ENTRY.connectionTest)}
+      description={t('connection-test-description')}
+    >
       <Button
         intent={Intent.PRIMARY}
         variant="outlined"

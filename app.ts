@@ -7,7 +7,6 @@ import fs from 'fs-extra'
 import path from 'path'
 
 import type * as analyticsType from './lib/analytics'
-// eslint-disable-next-line import-x/no-rename-default
 import type configType from './lib/config'
 import type * as kcsResourceType from './lib/kcs-resource'
 import type * as mcpServiceType from './lib/mcp-service'
@@ -478,7 +477,7 @@ function initializePrimaryInstance() {
 
   app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
     const trusted = config.get('poi.misc.trustedCerts', [])
-    const isSignedByCA = verifyCACert.verify(certificate.data)
+    const isSignedByCA = verifyCACert.verify(certificate.data, url, error)
 
     if (isSignedByCA) {
       event.preventDefault()

@@ -8,7 +8,24 @@ import type { QuestOptions, QuestEvent } from '../../actions'
 // 1=daily, 2=weekly, 3=monthly, 4=quarterly, 8/9=special daily
 // 101-112 = yearly by month (101=Jan, 102=Feb, ...)
 export type QuestType =
-  1 | 2 | 3 | 4 | 8 | 9 | 101 | 102 | 103 | 104 | 105 | 106 | 107 | 108 | 109 | 110 | 111 | 112
+  | 1
+  | 2
+  | 3
+  | 4
+  | 8
+  | 9
+  | 101
+  | 102
+  | 103
+  | 104
+  | 105
+  | 106
+  | 107
+  | 108
+  | 109
+  | 110
+  | 111
+  | 112
 
 // [shipNames[], minCount, exclusive?]
 /** @deprecated see `QuestGoalSubgoal.escortship` */

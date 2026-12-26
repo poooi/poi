@@ -57,6 +57,24 @@ poi migrated to Babel 8 on 2026-07-16 (`docs/babel8-migration.md` has the full l
   `require('./views/env')`). When auditing hook call sites, grep `*.html` too — a
   `.js`/`.ts`/`.es`-scoped grep misses it.
 
+## React Compiler — opt-in pilot
+
+`babel-plugin-react-compiler` runs only on poi's own `views/` and only on functions with a
+`'use memo'` directive. Third-party plugins go through the same `babel.config.js`, so keep the
+`isPoiView` scope.
+
+- **Skips are silent.** `lib/__tests__/react-compiler.spec.ts` fails if an opted-in function was
+  not compiled.
+- **Default values in destructured props are not supported** (`{ size = 1 }`): compiler 1.0.0 does
+  not recognize Babel 8's AST for them and skips the component.
+- **Render code must translate with `t` from `useTranslation`**, not the `i18next` singleton: the
+  compiler caches calls whose arguments did not change. Check imported helpers too, and pass them
+  `t`. `bindI18nStore: 'added'` gives components a new `t` when a plugin adds bundles; add bundles
+  through `addResourceBundleDebounce`, which notifies once instead of once per locale.
+- React 18 needs `target: '18'` and the `react-compiler-runtime` production dependency.
+- Storybook does not use `babel.config.js`; `poiReactCompilerPlugin` in
+  `.storybook/vite-poi-plugin.mts` repeats the options.
+
 ## glob v13 on Windows
 
 poi migrated `glob` ^7 -> ^13 on 2026-07-28. glob v9+ treats `\` as an **escape character on

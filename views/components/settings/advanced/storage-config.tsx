@@ -10,6 +10,9 @@ import { Section } from 'views/components/settings/components/section'
 import { SettingRow } from 'views/components/settings/components/setting-row'
 import { toggleModal } from 'views/env-parts/modal'
 
+import { settingEntryAnchor } from '../schema-types'
+import { ADVANCED_ENTRY } from './schema'
+
 declare const APPDATA_PATH: string
 
 const { session } = remote
@@ -28,7 +31,7 @@ export const StorageConfig = () => {
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect
     handleUpdateCacheSize().catch(() => null)
     const cycle = setInterval(handleUpdateCacheSize, 6000000)
     return () => clearInterval(cycle)
@@ -73,6 +76,7 @@ export const StorageConfig = () => {
   return (
     <Section title={t('Storage')}>
       <SettingRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.currentCacheSize)}
         label={t('Current cache size')}
         description={`${Math.round(cacheSize / MEGABYTE)} MB`}
       >
@@ -85,7 +89,10 @@ export const StorageConfig = () => {
         </Button>
       </SettingRow>
 
-      <SettingRow label={t('Maximum cache size')}>
+      <SettingRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.maxCacheSize)}
+        label={t('Maximum cache size')}
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -96,7 +103,11 @@ export const StorageConfig = () => {
         <span className={Classes.TEXT_MUTED}>MB</span>
       </SettingRow>
 
-      <SettingRow label={t('3rd party cache')} stacked>
+      <SettingRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.thirdPartyCache)}
+        label={t('3rd party cache')}
+        stacked
+      >
         <FolderPickerConfig
           label={t('3rd party cache')}
           configName="poi.misc.cache.path"
@@ -105,6 +116,7 @@ export const StorageConfig = () => {
       </SettingRow>
 
       <SettingRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.clearStorage)}
         label={t('Clear')}
         description={t('If connection error occurs frequently, delete both of them')}
         stacked

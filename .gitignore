@@ -68,3 +68,6 @@ storybook-static/
 
 # Claude Code skill discovery junction -> /skills (the tracked copy)
 /.claude/skills
+
+# Claude Code worktrees: full checkouts, which ESLint would lint too (it reads this file)
+/.claude/worktrees/

@@ -10,7 +10,7 @@ import { matchesAccelerator } from './accelerator'
  */
 export const useSearchHotkey = (accelerator: string, onTrigger: () => void) => {
   const onTriggerRef = useRef(onTrigger)
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   onTriggerRef.current = onTrigger
 
   useEffect(() => {
