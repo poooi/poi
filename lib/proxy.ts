@@ -2,48 +2,46 @@ import { app, session } from 'electron'
 
 import config from './config'
 import './game-api-ipc'
+import {
+  buildProxyUri,
+  DEFAULT_HTTP_PROXY_HOST,
+  DEFAULT_HTTP_PROXY_PORT,
+  DEFAULT_SOCKS5_PROXY_HOST,
+  DEFAULT_SOCKS5_PROXY_PORT,
+  redactProxyUri,
+} from './proxy-uri'
 import { log } from './utils'
 
-const getProxyUri = () => {
-  switch (config.get('proxy.use')) {
-    // HTTP Request via SOCKS5 proxy
-    case 'socks5': {
-      const socksHost: string = config.get('proxy.socks5.host', '127.0.0.1')
-      const socksPort: number = config.get('proxy.socks5.port', 1080)
-      const uri = `${socksHost}:${socksPort}`
-      return `socks://${uri},direct://`
-    }
-    // HTTP Request via HTTP proxy
-    case 'http': {
-      const host = config.get('proxy.http.host', '127.0.0.1')
-      const port = config.get('proxy.http.port', 8118)
-      const requirePassword = config.get('proxy.http.requirePassword', false)
-      const username = config.get('proxy.http.username', '')
-      const password = config.get('proxy.http.password', '')
-      const useAuth = requirePassword && username !== '' && password !== ''
-      const strAuth = `${username}:${password}@`
-      return `http://${useAuth ? strAuth : ''}${host}:${port},direct://`
-    }
-    // PAC
-    case 'pac': {
-      return config.get('proxy.pacAddr')
-    }
-  }
-  return 'direct://'
-}
+const getProxyUri = () =>
+  buildProxyUri({
+    use: config.get('proxy.use'),
+    allowDirectFallback: config.get('proxy.allowDirectFallback', false),
+    socks5: {
+      host: config.get('proxy.socks5.host', DEFAULT_SOCKS5_PROXY_HOST),
+      port: config.get('proxy.socks5.port', DEFAULT_SOCKS5_PROXY_PORT),
+    },
+    http: {
+      host: config.get('proxy.http.host', DEFAULT_HTTP_PROXY_HOST),
+      port: config.get('proxy.http.port', DEFAULT_HTTP_PROXY_PORT),
+      requirePassword: config.get('proxy.http.requirePassword', false),
+      username: config.get('proxy.http.username', ''),
+      password: config.get('proxy.http.password', ''),
+    },
+    pacAddr: config.get('proxy.pacAddr'),
+  })
 
 const BYPASS_RULES = '<local>;*.google-analytics.com;*.doubleclick.net'
 
 const setProxyConfig = () => {
   const proxyUri = getProxyUri()
   if (config.get('proxy.use') === 'pac') {
-    log(`Loading pac script: ${proxyUri}`)
+    log(`Loading pac script: ${redactProxyUri(proxyUri)}`)
     session.defaultSession.setProxy({
       pacScript: proxyUri,
       proxyBypassRules: BYPASS_RULES,
     })
   } else {
-    log(`Loading proxy: ${proxyUri}`)
+    log(`Loading proxy: ${redactProxyUri(proxyUri)}`)
     session.defaultSession.setProxy({
       proxyRules: proxyUri,
       proxyBypassRules: BYPASS_RULES,

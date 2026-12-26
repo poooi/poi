@@ -12,6 +12,7 @@ export const NETWORK_ENTRY = {
   httpPassword: 'network.http-password',
   socks5Host: 'network.socks5-host',
   socks5Port: 'network.socks5-port',
+  allowDirectFallback: 'network.allow-direct-fallback',
   pacAddress: 'network.pac-address',
   connectionTest: 'network.connection-test',
   customCa: 'network.custom-ca',
@@ -90,6 +91,16 @@ export const createNetworkSchema = (): SettingsTabSchema => ({
           qualifier: 'SOCKS5',
           aliases: ['SOCKS5'],
           blockedBy: (c) => (c.proxy?.use === 'socks5' ? undefined : NETWORK_ENTRY.proxyType),
+        } satisfies SettingsEntry,
+        {
+          id: NETWORK_ENTRY.allowDirectFallback,
+          label: 'Allow direct fallback',
+          description: 'allow-direct-fallback-description',
+          aliases: ['HTTP', 'SOCKS5', 'strict'],
+          blockedBy: (c) =>
+            c.proxy?.use === 'http' || c.proxy?.use === 'socks5'
+              ? undefined
+              : NETWORK_ENTRY.proxyType,
         } satisfies SettingsEntry,
         {
           id: NETWORK_ENTRY.pacAddress,

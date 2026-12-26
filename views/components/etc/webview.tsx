@@ -1,4 +1,10 @@
-import type { DidFailLoadEvent, WebviewTag, WebContents } from 'electron'
+import type {
+  DidFailLoadEvent,
+  DidNavigateEvent,
+  DidRedirectNavigationEvent,
+  WebviewTag,
+  WebContents,
+} from 'electron'
 import type { CSSProperties } from 'react'
 
 import { webContents } from '@electron/remote'
@@ -12,6 +18,7 @@ import React, {
   useImperativeHandle,
 } from 'react'
 
+import type { WebviewLoadError } from './webview-error-info'
 import type { HandlerFields } from './webview-util'
 
 import { useWebviewEventListener } from './webview-util'
@@ -42,6 +49,8 @@ interface ExtraFields {
   zoomFactor?: number
   audioMuted?: boolean
   onResize?: (entries: ResizeObserverEntry[]) => void
+  onLoadError?: (error: WebviewLoadError) => void
+  onMainFrameNavigate?: (url: string) => void
 }
 
 type Props = WebviewTagDOMAttrs & HandlerFields & ExtraFields
@@ -59,6 +68,8 @@ const ElectronWebView = forwardRef<ExtendedWebviewTag | undefined, Props>(
       zoomFactor,
       audioMuted,
       onResize,
+      onLoadError,
+      onMainFrameNavigate,
       className,
       webviewTagClassName,
       src,
@@ -141,23 +152,46 @@ const ElectronWebView = forwardRef<ExtendedWebviewTag | undefined, Props>(
       }
     }, [view, observer])
 
-    // Error handling
+    // Error handling: report main-frame load failures (ignoring aborted navigations)
     useEffect(() => {
-      if (!view) {
+      if (!view || !onLoadError) {
         return
       }
-      // the listener is attached to `view`, so it is the webview that failed to load
       const callback = (e: DidFailLoadEvent) => {
         if (e.errorCode !== -3 && e.isMainFrame) {
-          const errorScript = `document.write('<br>Webview load error<br>Error Code: ${e.errorCode}<br>Description: ${e.errorDescription}<br>URL: ${e.validatedURL}')\ndocument.body.style.backgroundColor = "white"`
-          view.executeJavaScript(errorScript)
+          onLoadError({
+            errorCode: e.errorCode,
+            errorDescription: e.errorDescription,
+            validatedURL: e.validatedURL,
+          })
         }
       }
       view.addEventListener('did-fail-load', callback)
       return () => {
         view.removeEventListener('did-fail-load', callback)
       }
-    }, [view])
+    }, [view, onLoadError])
+
+    // Main-frame navigation tracking (e.g. for DMM region-block detection)
+    useEffect(() => {
+      if (!view || !onMainFrameNavigate) {
+        return
+      }
+      const onNavigate = (e: DidNavigateEvent) => {
+        onMainFrameNavigate(e.url)
+      }
+      const onRedirect = (e: DidRedirectNavigationEvent) => {
+        if (e.isMainFrame) {
+          onMainFrameNavigate(e.url)
+        }
+      }
+      view.addEventListener('did-navigate', onNavigate)
+      view.addEventListener('did-redirect-navigation', onRedirect)
+      return () => {
+        view.removeEventListener('did-navigate', onNavigate)
+        view.removeEventListener('did-redirect-navigation', onRedirect)
+      }
+    }, [view, onMainFrameNavigate])
 
     // Set isReady state
     useEffect(() => {

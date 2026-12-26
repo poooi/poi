@@ -3,6 +3,7 @@ import type { ResizableAreaHandle, SizeState } from 'react-resizable-area'
 import type { Dispatch, AnyAction } from 'redux'
 import type { ButtonData } from 'views/components/etc/modal'
 import type { ExtendedWebviewTag } from 'views/components/etc/webview'
+import type { WebviewLoadError } from 'views/components/etc/webview-error-info'
 import type { RootState } from 'views/redux/reducer-factory'
 
 import * as remote from '@electron/remote'
@@ -17,6 +18,12 @@ import { styled } from 'styled-components'
 import { CustomTag } from 'views/components/etc/custom-tag'
 import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
 import ElectronWebView from 'views/components/etc/webview'
+import { isDmmRegionBlockUrl } from 'views/components/etc/webview-error-info'
+import {
+  DmmRegionBlockBanner,
+  WebviewRecoveryOverlay,
+} from 'views/components/etc/webview-recovery-overlay'
+import { openSettingsPage, SETTINGS_TAB_NETWORK } from 'views/components/settings/navigation'
 import { getStore } from 'views/create-store'
 import i18next from 'views/env-parts/i18next'
 import { toggleModal } from 'views/env-parts/modal'
@@ -125,6 +132,9 @@ type KanGameWrapperProps = KanGameWrapperOwnProps &
 interface KanGameWrapperState {
   url: string
   key: number
+  loadError: WebviewLoadError | null
+  regionBlocked: boolean
+  regionBannerDismissed: boolean
 }
 
 class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperState> {
@@ -133,6 +143,9 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
   state: KanGameWrapperState = {
     url: this.props.homepage,
     key: 0,
+    loadError: null,
+    regionBlocked: false,
+    regionBannerDismissed: false,
   }
 
   resizableArea: ResizableAreaHandle | null = null
@@ -272,7 +285,79 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
     this.setState({
       url,
       key,
+      loadError: null,
+      regionBlocked: false,
+      regionBannerDismissed: false,
     })
+  }
+
+  handleWebviewLoadError = (loadError: WebviewLoadError) => {
+    this.setState({ loadError })
+  }
+
+  handleDidStartLoading = () => {
+    if (this.state.loadError !== null) {
+      this.setState({ loadError: null })
+    }
+  }
+
+  handleDidFinishLoad = () => {
+    const currentUrl = this.webview.current?.getURL?.()
+    const regionBlocked = isDmmRegionBlockUrl(currentUrl)
+    if (this.state.loadError !== null || regionBlocked !== this.state.regionBlocked) {
+      this.setState({
+        loadError: null,
+        regionBlocked,
+        regionBannerDismissed: regionBlocked ? this.state.regionBannerDismissed : false,
+      })
+    }
+  }
+
+  handleMainFrameNavigate = (url: string) => {
+    const regionBlocked = isDmmRegionBlockUrl(url)
+    if (regionBlocked) {
+      this.setState({ regionBlocked: true, regionBannerDismissed: false })
+    } else if (this.state.regionBlocked) {
+      this.setState({ regionBlocked: false, regionBannerDismissed: false })
+    }
+  }
+
+  handleRetryLoad = () => {
+    const view = this.webview.current
+    const failedUrl = this.state.loadError?.validatedURL
+    this.setState({ loadError: null })
+    if (!view) return
+    if (failedUrl && /^https?:\/\//i.test(failedUrl)) {
+      void view.loadURL(failedUrl)
+    } else {
+      view.reload()
+    }
+  }
+
+  handleClearCacheAndReload = async () => {
+    const view = this.webview.current
+    const failedUrl = this.state.loadError?.validatedURL
+    await remote.getCurrentWebContents().session.clearCache()
+    this.setState({ loadError: null })
+    if (!view) return
+    const currentUrl = view.getURL?.() ?? ''
+    if (
+      failedUrl &&
+      /^https?:\/\//i.test(failedUrl) &&
+      (currentUrl === '' || currentUrl === 'about:blank')
+    ) {
+      void view.loadURL(failedUrl)
+    } else {
+      view.reloadIgnoringCache()
+    }
+  }
+
+  handleOpenNetworkSettings = () => {
+    openSettingsPage({ tabId: SETTINGS_TAB_NETWORK })
+  }
+
+  handleDismissRegionBanner = () => {
+    this.setState({ regionBannerDismissed: true })
   }
 
   handleWebviewMount = () => {
@@ -359,10 +444,32 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
         zoomFactor={webviewZoomFactor}
         onDidAttach={this.handleWebviewMount}
         onDestroyed={this.handleWebviewDestroyed}
+        onDidStartLoading={this.handleDidStartLoading}
+        onDidFinishLoad={this.handleDidFinishLoad}
+        onLoadError={this.handleWebviewLoadError}
+        onMainFrameNavigate={this.handleMainFrameNavigate}
         onDidFrameFinishLoad={this.handleDidFrameFinishLoad}
         onMediaStartedPlaying={this.handleWebviewMediaStartedPlaying}
         onResize={this.handleResize}
       />
+    )
+    const overlays = (
+      <>
+        {this.state.regionBlocked && !this.state.regionBannerDismissed && !this.state.loadError && (
+          <DmmRegionBlockBanner
+            onOpenNetworkSettings={this.handleOpenNetworkSettings}
+            onDismiss={this.handleDismissRegionBanner}
+          />
+        )}
+        {this.state.loadError && (
+          <WebviewRecoveryOverlay
+            error={this.state.loadError}
+            onRetry={this.handleRetryLoad}
+            onClearCacheAndReload={this.handleClearCacheAndReload}
+            onOpenNetworkSettings={this.handleOpenNetworkSettings}
+          />
+        )}
+      </>
     )
 
     if (windowMode) {
@@ -370,6 +477,7 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
         <KanGame tag="kan-game">
           <div id="webview-wrapper" className="webview-wrapper">
             {webview}
+            {overlays}
             <PoiToast />
           </div>
           <PoiInfo tag="poi-info">
@@ -503,6 +611,7 @@ class KanGameWrapperInner extends Component<KanGameWrapperProps, KanGameWrapperS
               }}
             >
               {webview}
+              {overlays}
               <PoiToast />
             </div>
             <PoiInfo tag="poi-info">
