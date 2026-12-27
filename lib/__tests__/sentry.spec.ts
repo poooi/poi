@@ -18,6 +18,15 @@ describe('findPluginName', () => {
     )
   })
 
+  it('includes the scope of scoped plugins', () => {
+    expect(
+      findPluginName(eventOf('C:\\poi\\plugins\\node_modules\\@scope\\poi-plugin-x\\index.js')),
+    ).toBe('@scope/poi-plugin-x')
+    expect(findPluginName(eventOf('/poi/plugins/node_modules/@scope/poi-plugin-x/index.js'))).toBe(
+      '@scope/poi-plugin-x',
+    )
+  })
+
   it('picks the plugin nearest to the throw', () => {
     expect(
       findPluginName(

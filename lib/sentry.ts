@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/electron'
 import { isString, get, each, takeRight, split } from 'lodash'
 import path from 'path'
 
-const PLUGIN_FRAME = /[\\/]node_modules[\\/](poi-plugin-[^\\/]+)[\\/]/
+const PLUGIN_FRAME = /[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?poi-plugin-[^\\/]+)[\\/]/
 
 /**
  * Finds the plugin nearest to where the error was thrown. Plugins run inside poi's response
@@ -13,7 +13,7 @@ export const findPluginName = (event: Pick<Sentry.Event, 'exception'>): string |
   for (const { filename } of frames.toReversed()) {
     const name = filename && PLUGIN_FRAME.exec(filename)?.[1]
     if (name) {
-      return name
+      return name.replace('\\', '/')
     }
   }
 }
