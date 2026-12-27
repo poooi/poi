@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next'
 
+import i18next from 'views/env-parts/i18next'
+
 const types = {
   api_taik: 'HP',
   api_souk: 'Armor',
@@ -29,7 +31,11 @@ type SlotItem = { api_type: number[] } & { [K in SlotItemKey]?: number }
 
 const isSlotItemKey = (k: string): k is SlotItemKey => k in types
 
-export function getItemData(t: TFunction, slotitem: SlotItem): string[] {
+/**
+ * Plugins call this with the equipment alone, so `t` must stay optional and last.
+ * Components in poi must pass `t`, or React Compiler keeps the labels of the previous language.
+ */
+export function getItemData(slotitem: SlotItem, t: TFunction = i18next.t): string[] {
   const data: string[] = []
   for (const type of Object.keys(types)) {
     if (!isSlotItemKey(type)) continue
