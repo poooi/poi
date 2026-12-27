@@ -2,13 +2,59 @@ import type { Integration, IntegrationFnResult } from '@sentry/types'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const initMock = vi.fn()
-const configureScopeMock = vi.fn()
+import { MAX_MINIDUMPS_PER_SESSION, findPluginName, init } from '../sentry'
+
+const { configureScopeMock, initMock } = vi.hoisted(() => ({
+  initMock: vi.fn(),
+  configureScopeMock: vi.fn(),
+}))
 
 vi.mock('@sentry/electron', () => ({
   init: initMock,
   configureScope: configureScopeMock,
 }))
+
+const eventOf = (...filenames: string[]) => ({
+  exception: { values: [{ stacktrace: { frames: filenames.map((filename) => ({ filename })) } }] },
+})
+
+describe('findPluginName', () => {
+  it('finds the plugin on Windows and POSIX paths', () => {
+    expect(
+      findPluginName(eventOf('C:\\poi\\plugins\\node_modules\\poi-plugin-report\\index.js')),
+    ).toBe('poi-plugin-report')
+    expect(findPluginName(eventOf('/poi/plugins/node_modules/poi-plugin-report/index.js'))).toBe(
+      'poi-plugin-report',
+    )
+  })
+
+  it('includes the scope of scoped plugins', () => {
+    expect(
+      findPluginName(eventOf('C:\\poi\\plugins\\node_modules\\@scope\\poi-plugin-x\\index.js')),
+    ).toBe('@scope/poi-plugin-x')
+    expect(findPluginName(eventOf('/poi/plugins/node_modules/@scope/poi-plugin-x/index.js'))).toBe(
+      '@scope/poi-plugin-x',
+    )
+  })
+
+  it('picks the plugin nearest to the throw', () => {
+    expect(
+      findPluginName(
+        eventOf(
+          '/poi/plugins/node_modules/poi-plugin-outer/index.js',
+          '/poi/views/env-parts/data-resolver.js',
+          '/poi/plugins/node_modules/poi-plugin-inner/index.js',
+          '/poi/node_modules/lodash/lodash.js',
+        ),
+      ),
+    ).toBe('poi-plugin-inner')
+  })
+
+  it('ignores errors without plugin frames', () => {
+    expect(findPluginName(eventOf('/poi/node_modules/redux/redux.js'))).toBeUndefined()
+    expect(findPluginName({})).toBeUndefined()
+  })
+})
 
 describe('lib/sentry', () => {
   const originalProcessType = Object.getOwnPropertyDescriptor(process, 'type')
@@ -25,7 +71,7 @@ describe('lib/sentry', () => {
     }
   })
 
-  it('caps per-session minidumps in the main process without adding tracing, replay, or profiling', async () => {
+  it('caps per-session minidumps in the main process without adding tracing, replay, or profiling', () => {
     Object.defineProperty(process, 'type', {
       value: 'browser',
       configurable: true,
@@ -38,7 +84,6 @@ describe('lib/sentry', () => {
       }),
     )
 
-    const { MAX_MINIDUMPS_PER_SESSION, init } = await import('../sentry')
     init(
       {
         build: '1234567890abcdef',
@@ -67,14 +112,13 @@ describe('lib/sentry', () => {
     expect(resolved[1]).toBe(otherIntegration)
   })
 
-  it('does not attach main-process minidump integration in the renderer process', async () => {
+  it('does not attach main-process minidump integration in the renderer process', () => {
     Object.defineProperty(process, 'type', {
       value: 'renderer',
       configurable: true,
     })
 
     const loadMainSdk = vi.fn()
-    const { init } = await import('../sentry')
     init(
       {
         build: 'abcdef123456',
@@ -89,13 +133,12 @@ describe('lib/sentry', () => {
     expect(loadMainSdk).not.toHaveBeenCalled()
   })
 
-  it('filters console breadcrumbs and normalizes relative frame filenames', async () => {
+  it('filters console breadcrumbs and normalizes relative frame filenames', () => {
     Object.defineProperty(process, 'type', {
       value: 'renderer',
       configurable: true,
     })
 
-    const { init } = await import('../sentry')
     init({
       build: 'abcdef123456',
       paths: ['/app/poi'],
