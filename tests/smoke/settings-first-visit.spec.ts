@@ -86,7 +86,9 @@ it('mounts settings on first visit from the tab key and programmatic entry', asy
   })
 })
 
-it('loads the welcome settings only when the first-run dialog is shown', async () => {
+// The first test covers startup without the dialog. Do not check for "not loaded yet" here:
+// the dialog opens on a timer, so a slow runner may already show it.
+it('loads the welcome settings when the first-run dialog is shown', async () => {
   await withElectron(
     async (page) => {
       await page.getByText('提督 [尚未登录]', { exact: true }).waitFor({ timeout: 30_000 })
@@ -102,10 +104,6 @@ it('loads the welcome settings only when the first-run dialog is shown', async (
         return Boolean(result.value)
       }
 
-      // Ordinary startup has not pulled the welcome settings in.
-      expect(await hasNetwork()).toBe(false)
-
-      // The first-run dialog still appears and then uses them.
       await page.locator('[role="dialog"]').waitFor({ timeout: 15_000 })
       await expect.poll(hasNetwork).toBe(true)
     },
