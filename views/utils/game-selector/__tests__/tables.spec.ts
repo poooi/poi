@@ -244,6 +244,9 @@ describe('the shipped fcd payload', () => {
   })
 
   spec('matches the built-in defaults, so a fresh install and fcd agree', () => {
-    expect(payload.data).toEqual(DEFAULT_SELECTOR_TABLES)
+    expect(
+      payload.data,
+      'assets/data/fcd/gameselector.json is out of sync with DEFAULT_SELECTOR_TABLES; run `node fcd/build.js` to regenerate',
+    ).toEqual(DEFAULT_SELECTOR_TABLES)
   })
 })

@@ -46,7 +46,7 @@ poi is an Electron-based game assistant for Kantai Collection (KanColle). It use
 - **Redux** with **@reduxjs/toolkit** for state management
 - **TypeScript** for type safety
 - **Vitest** for testing
-- **ESLint** with Prettier for code formatting
+- **oxlint** for linting (type-aware, through `oxlint-tsgolint`) and **oxfmt** for formatting and import order
 - **npm** as the package manager
 
 KanColle itself offers very limited accessibility support, so accessibility (a11y) is a low priority for poi.
@@ -241,9 +241,7 @@ describe('reducer name', () => {
   })
 
   it('should handle specific action', () => {
-    const body = {
-      /* mock response */
-    }
+    const body = {/* mock response */}
     const result = reducer(initialState, {
       type: '@@Response/kcsapi/api_path/endpoint',
       body,
@@ -372,7 +370,17 @@ npm run lint:js -- views/redux/info
 
 # Auto-fix issues
 npm run lint:js -- --fix views/redux/info
+
+# Check or apply formatting and import order
+npm run lint:format
+npm run lint:format:fix
 ```
+
+`.oxlintrc.json` runs `eslint-plugin-react-hooks` as a JS plugin named `react-hooks-js`, because oxlint
+reserves the name `react-hooks` for its own port, which reports different results. Suppress its rules
+with `eslint-disable-next-line react-hooks-js/<rule>`. React Compiler skips components by the same
+comments, so keep `eslintSuppressionRules` in `babel.config.js` and `.storybook/vite-poi-plugin.mts` in
+sync with that name.
 
 ## Type check
 
@@ -380,9 +388,17 @@ npm run lint:js -- --fix views/redux/info
 npm run typecheck
 ```
 
+This runs TypeScript 7. Its main entry no longer exports the JS compiler API, so tools built on that API
+(typescript-eslint and its dependents) cannot be used here. The new API is under `typescript/sync` and
+`typescript/ast`.
+
+`scripts/postcss-styled-syntax/` is a copy of the npm package, ported to that API, that lets stylelint
+read styled-components in `.tsx` files. Do not go back to the package while it depends on TypeScript 6:
+if it gets TypeScript 7 instead, stylelint silently reports no errors in those files.
+
 ### Pre-commit Hooks
 
-The repository uses lint-staged with husky. ESLint runs automatically on staged files during commit.
+The repository uses lint-staged with husky. oxlint, oxfmt and stylelint run automatically on staged files during commit.
 
 ### Commit message
 
@@ -428,4 +444,4 @@ Before reporting completion:
 3. Cover directly affected slices, middleware, action creators, fixtures, and imports.
 4. Export types needed by consumers and narrow nullable or unknown API values at runtime.
 5. Keep `FIXME` comments for custom types that should eventually move into `kcsapi`.
-6. Run the smallest relevant Vitest target, ESLint target, and `npm run typecheck`.
+6. Run the smallest relevant Vitest target, oxlint target, and `npm run typecheck`.

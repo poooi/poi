@@ -125,7 +125,7 @@ export const PoiAlert: React.FC = () => {
   const [containerHeight, setContainerHeight] = useState(0)
   const [historyHeight, setHistoryHeight] = useState(0)
   const [msgWidth, setMsgWidth] = useState(0)
-  // eslint-disable-next-line react-hooks/purity
+  // eslint-disable-next-line react-hooks-js/purity
   const stickyEnd = useRef(Date.now())
 
   const toggleHistory = useCallback(() => setShowHistory((v) => !v), [])

@@ -11,6 +11,8 @@ import { useSelector } from 'react-redux'
 
 import { FolderPickerConfig } from '../components/folder-picker'
 import { SettingRow } from '../components/setting-row'
+import { settingEntryAnchor } from '../schema-types'
+import { NETWORK_ENTRY } from './schema'
 
 const filters: FileFilter[] = [{ name: 'PEM', extensions: ['pem'] }]
 
@@ -45,7 +47,11 @@ export const CustomCertificateAuthority = () => {
 
   return (
     // the description already says it needs a restart, so no restart tag here
-    <SettingRow description={t('setting:custom-certificate-authority-description')} stacked>
+    <SettingRow
+      id={settingEntryAnchor(NETWORK_ENTRY.customCa)}
+      description={t('setting:custom-certificate-authority-description')}
+      stacked
+    >
       <FolderPickerConfig
         label={t('setting:Custom Certificate Authority')}
         configName="poi.network.customCertificateAuthority"

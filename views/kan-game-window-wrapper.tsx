@@ -123,7 +123,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
     el.style.height = '100vh'
     containerElRef.current = el
   }
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   const containerEl = containerElRef.current
 
   const externalWindowRef = useRef<Window | null>(null)
@@ -136,11 +136,11 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
   const latestZoom = useRef(zoom)
   const latestWindowWidth = useRef(windowWidth)
   const latestCustomTitlebar = useRef(customTitlebar)
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   latestZoom.current = zoom
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   latestWindowWidth.current = windowWidth
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   latestCustomTitlebar.current = customTitlebar
 
   const getYOffset = useCallback(() => (latestCustomTitlebar.current ? 60 : 30), [])
@@ -149,9 +149,9 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
   // being listed as deps and triggering unnecessary re-renders.
   const loadedRef = useRef(loaded)
   const windowIdRef = useRef(windowId)
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   loadedRef.current = loaded
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   windowIdRef.current = windowId
 
   const checkBrowserWindowExistence = useCallback(() => {
@@ -174,7 +174,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
     if (webview) {
       webview.forceSyncZoom()
     } else if (count < 20) {
-      // eslint-disable-next-line react-hooks/immutability
+      // eslint-disable-next-line react-hooks-js/immutability
       setTimeout(() => forceSyncZoom(count + 1), 100)
     }
   }, [])
@@ -198,7 +198,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
 
   // Keep a ref so the mount effect below can read the initial value at open time
   const latestWindowUseFixedResolution = useRef(windowUseFixedResolution)
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   latestWindowUseFixedResolution.current = windowUseFixedResolution
 
   // Mount: open the external window once
@@ -352,11 +352,11 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
         console.error(e)
       } finally {
         windowRefsRef.current.externalWindow = null
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- same as above
+        // eslint-disable-next-line react-hooks-js/exhaustive-deps -- same as above
         windowRefsRef.current.currentWindow = null
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [])
 
   // Effect: run zoom change whenever zoom or loaded changes
@@ -388,12 +388,12 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
     )
   }, [windowWidth, loaded, getYOffset])
 
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   if (!loaded || !externalWindowRef.current || !checkBrowserWindowExistence()) return null
 
   let mountPoint: Element | null
   try {
-    // eslint-disable-next-line react-hooks/refs
+    // eslint-disable-next-line react-hooks-js/refs
     mountPoint = externalWindowRef.current.document.querySelector('#plugin-mountpoint')
   } catch (_e) {
     return null
@@ -403,7 +403,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
   return ReactDOM.createPortal(
     <BlueprintProvider portalContainer={containerEl}>
       <StyleSheetManager
-        // eslint-disable-next-line react-hooks/refs
+        // eslint-disable-next-line react-hooks-js/refs
         target={externalWindowRef.current.document.head}
       >
         {customTitlebar ? (
@@ -414,7 +414,7 @@ const KanGameWindowWrapperInner = ({ titleExtra, pinned, windowRefsRef }: InnerP
               'icons',
               isDarkTheme ? 'poi_monochrome_dark.svg' : 'poi_monochrome.svg',
             )}
-            // eslint-disable-next-line react-hooks/refs
+            // eslint-disable-next-line react-hooks-js/refs
             browserWindowId={currentWindowRef.current!.id}
             disableClose
             disableMaximize={pinned || windowUseFixedResolution}

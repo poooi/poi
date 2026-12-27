@@ -82,7 +82,7 @@ function CountdownTimerInner({
   const [timeRemaining, setTimeRemaining] = useState(() => getTimeRemaining(completeTime))
 
   const latestRef = useRef({ completeTime, countdownId, tickCallback, completeCallback, isActive })
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   latestRef.current = { completeTime, countdownId, tickCallback, completeCallback, isActive }
 
   const tick = useCallback((currentTime: number) => {
@@ -145,7 +145,7 @@ function CountdownNotifierLabelInner({
   // and discard an instance on every render
   const notifier = useRef<CountdownNotifier | null>(null)
   if (notifier.current === null) {
-    // eslint-disable-next-line react-hooks/refs
+    // eslint-disable-next-line react-hooks-js/refs
     notifier.current = new CountdownNotifier()
   }
 
@@ -158,7 +158,7 @@ function CountdownNotifierLabelInner({
     isActive,
     minimal,
   })
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   propsRef.current = {
     timerKey,
     completeTime,
@@ -175,11 +175,11 @@ function CountdownNotifierLabelInner({
     return fn(props, getTimeRemaining(props.completeTime))
   }, [])
 
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   const [style, setStyle] = useState<Intent>(() => computeStyle())
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect
     setStyle(computeStyle())
   }, [computeStyle])
 

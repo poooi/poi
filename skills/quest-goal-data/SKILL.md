@@ -311,9 +311,8 @@ These live in `assets/data/quest_goal/limited-time.cson`. Two rules:
    against the maintenance notes (ととねこ / ぜかましねっと) rather than from absence alone;
    presence in a capture taken _after_ the last maintenance is the reliable positive signal.
 
-Tracked as of the 2026-12-18 update: the Xmas 2026 batch (962–965), with no end date yet, and 381
-(秋月型演習任務2026, from 2026-11-11), whose period is unconfirmed — it was last captured on
-2026-12-15. Removed then, 鎮守府秋刀魚祭り2026 having ended 2026-12-18: 369 and 386.
+Tracked as of the 2026-12-18 update: the Xmas 2026 batch (962–965), with no end date yet.
+Removed on 2026-12-18: 369 and 386 (鎮守府秋刀魚祭り2026), and 381 (秋月型演習任務2026).
 Wikiwiki's 2026 rows leave the `//ゲーム内ID` comment empty, so match a
 campaign's ids to its rows by title against a `questlist` capture, not by the id a past
 year's row carries. For end dates, wikiwiki's `任務/期間限定2` (raw source) carries a 期間 range per campaign

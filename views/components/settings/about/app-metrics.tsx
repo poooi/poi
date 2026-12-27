@@ -5,6 +5,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Section } from 'views/components/settings/components/section'
 
+import { settingEntryAnchor } from '../schema-types'
+import { ABOUT_ENTRY } from './schema'
+
 type AppMetric = Electron.ProcessMetric
 type PidMap = Record<number, string>
 type MetricTotal = { workingSetSize: number; peakWorkingSetSize: number; percentCPUUsage: number }
@@ -60,7 +63,10 @@ export const AppMetrics = () => {
   }
 
   return (
-    <Section title={t('Performance Monitor')}>
+    <Section
+      id={settingEntryAnchor(ABOUT_ENTRY.performanceMonitor)}
+      title={t('Performance Monitor')}
+    >
       <Button minimal onClick={handleClick} intent={active ? Intent.SUCCESS : Intent.PRIMARY}>
         {t(active ? 'Monitor on' : 'Monitor off')}
       </Button>

@@ -96,7 +96,7 @@ export const FolderPickerConfig: React.FC<FolderPickerConfigProps> = ({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
       config.set(configName as ConfigPath, defaultValue as never)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, []) // Only run on mount
 
   const handleOnDrag = useCallback((e: React.DragEvent<HTMLDivElement>) => {

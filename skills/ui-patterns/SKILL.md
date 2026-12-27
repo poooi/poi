@@ -45,7 +45,7 @@ This avoids three problems at once:
 
 1. No `setState` during render (React's `getDerivedStateFromProps` pattern) — the user prefers
    not to use it, even though the React docs allow it.
-2. No `react-hooks/set-state-in-effect` lint error — `setState` inside the _cleanup return_ is
+2. No `react-hooks-js/set-state-in-effect` lint error — `setState` inside the _cleanup return_ is
    not flagged, only direct calls in the effect body are.
 3. No `useEffect` flash — `useLayoutEffect` cleanup runs synchronously before paint.
 

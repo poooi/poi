@@ -147,7 +147,7 @@ const VariableSizeList = _react.forwardRef(function VariableSizeList(
   const [resetSeq, setResetSeq] = _react.useState(0)
   const rowHeight = _react.useMemo(
     () => (index: number) => itemSize(index),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
     [itemSize, resetSeq],
   )
 

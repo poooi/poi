@@ -338,5 +338,15 @@
   "Allow reading and changing settings": "Allow reading and changing settings",
   "Allow app control": "Allow app control",
   "mcp-allow-app-control-description": "Mute, pin the window on top, and reload the game.",
-  "Forward notifications": "Forward notifications"
+  "Forward notifications": "Forward notifications",
+  "Search settings": "Search settings",
+  "Back to results": "Back to results",
+  "Clear search": "Clear search",
+  "No matching settings": "No matching settings",
+  "settings-search-count": "{{count}} results",
+  "settings-search-count_one": "{{count}} result",
+  "settings-search-requires": "Requires {{blocker}}",
+  "settings-search-blocker-banner": "To adjust \"{{setting}}\", change \"{{blocker}}\" first.",
+  "Previous result": "Previous result",
+  "Next result": "Next result"
 }

@@ -10,6 +10,8 @@ import { getStore } from 'views/redux/create-store'
 import { gameRefreshPage, gameReload } from 'views/services/utils'
 
 import { Section } from '../components/section'
+import { settingEntryAnchor } from '../schema-types'
+import { GENERAL_ENTRY } from './schema'
 
 const wvStatus = {
   Loading: 0,
@@ -109,7 +111,8 @@ export const NavigatorBar = () => {
       targetUrl.startsWith('http://') || targetUrl.startsWith('https://')
         ? targetUrl
         : `http://${targetUrl}`
-    webview?.loadURL?.(resolved)
+    // Rejects when the load is aborted or fails, which onFailLoad already shows
+    webview?.loadURL?.(resolved)?.catch(() => {})
     setUrl(resolved)
   }
 
@@ -151,7 +154,11 @@ export const NavigatorBar = () => {
     )
 
   return (
-    <Section className="navigator" title={t('Browser')}>
+    <Section
+      id={settingEntryAnchor(GENERAL_ENTRY.homepage)}
+      className="navigator"
+      title={t('Browser')}
+    >
       <Wrapper>
         <URL className="navigator-url">
           <InputGroup

@@ -496,7 +496,7 @@ const GlobalSearchPanel = ({
   const shipSearchKeys = useMemo(
     () => createShipSearchIndex(constState.$ships, nameTranslations),
     // translationsVersion is not read here, but a new one means new names.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
     [constState.$ships, translationsVersion],
   )
   const shipQueryForms = useMemo(() => queryForms(query), [query])
@@ -581,7 +581,7 @@ const GlobalSearchPanel = ({
     }
     return matched
     // translationsVersion is not read here, but a new one means new names.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [
     mode,
     airbaseScene,
@@ -607,7 +607,7 @@ const GlobalSearchPanel = ({
     }
     return matched
     // translationsVersion is not read here, but a new one means new names.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [airbaseScene, equipEntries, airbaseTab, tables, query, translationsVersion])
 
   const toggleTab = useCallback(
@@ -653,7 +653,7 @@ const GlobalSearchPanel = ({
     setEquipScene('equip')
     setQuery('')
     setMode('equip')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [])
 
   const searchShipsFor = useCallback((entry: EquipEntry) => {
@@ -666,7 +666,7 @@ const GlobalSearchPanel = ({
     setTag('all')
     setQuery('')
     setMode('ship')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [])
 
   const results = mode === 'ship' ? shipResults : airbaseScene ? airbaseResults : equipResults

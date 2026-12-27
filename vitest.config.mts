@@ -45,6 +45,9 @@ export default defineConfig({
             '**/app_compiled/**',
             '**/storybook-static/**',
             'tests/smoke/**',
+            // Other checkouts of this repo. Keep it relative to the root, so that
+            // tests still run from inside such a worktree.
+            '.claude/worktrees/**',
           ],
         },
       },

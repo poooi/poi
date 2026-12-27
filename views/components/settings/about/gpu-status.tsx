@@ -6,6 +6,9 @@ import { Section } from 'views/components/settings/components/section'
 import { ROOT } from 'views/env'
 import { fileUrl } from 'views/utils/tools'
 
+import { settingEntryAnchor } from '../schema-types'
+import { ABOUT_ENTRY } from './schema'
+
 export const GPUStatus = () => {
   const { t } = useTranslation('setting')
 
@@ -26,7 +29,7 @@ export const GPUStatus = () => {
   }
 
   return (
-    <Section title={t('GPU')}>
+    <Section id={settingEntryAnchor(ABOUT_ENTRY.gpuStatus)} title={t('GPU')}>
       <Button minimal intent={Intent.PRIMARY} onClick={handleClick}>
         {t('GPU Status')}
       </Button>
