@@ -36,6 +36,7 @@ export const MiniShipRow = memo(
     enableAvatar?: boolean
     compact?: boolean
   }) => {
+    'use memo'
     const { t } = useTranslation(['resources', 'main'])
     const selector = React.useMemo(() => miniShipRowDataSelectorFactory(shipId), [shipId])
     const { ship, $ship, labelStatus, shipAvatarColor } = useSelector((state: RootState) =>

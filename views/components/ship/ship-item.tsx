@@ -43,6 +43,7 @@ interface ShipRowProps {
 
 export const ShipRow = memo(
   ({ shipId, enableAvatar, compact, showSpAttackLabel }: ShipRowProps) => {
+    'use memo'
     const { t } = useTranslation(['main', 'resources'])
     const selector = React.useMemo(() => shipRowDataSelectorFactory(shipId), [shipId])
     const { ship, $ship, $shipTypes, labelStatus, shipAvatarColor } = useSelector(

@@ -7,6 +7,9 @@ import { SettingRow, SwitchRow } from 'views/components/settings/components/sett
 import { useConfig } from 'views/components/settings/components/use-config'
 import { ROOT } from 'views/env'
 
+import { settingEntryAnchor } from '../schema-types'
+import { PLUGIN_ENTRY } from './schema'
+
 const MIRRORS: Record<string, { name: string }> = require(
   path.join(ROOT, 'assets', 'data', 'mirror.json'),
 )
@@ -28,11 +31,13 @@ export const PluginOptions = () => {
   return (
     <>
       <SwitchRow
+        id={settingEntryAnchor(PLUGIN_ENTRY.autoswitch)}
         label={t('Switch to Plugin Automatically')}
         configName="poi.autoswitch.enabled"
         defaultValue
       />
       <SwitchRow
+        id={settingEntryAnchor(PLUGIN_ENTRY.autoswitchMain)}
         label={t('Enable autoswitch for main panel')}
         configName="poi.autoswitch.main"
         defaultValue
@@ -40,15 +45,21 @@ export const PluginOptions = () => {
         indent
       />
       <SwitchRow
+        id={settingEntryAnchor(PLUGIN_ENTRY.autoUpdate)}
         label={t('Update plugins at startup')}
         configName="packageManager.enableAutoUpdate"
         defaultValue
       />
       <SwitchRow
+        id={settingEntryAnchor(PLUGIN_ENTRY.beta)}
         label={t('Try plugin beta version')}
         configName="packageManager.enableBetaPluginCheck"
       />
-      <SettingRow label={t('npm server')} labelFor="setting-npm-mirror">
+      <SettingRow
+        id={settingEntryAnchor(PLUGIN_ENTRY.npmMirror)}
+        label={t('npm server')}
+        labelFor="setting-npm-mirror"
+      >
         <HTMLSelect
           id="setting-npm-mirror"
           value={mirror}

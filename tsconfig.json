@@ -8,10 +8,9 @@
     ],
     "jsx": "react",
     "strict": true,
-    "baseUrl": "./",
     "paths": {
-      "views/*": [
-        "./views/*"
+      "*": [
+        "./*"
       ]
     },
     "typeRoots": [
@@ -22,11 +21,9 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "importHelpers": true,
-    "moduleResolution": "bundler",
-    "ignoreDeprecations": "6.0"
+    "moduleResolution": "bundler"
   },
   "exclude": [
-    "eslint.config.mts",
     "app_compiled",
     ".storybook",
     "vitest.config.mts",

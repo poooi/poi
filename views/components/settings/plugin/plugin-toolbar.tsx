@@ -13,11 +13,12 @@ import {
 } from '@blueprintjs/core'
 import { shell } from 'electron'
 import { join } from 'path'
-import React, { type ReactNode, useState } from 'react'
+import React, { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from 'styled-components'
 import { PLUGIN_PATH } from 'views/env'
 
+import { clearPendingPluginPanel, subscribePluginPanel } from '../navigation'
 import { PLUGIN_FILTERS, type PluginFilter } from './plugin-filter'
 
 const Bar = styled.div`
@@ -122,6 +123,15 @@ export const PluginToolbar = ({
 }: Props) => {
   const { t } = useTranslation('setting')
   const [openPanel, setOpenPanel] = useState<'add' | 'options' | null>(null)
+  useEffect(() => {
+    const unsubscribe = subscribePluginPanel((panel) => {
+      setOpenPanel(panel)
+    })
+    return () => {
+      clearPendingPluginPanel()
+      unsubscribe()
+    }
+  }, [])
   const togglePanel = (panel: 'add' | 'options') =>
     setOpenPanel((current) => (current === panel ? null : panel))
   const filtering = query.trim() !== '' || filter !== 'all'

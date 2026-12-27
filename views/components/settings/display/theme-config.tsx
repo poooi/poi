@@ -15,7 +15,14 @@ import { EXROOT } from 'views/env'
 import { toggleModal } from 'views/env-parts/modal'
 import { fileUrl } from 'views/utils/tools'
 
+import { settingEntryAnchor } from '../schema-types'
 import { TabAreaRow } from './layout-config'
+import {
+  AVATAR_BACKGROUND_OPTIONS,
+  DISPLAY_ENTRY,
+  ICON_SET_OPTIONS,
+  getBackgroundOptions,
+} from './schema'
 import { ZoomRow } from './zooming-config'
 
 const { openPath } = shell
@@ -25,16 +32,7 @@ const PreviewImage = styled.img`
   max-height: 15em;
 `
 
-const supportsVibrancy = ['darwin', 'win32'].includes(process.platform)
-
-const avatarType = [
-  { name: 'setting:none', value: 'none' },
-  { name: 'setting:Type', value: 'shiptype' },
-  { name: 'data:Range', value: 'range' },
-  { name: 'main:Ship tag', value: 'tag' },
-  { name: 'data:Speed', value: 'speed' },
-  { name: 'setting:Rarity', value: 'rarity' },
-]
+const backgroundOptions = getBackgroundOptions(process.platform)
 
 export const AppearanceConfig = () => {
   const { t } = useTranslation('setting')
@@ -65,7 +63,11 @@ export const AppearanceConfig = () => {
 
   return (
     <Section title={t('Appearance')}>
-      <SettingRow label={t('Themes')} labelFor="setting-theme">
+      <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.theme)}
+        label={t('Themes')}
+        labelFor="setting-theme"
+      >
         <HTMLSelect id="setting-theme" value={theme} onChange={handleSetTheme}>
           {themes.map((name) => (
             <option key={name} value={name}>
@@ -75,16 +77,27 @@ export const AppearanceConfig = () => {
         </HTMLSelect>
       </SettingRow>
 
-      <SettingRow label={t('Background')} labelFor="setting-background">
+      <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.background)}
+        label={t('Background')}
+        labelFor="setting-background"
+      >
         <HTMLSelect id="setting-background" value={vibrant} onChange={handleSetVibrancy}>
-          <option value={0}>{t('Default')}</option>
-          {supportsVibrancy && <option value={1}>{t('Vibrance')}</option>}
-          <option value={2}>{t('Custom background')}</option>
+          {backgroundOptions.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {t(label)}
+            </option>
+          ))}
         </HTMLSelect>
       </SettingRow>
 
       {vibrant === 2 && (
-        <SettingRow label={t('Custom background')} indent stacked>
+        <SettingRow
+          id={settingEntryAnchor(DISPLAY_ENTRY.customBackground)}
+          label={t('Custom background')}
+          indent
+          stacked
+        >
           <FolderPickerConfig
             label={t('Custom background')}
             configName="poi.appearance.background"
@@ -106,7 +119,11 @@ export const AppearanceConfig = () => {
         </SettingRow>
       )}
 
-      <SettingRow label={t('Custom CSS')} description={t('custom-css-description')}>
+      <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.customCss)}
+        label={t('Custom CSS')}
+        description={t('custom-css-description')}
+      >
         <Button variant="minimal" intent={Intent.PRIMARY} onClick={handleOpenCustomCss}>
           {t('Edit custom CSS')}
         </Button>
@@ -119,7 +136,7 @@ export const AppearanceConfig = () => {
 
 export const PanelsConfig = () => {
   const { t } = useTranslation('setting')
-  const enableAvatar = useConfig('poi.appearance.avatar', false)
+  const enableAvatar = useConfig('poi.appearance.avatar', true)
   const selectedAvatarType = useConfig('poi.appearance.avatarType', 'rarity')
 
   const handleSetAvatarType = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -130,25 +147,37 @@ export const PanelsConfig = () => {
     <Section title={t('Panels')}>
       <TabAreaRow />
       <SwitchRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.smoothTransition)}
         label={t('Enable Smooth Transition')}
         configName="poi.transition.enable"
         defaultValue
       />
       <SwitchRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.fleetDetail)}
         label={t('Display detailed fleet info in main panel')}
         configName="poi.appearance.enableOverviewFleetDetail"
       />
-      <SwitchRow label={t('Show shipgirl avatar')} configName="poi.appearance.avatar" />
-      <SettingRow label={t('AvatarBackground')} labelFor="setting-avatar-type" indent>
+      <SwitchRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.avatar)}
+        label={t('Show shipgirl avatar')}
+        configName="poi.appearance.avatar"
+        defaultValue
+      />
+      <SettingRow
+        id={settingEntryAnchor(DISPLAY_ENTRY.avatarBackground)}
+        label={t('AvatarBackground')}
+        labelFor="setting-avatar-type"
+        indent
+      >
         <HTMLSelect
           id="setting-avatar-type"
           value={selectedAvatarType}
           onChange={handleSetAvatarType}
           disabled={!enableAvatar}
         >
-          {avatarType.map(({ name, value }) => (
+          {AVATAR_BACKGROUND_OPTIONS.map(({ label, value }) => (
             <option key={value} value={value}>
-              {t(name)}
+              {t(label)}
             </option>
           ))}
         </HTMLSelect>
@@ -158,8 +187,8 @@ export const PanelsConfig = () => {
 }
 
 const ICON_SETS = [
-  { key: 'equipmentIcons', label: 'Equipment icons' },
-  { key: 'resourceIcons', label: 'Resource icons' },
+  { key: 'equipmentIcons', entryId: DISPLAY_ENTRY.equipmentIcons, label: 'Equipment icons' },
+  { key: 'resourceIcons', entryId: DISPLAY_ENTRY.resourceIcons, label: 'Resource icons' },
 ] as const
 
 export const IconsConfig = () => {
@@ -170,8 +199,13 @@ export const IconsConfig = () => {
 
   return (
     <Section title={t('Icons')}>
-      {ICON_SETS.map(({ key, label }) => (
-        <SettingRow key={key} label={t(label)} labelFor={`setting-${key}`}>
+      {ICON_SETS.map(({ key, entryId, label }) => (
+        <SettingRow
+          key={key}
+          id={settingEntryAnchor(entryId)}
+          label={t(label)}
+          labelFor={`setting-${key}`}
+        >
           <HTMLSelect
             id={`setting-${key}`}
             value={values[key]}
@@ -180,9 +214,11 @@ export const IconsConfig = () => {
               if (isIconSet(next)) config.set(`poi.appearance.${key}`, next)
             }}
           >
-            <option value="reconstructed">{t('HD game-style icons')}</option>
-            <option value="game">{t('Original game icons')}</option>
-            <option value="classic">{t('Simplified icons')}</option>
+            {ICON_SET_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
           </HTMLSelect>
         </SettingRow>
       ))}

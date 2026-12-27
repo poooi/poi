@@ -2,7 +2,7 @@ import type { UserConfig } from 'vite'
 
 import path from 'node:path'
 
-import { poiAssetsPlugin } from './vite-poi-plugin.mts'
+import { poiAssetsPlugin, poiReactCompilerPlugin } from './vite-poi-plugin.mts'
 
 /**
  * Single source of truth for the aliases and browser-only shims shared by the
@@ -89,7 +89,7 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
         },
       ],
     },
-    plugins: [poiAssetsPlugin(repoRoot)],
+    plugins: [poiAssetsPlugin(repoRoot), poiReactCompilerPlugin(repoRoot)],
     define: {
       // Point `process` at the single writable runtime object installed by
       // shims/globals. Do not define an object literal or `process.platform`
@@ -99,7 +99,13 @@ export function getPoiViteConfig(repoRoot: string): UserConfig {
       global: 'globalThis',
     },
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react/jsx-runtime', 'styled-components'],
+      include: [
+        'react',
+        'react-compiler-runtime',
+        'react-dom',
+        'react/jsx-runtime',
+        'styled-components',
+      ],
     },
   }
 }

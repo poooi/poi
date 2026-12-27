@@ -1,4 +1,4 @@
-import i18next from 'views/env-parts/i18next'
+import type { TFunction } from 'i18next'
 
 const types = {
   api_taik: 'HP',
@@ -29,7 +29,7 @@ type SlotItem = { api_type: number[] } & { [K in SlotItemKey]?: number }
 
 const isSlotItemKey = (k: string): k is SlotItemKey => k in types
 
-export function getItemData(slotitem: SlotItem): string[] {
+export function getItemData(t: TFunction, slotitem: SlotItem): string[] {
   const data: string[] = []
   for (const type of Object.keys(types)) {
     if (!isSlotItemKey(type)) continue
@@ -37,17 +37,17 @@ export function getItemData(slotitem: SlotItem): string[] {
     if (val == null || val === 0) continue
 
     if (type === 'api_leng') {
-      data.push(`${i18next.t('data:' + types[type])} ${i18next.t('data:' + range[val - 1])}`)
+      data.push(`${t('data:' + types[type])} ${t('data:' + range[val - 1])}`)
     } else if (
       slotitem.api_type[2] === 48 &&
       (type === 'api_houk' || type === 'api_houm') &&
       val > 0
     ) {
-      data.push(`${i18next.t('data:' + landbaseFighterTypes[type])} +${val}`)
+      data.push(`${t('data:' + landbaseFighterTypes[type])} +${val}`)
     } else if (val > 0) {
-      data.push(`${i18next.t('data:' + types[type])} +${val}`)
+      data.push(`${t('data:' + types[type])} +${val}`)
     } else {
-      data.push(`${i18next.t('data:' + types[type])} ${val}`)
+      data.push(`${t('data:' + types[type])} ${val}`)
     }
   }
   return data

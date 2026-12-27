@@ -223,8 +223,20 @@ export const DEFAULT_SELECTOR_TABLES: SelectorTables = {
     { shipMstIds: [978], slot: 2, exclude: [2] },
     // 時雨改三 / 吹雪改三
     { shipMstIds: [961, 1035], slot: 3, exclude: [1, 5] },
-    // 長波改二補 / 朝霜改二補 / 涼波改二補
-    { shipMstIds: [743, 744, 745], slot: 3, allowOnly: [21, 43] },
+    // 長波改二補 / 朝霜改二補 / 涼波改二補 / 五月雨改補
+    { shipMstIds: [743, 744, 745, 757], slot: 3, allowOnly: [21, 43] },
+    // 北上改三
+    { shipMstIds: [1071], slot: 3, fromSlot: true, exclude: [1, 2, 5, 10, 11, 45] },
+    // 扶桑改二補 / 山城改二補
+    { shipMstIds: [748, 749], slot: 3, fromSlot: true, allowOnly: [11, 18, 19, 21, 43, 46] },
+    // 青葉改偵
+    { shipMstIds: [753], slot: 3, fromSlot: true, exclude: [1, 2, 10, 11, 13, 22, 24, 45, 46] },
+    // 由良改二偵 / 川内改二偵 / 高波改二偵 / 萩風改偵
+    { shipMstIds: [750, 751, 752, 756], slot: 3, exclude: [1, 2, 5, 13, 22, 24, 46] },
+    // 嵐改襲
+    { shipMstIds: [755], slot: 3, exclude: [1, 5] },
+    // 伊58改哨
+    { shipMstIds: [754], slot: 2, exclude: [5, 11, 22, 32, 45, 46] },
   ],
 }
 

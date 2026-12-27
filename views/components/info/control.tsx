@@ -241,7 +241,7 @@ export const PoiControl = () => {
   const editableTimeoutRef = useRef(0)
   const extendTimeoutRef = useRef(0)
   const propsRef = useRef({ muted, editable, t })
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   propsRef.current = { muted, editable, t }
 
   const handleLabel = useCallback((column: string, text: string) => {
@@ -587,7 +587,7 @@ export const PoiControl = () => {
         ipcRenderer.removeListener('touchbar', touchbarListener)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, []) // mount-once; handleConfigChange and touchbarListener are stable
 
   // keep the touchbar icons in sync with the states they reflect; this is a
@@ -668,7 +668,7 @@ export const PoiControl = () => {
       // separated actions keep right click, but no longer pop up the alternate
       return withAlternate ? action : { ...action, altIcon: undefined }
     }
-    /* eslint-disable react-hooks/refs -- handlers read propsRef in events only, not during render */
+    /* eslint-disable react-hooks-js/refs -- handlers read propsRef in events only, not during render */
     return [...bar.pinned, ...bar.drawer].map((slot) => {
       const column = `${slot.id}:${slot.kind}`
       const item = toItem(slot)
@@ -684,7 +684,7 @@ export const PoiControl = () => {
         />
       )
     })
-    /* eslint-enable react-hooks/refs */
+    /* eslint-enable react-hooks-js/refs */
   }, [
     bar,
     t,
