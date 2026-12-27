@@ -111,7 +111,8 @@ export const NavigatorBar = () => {
       targetUrl.startsWith('http://') || targetUrl.startsWith('https://')
         ? targetUrl
         : `http://${targetUrl}`
-    webview?.loadURL?.(resolved)
+    // Rejects when the load is aborted or fails, which onFailLoad already shows
+    webview?.loadURL?.(resolved)?.catch(() => {})
     setUrl(resolved)
   }
 
