@@ -117,7 +117,7 @@ const ElectronWebView = forwardRef<ExtendedWebviewTag | undefined, Props>(
     // storing entries in state, which re-rendered this component every frame
     // during a resize
     const onResizeRef = useRef(onResize)
-    // eslint-disable-next-line react-hooks/refs
+    // eslint-disable-next-line react-hooks-js/refs
     onResizeRef.current = onResize
 
     const observer = useMemo(

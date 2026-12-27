@@ -3,6 +3,7 @@ import { map } from 'lodash'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Markdown as ReactMarkdown } from 'views/components/etc/markdown'
+import { SuppressSettingAnchorsContext } from 'views/components/settings/components/anchor-context'
 import { SwitchConfig } from 'views/components/settings/components/switch'
 import { ResolutionConfig } from 'views/components/settings/display/resolution-config'
 import { ProxiesConfig } from 'views/components/settings/network'
@@ -46,10 +47,12 @@ const WelcomeMessage = () => {
 }
 
 const QuickSettings = () => (
-  <div>
-    <ResolutionConfig />
-    <ProxiesConfig />
-  </div>
+  <SuppressSettingAnchorsContext.Provider value={true}>
+    <div>
+      <ResolutionConfig />
+      <ProxiesConfig />
+    </div>
+  </SuppressSettingAnchorsContext.Provider>
 )
 
 const Content = () => {

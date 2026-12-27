@@ -21,8 +21,27 @@ import {
  * to re-read the corresponding module in `kc-main-js-explode`.
  *
  * They are only as fresh as the fixture: refresh
- * `views/utils/__tests__/fixtures/api_start2.json` from a recent capture to
- * make them meaningful again after a game update.
+ * `views/utils/__tests__/fixtures/api_start2.json` after a game update to make
+ * them meaningful again.
+ *
+ * How to refresh `views/utils/__tests__/fixtures/api_start2.json`:
+ * 1. Obtain a current `api_start2` payload — either the `body` field from a
+ *    recent poi response-saver `api_start2/getData` capture, or the `api_data`
+ *    field from the gzip-compressed `api_start2` file in
+ *    `antest1/kcanotify-gamedata` (`master/api_start2`).
+ * 2. Write the `api_data` object (top-level `api_mst_*` keys sorted, minified
+ *    JSON) to `views/utils/__tests__/fixtures/api_start2.json`, e.g.:
+ *    ```bash
+ *    curl -sL https://raw.githubusercontent.com/antest1/kcanotify-gamedata/master/api_start2 \
+ *      | node -e '
+ *        const fs = require("fs"), zlib = require("zlib");
+ *        const { api_data } = JSON.parse(zlib.gunzipSync(fs.readFileSync(0)).toString("utf8"));
+ *        const sorted = Object.fromEntries(Object.keys(api_data).sort().map((k) => [k, api_data[k]]));
+ *        fs.writeFileSync("views/utils/__tests__/fixtures/api_start2.json", JSON.stringify(sorted));
+ *      '
+ *    ```
+ * 3. Run `npm test` to verify both these drift guards and all other unit tests
+ *    that import the shared fixture.
  */
 
 const spec = it
@@ -194,6 +213,17 @@ describe('per-slot exclusions vs master data', () => {
       743: '長波改二補',
       744: '朝霜改二補',
       745: '涼波改二補',
+      757: '五月雨改補',
+      1071: '北上改三',
+      748: '扶桑改二補',
+      749: '山城改二補',
+      753: '青葉改偵',
+      750: '由良改二偵',
+      751: '川内改二偵',
+      752: '高波改二偵',
+      756: '萩風改偵',
+      755: '嵐改襲',
+      754: '伊58改哨',
     }
     const named = [
       ...new Set(DEFAULT_SELECTOR_TABLES.slotExclusions.flatMap((rule) => rule.shipMstIds)),

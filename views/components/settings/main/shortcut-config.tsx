@@ -20,7 +20,9 @@ let keyListener: KeyListener | null = null
 
 // the component records a key string, so it only accepts config paths whose value is a shortcut string
 type ShortcutConfigName =
-  'poi.shortcut.bosskey' | 'poi.shortcut.bosskey.macos' | 'poi.shortcut.search'
+  | 'poi.shortcut.bosskey'
+  | 'poi.shortcut.bosskey.macos'
+  | 'poi.shortcut.search'
 
 interface Props {
   configName: ShortcutConfigName
@@ -44,7 +46,7 @@ export const ShortcutConfig = ({
   )
   const [recording, setRecording] = useState(false)
   const valueRef = useRef(value)
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks-js/refs
   valueRef.current = value
 
   const keyShouldIgnore = (character: string) => {

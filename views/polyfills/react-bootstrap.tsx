@@ -87,7 +87,6 @@ class OverlayTriggerInner extends Component<OverlayTriggerInnerProps, OverlayTri
     trigger: ['hover', 'focus'],
   }
 
-  private _mountNode: null = null
   private _hoverShowDelay: ReturnType<typeof setTimeout> | null = null
   private _hoverHideDelay: ReturnType<typeof setTimeout> | null = null
   private t: ReturnType<typeof setInterval> | undefined
@@ -106,8 +105,6 @@ class OverlayTriggerInner extends Component<OverlayTriggerInnerProps, OverlayTri
 
     this.handleMouseOver = (e) => this.handleMouseOverOut(this.handleDelayedShow, e, 'fromElement')
     this.handleMouseOut = (e) => this.handleMouseOverOut(this.handleDelayedHide, e, 'toElement')
-
-    this._mountNode = null
 
     this.state = {
       show: props.defaultOverlayShown ?? false,

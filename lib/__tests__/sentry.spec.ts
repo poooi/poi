@@ -17,7 +17,7 @@ vi.mock('@sentry/electron', () => ({
   configureScope: mockConfigureScope,
 }))
 
-import { init } from '../sentry'
+import { findPluginName, init } from '../sentry'
 import { FILTERED } from '../sentry-scrubber'
 
 const getInitOptions = (): InitOptionsArg => {
@@ -28,6 +28,48 @@ const getInitOptions = (): InitOptionsArg => {
   }
   return options
 }
+
+const eventOf = (...filenames: string[]) => ({
+  exception: { values: [{ stacktrace: { frames: filenames.map((filename) => ({ filename })) } }] },
+})
+
+describe('findPluginName', () => {
+  it('finds the plugin on Windows and POSIX paths', () => {
+    expect(
+      findPluginName(eventOf('C:\\poi\\plugins\\node_modules\\poi-plugin-report\\index.js')),
+    ).toBe('poi-plugin-report')
+    expect(findPluginName(eventOf('/poi/plugins/node_modules/poi-plugin-report/index.js'))).toBe(
+      'poi-plugin-report',
+    )
+  })
+
+  it('includes the scope of scoped plugins', () => {
+    expect(
+      findPluginName(eventOf('C:\\poi\\plugins\\node_modules\\@scope\\poi-plugin-x\\index.js')),
+    ).toBe('@scope/poi-plugin-x')
+    expect(findPluginName(eventOf('/poi/plugins/node_modules/@scope/poi-plugin-x/index.js'))).toBe(
+      '@scope/poi-plugin-x',
+    )
+  })
+
+  it('picks the plugin nearest to the throw', () => {
+    expect(
+      findPluginName(
+        eventOf(
+          '/poi/plugins/node_modules/poi-plugin-outer/index.js',
+          '/poi/views/env-parts/data-resolver.js',
+          '/poi/plugins/node_modules/poi-plugin-inner/index.js',
+          '/poi/node_modules/lodash/lodash.js',
+        ),
+      ),
+    ).toBe('poi-plugin-inner')
+  })
+
+  it('ignores errors without plugin frames', () => {
+    expect(findPluginName(eventOf('/poi/node_modules/redux/redux.js'))).toBeUndefined()
+    expect(findPluginName({})).toBeUndefined()
+  })
+})
 
 describe('lib/sentry', () => {
   beforeEach(() => {
@@ -105,6 +147,45 @@ describe('lib/sentry', () => {
     expect(result?.exception?.values?.[0].stacktrace?.frames?.[0]).toEqual({
       filename: `/home/${FILTERED}/custom/plugin.js`,
       abs_path: `/home/${FILTERED}/custom/plugin.js`,
+    })
+  })
+
+  it('tags and fingerprints plugin errors before scrubbing frame paths', async () => {
+    init({
+      build: '17147ba3',
+      paths: ['/home/alice/.config/poi/plugins/node_modules'],
+    })
+
+    const options = getInitOptions()
+
+    const event: BeforeSendEvent = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'boom',
+            stacktrace: {
+              frames: [
+                {
+                  filename:
+                    '/home/alice/.config/poi/plugins/node_modules/poi-plugin-report/index.js',
+                  abs_path:
+                    '/home/alice/.config/poi/plugins/node_modules/poi-plugin-report/index.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }
+
+    const result = await options.beforeSend?.(event, {})
+    expect(result?.tags?.plugin).toBe('poi-plugin-report')
+    expect(result?.fingerprint).toEqual(['{{ default }}', 'poi-plugin-report'])
+    expect(result?.exception?.values?.[0].stacktrace?.frames?.[0]).toEqual({
+      filename: 'poi-plugin-report/index.js',
+      abs_path: 'poi-plugin-report/index.js',
     })
   })
 

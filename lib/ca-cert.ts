@@ -1,5 +1,6 @@
 import { X509Certificate } from 'crypto'
 import fs from 'fs-extra'
+import { isIP } from 'net'
 
 export interface CACertVerifierOptions {
   getCAPath: () => string
@@ -7,13 +8,44 @@ export interface CACertVerifierOptions {
 }
 
 export interface CACertVerifier {
-  verify: (data: string | Buffer) => boolean
+  verify: (data: string | Buffer, url: string, error: string) => boolean
 }
+
+interface VerificationCacheEntry {
+  result: boolean
+  expiresAt?: number
+}
+
+// Only override Chromium's trust decision when the sole failure is an untrusted
+// certificate authority (e.g. a user-configured custom CA). Other errors such
+// as ERR_CERT_COMMON_NAME_INVALID or ERR_CERT_DATE_INVALID must stay rejected.
+const CERT_AUTHORITY_INVALID_ERROR = 'net::ERR_CERT_AUTHORITY_INVALID'
 
 // Certificate data can be large and repeated handshakes reuse the same peer
 // certificate. Keep a small per-verifier LRU so a long-lived process cannot
 // grow this cache without bound.
 const VERIFICATION_CACHE_LIMIT = 64
+
+const parseHostname = (url: string): string | undefined => {
+  try {
+    const { hostname } = new URL(url)
+    if (!hostname) {
+      return undefined
+    }
+    return hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname
+  } catch {
+    return undefined
+  }
+}
+
+const isWithinValidity = (certificate: X509Certificate, now: number): boolean => {
+  const validFrom = certificate.validFromDate.getTime()
+  const validTo = certificate.validToDate.getTime()
+  return !Number.isNaN(validFrom) && !Number.isNaN(validTo) && now >= validFrom && now <= validTo
+}
+
+const matchesHost = (certificate: X509Certificate, hostname: string): boolean =>
+  isIP(hostname) ? Boolean(certificate.checkIP(hostname)) : Boolean(certificate.checkHost(hostname))
 
 /**
  * Build an independent custom-CA verifier. Each caller (main process and game
@@ -26,7 +58,7 @@ export function createCACertVerifier({
 }: CACertVerifierOptions): CACertVerifier {
   let caCert: X509Certificate | undefined
   let caCertLoadFailed = false
-  const verificationCache = new Map<string | Buffer, boolean>()
+  const verificationCache = new Map<string, VerificationCacheEntry>()
 
   const ensureCACert = (): void => {
     if (caCertLoadFailed || caCert) {
@@ -47,31 +79,42 @@ export function createCACertVerifier({
     }
   }
 
-  const cachedResult = (data: string | Buffer): boolean | undefined => {
-    if (!verificationCache.has(data)) {
+  const cachedResult = (cacheKey: string, now: number): boolean | undefined => {
+    const entry = verificationCache.get(cacheKey)
+    if (entry === undefined) {
       return undefined
     }
-    const result = verificationCache.get(data)
-    // Refresh insertion order for LRU eviction.
-    verificationCache.delete(data)
-    if (result !== undefined) {
-      verificationCache.set(data, result)
+    if (entry.expiresAt !== undefined && now > entry.expiresAt) {
+      verificationCache.delete(cacheKey)
+      return undefined
     }
-    return result
+    // Refresh insertion order for LRU eviction.
+    verificationCache.delete(cacheKey)
+    verificationCache.set(cacheKey, entry)
+    return entry.result
   }
 
-  const cacheResult = (data: string | Buffer, result: boolean): void => {
+  const cacheResult = (cacheKey: string, entry: VerificationCacheEntry): void => {
     if (verificationCache.size >= VERIFICATION_CACHE_LIMIT) {
       const oldest = verificationCache.keys().next().value
       if (oldest !== undefined) {
         verificationCache.delete(oldest)
       }
     }
-    verificationCache.set(data, result)
+    verificationCache.set(cacheKey, entry)
   }
 
   return {
-    verify(data: string | Buffer): boolean {
+    verify(data: string | Buffer, url: string, error: string): boolean {
+      if (error !== CERT_AUTHORITY_INVALID_ERROR) {
+        return false
+      }
+
+      const hostname = parseHostname(url)
+      if (!hostname) {
+        return false
+      }
+
       ensureCACert()
       if (!caCert) {
         // Unconfigured and failed-CA states return false. Do not cache the
@@ -79,17 +122,37 @@ export function createCACertVerifier({
         return false
       }
 
-      const cached = cachedResult(data)
-      if (cached !== undefined) {
-        return cached
+      const now = Date.now()
+      if (!caCert.ca || !isWithinValidity(caCert, now)) {
+        return false
       }
 
       // A malformed peer certificate keeps the caller's original error
       // semantics (it throws), but it must not latch the CA failure state or
       // prevent later peers from being verified.
       const cert = new X509Certificate(data)
-      const result = cert.verify(caCert.publicKey)
-      cacheResult(data, result)
+      const cacheKey = `${cert.fingerprint256}\0${hostname}`
+
+      const cached = cachedResult(cacheKey, now)
+      if (cached !== undefined) {
+        return cached
+      }
+
+      const result =
+        isWithinValidity(cert, now) &&
+        cert.checkIssued(caCert) &&
+        cert.verify(caCert.publicKey) &&
+        matchesHost(cert, hostname)
+
+      if (result) {
+        const expiresAt = Math.min(caCert.validToDate.getTime(), cert.validToDate.getTime())
+        cacheResult(cacheKey, { result: true, expiresAt })
+      } else if (now >= cert.validFromDate.getTime()) {
+        // Do not cache failures for not-yet-valid certificates so they can
+        // succeed once their validity window starts.
+        cacheResult(cacheKey, { result: false })
+      }
+
       return result
     },
   }

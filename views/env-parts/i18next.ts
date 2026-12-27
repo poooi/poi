@@ -7,34 +7,12 @@ import { toString, each, debounce } from 'lodash'
 import path from 'path'
 import { initReactI18next } from 'react-i18next'
 import { format } from 'util'
+import { LOCALES } from 'views/utils/locale'
 import { readI18nResources, escapeI18nKey, cjkSpacing } from 'views/utils/tools'
 
 import { config } from './config'
 import { isMain, ROOT } from './const'
 import { dbg } from './dbg'
-
-const LOCALES = [
-  {
-    locale: 'zh-CN',
-    lng: '简体中文',
-  },
-  {
-    locale: 'zh-TW',
-    lng: '正體中文',
-  },
-  {
-    locale: 'ja-JP',
-    lng: '日本語',
-  },
-  {
-    locale: 'en-US',
-    lng: 'English',
-  },
-  {
-    locale: 'ko-KR',
-    lng: '한국어',
-  },
-]
 
 type I18nResources = Record<string, Record<string, object>>
 
@@ -61,7 +39,7 @@ declare global {
   interface Window {
     /** @deprecated Use `config.get('poi.misc.language')` instead */
     language?: string
-    /** @deprecated Use `import { LOCALES } from 'views/env-parts/i18next'` instead */
+    /** @deprecated Use `import { LOCALES } from 'views/utils/locale'` instead */
     LOCALES: Array<{ locale: string; lng: string }>
     /** @deprecated Use `import i18next from 'views/env-parts/i18next'` instead */
     i18next?: ReturnType<typeof createInstance>
@@ -69,10 +47,10 @@ declare global {
     i18n: Record<string, FallbackInstance | ResourcesFallback>
   }
 }
-window.LOCALES = LOCALES
+window.LOCALES = [...LOCALES]
 
-const normalizeLanguage = (language: string) => {
-  if (!LOCALES.map((lng) => lng.locale).includes(language)) {
+const normalizeLanguage = (language: string): string => {
+  if (!LOCALES.some((lng) => lng.locale === language)) {
     switch (language.slice(0, 2).toLowerCase()) {
       case 'zh':
         return 'zh-TW'
@@ -108,6 +86,9 @@ i18next.use(initReactI18next).init({
   react: {
     useSuspense: true,
     nsMode: 'fallback',
+    // Plugins add bundles after startup. Without this `t` keeps its identity and
+    // components memoized on it (React Compiler) never show the new text.
+    bindI18nStore: 'added',
   },
   saveMissing: dbg && dbg?.extra('i18next-save-missing')?.isEnabled(),
   missingKeyHandler: function (lng, ns, key, fallbackValue) {
@@ -179,8 +160,20 @@ export const emitResourceAddedDebounce = debounce(() => {
   i18next.store.emit('added', 'zh-CN', 'others', {})
 }, 500)
 
-export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (...props) => {
-  const response = i18next.addResourceBundle(...props)
+// Every mounted `useTranslation` re-renders on `added` (see `bindI18nStore`), and
+// a plugin adds one bundle per locale, so add silently and notify once.
+export const addResourceBundleDebounce: typeof i18next.addResourceBundle = (
+  lng,
+  ns,
+  resources,
+  deep,
+  overwrite,
+  options,
+) => {
+  const response = i18next.addResourceBundle(lng, ns, resources, deep, overwrite, {
+    ...options,
+    silent: true,
+  })
   emitResourceAddedDebounce()
   return response
 }
