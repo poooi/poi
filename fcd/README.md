@@ -50,6 +50,24 @@ data 数据将会直接插入`store.fcd.${name}`路径。
 store.fcd.example = [1, 1, 2, 3, 5, 8]
 ```
 
+## 构建与同步 FCD 数据
+
+在仓库根目录执行 `node fcd/build.js` 会校验并构建全部 FCD 数据文件到 `assets/data/fcd/`，并同步更新 `assets/data/fcd/meta.json`（仅对数据发生变化的条目递增 `meta.version`）：
+
+- `map.json`（来源：`fcd/map.json`）
+- `shipavatar.json`（来源：`fcd/shipavatar.json`）
+- `shiptag.json`（来源：`fcd/shiptag.cson`）
+- `questgoal.json`（来源：`assets/data/quest_goal/*.cson`）
+- `gameselector.json`（来源：`views/utils/game-selector/tables.ts` 中的 `DEFAULT_SELECTOR_TABLES`）
+
+修改 `views/utils/game-selector/tables.ts` 或上述任意源文件后，只需运行：
+
+```bash
+node fcd/build.js
+```
+
+即可重新生成对应的 `assets/data/fcd/<name>.json` 与 `assets/data/fcd/meta.json`，无需手动编辑生成的 JSON 文件。
+
 ## 更新 map.json
 
 `gen-map.js` 直接从游戏的 kcs2 地图资源

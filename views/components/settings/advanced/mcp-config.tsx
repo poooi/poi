@@ -14,6 +14,9 @@ import { useConfig } from 'views/components/settings/components/use-config'
 import { toggleModal } from 'views/env-parts/modal'
 import { writeClipboardText } from 'views/services/clipboard'
 
+import { settingEntryAnchor } from '../schema-types'
+import { ADVANCED_ENTRY } from './schema'
+
 const DEFAULT_PORT = 17251
 
 const isMcpStatus = (value: unknown): value is McpStatus =>
@@ -134,6 +137,7 @@ export const McpConfig = () => {
   return (
     <Section title={t('MCP server')}>
       <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpEnabled)}
         label={t('Enable MCP server')}
         description={t('mcp-server-description')}
         configName="poi.mcp.enabled"
@@ -143,7 +147,7 @@ export const McpConfig = () => {
           <SettingRow label={t('Status')} description={statusDescription(status)} indent>
             <StatusTag status={status} />
           </SettingRow>
-          <SettingRow label={t('Port')} indent>
+          <SettingRow id={settingEntryAnchor(ADVANCED_ENTRY.mcpPort)} label={t('Port')} indent>
             <IntegerConfig
               clampValueOnBlur
               min={1024}
@@ -153,6 +157,7 @@ export const McpConfig = () => {
             />
           </SettingRow>
           <SettingRow
+            id={settingEntryAnchor(ADVANCED_ENTRY.mcpToken)}
             label={t('Access token')}
             description={t('mcp-token-description')}
             indent
@@ -185,6 +190,7 @@ export const McpConfig = () => {
             </Button>
           </SettingRow>
           <SettingRow
+            id={settingEntryAnchor(ADVANCED_ENTRY.mcpClientConfig)}
             label={t('Client configuration')}
             description={t('mcp-client-config-description')}
             indent
@@ -201,24 +207,33 @@ export const McpConfig = () => {
         </>
       )}
       <SettingRow description={t('mcp-allow-description')}>{null}</SettingRow>
-      <SwitchRow label={t('Allow screenshots')} configName="poi.mcp.allow.screenshot" indent />
       <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowScreenshot)}
+        label={t('Allow screenshots')}
+        configName="poi.mcp.allow.screenshot"
+        indent
+      />
+      <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowNavigation)}
         label={t('Allow switching tabs and panels')}
         configName="poi.mcp.allow.navigation"
         indent
       />
       <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowConfig)}
         label={t('Allow reading and changing settings')}
         configName="poi.mcp.allow.config"
         indent
       />
       <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowAppControl)}
         label={t('Allow app control')}
         description={t('mcp-allow-app-control-description')}
         configName="poi.mcp.allow.appControl"
         indent
       />
       <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowNotifications)}
         label={t('Forward notifications')}
         configName="poi.mcp.allow.notifications"
         indent

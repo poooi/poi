@@ -10,6 +10,9 @@ import { useConfig } from 'views/components/settings/components/use-config'
 import { config } from 'views/env'
 import notifCenter from 'views/env-parts/notif-center'
 
+import { settingEntryAnchor } from '../schema-types'
+import { GAMING_ENTRY } from './schema'
+
 /* the value is read out in the description, so the slider needs no tick labels and fits 360px */
 const VolumeSlider = styled(Slider)`
   width: 150px;
@@ -21,10 +24,20 @@ const formatVolume = (value: number) => `${Math.round(value * 100)}%`
 
 type NotifyType = 'construction' | 'expedition' | 'repair' | 'morale' | 'battleEnd' | 'others'
 
+const NOTIFY_TYPE_ENTRY: Record<NotifyType, string> = {
+  construction: GAMING_ENTRY.notifyConstruction,
+  expedition: GAMING_ENTRY.notifyExpedition,
+  repair: GAMING_ENTRY.notifyRepair,
+  morale: GAMING_ENTRY.notifyMorale,
+  battleEnd: GAMING_ENTRY.notifyBattleEnd,
+  others: GAMING_ENTRY.notifyOthers,
+}
+
 const TypeSwitch = ({ type, disabled }: { type: NotifyType; disabled: boolean }) => {
   const { t } = useTranslation('setting')
   return (
     <SwitchRow
+      id={settingEntryAnchor(NOTIFY_TYPE_ENTRY[type])}
       label={t(capitalize(type))}
       configName={`poi.notify.${type}.enabled`}
       defaultValue={true}
@@ -57,6 +70,7 @@ export const NotificationConfig = () => {
   return (
     <Section title={t('Notification')}>
       <SwitchRow
+        id={settingEntryAnchor(GAMING_ENTRY.notifications)}
         label={t('Enable notification')}
         configName="poi.notify.enabled"
         defaultValue={true}
@@ -65,7 +79,11 @@ export const NotificationConfig = () => {
         }
       />
 
-      <SettingRow label={t('Volume')} description={formatVolume(volume)}>
+      <SettingRow
+        id={settingEntryAnchor(GAMING_ENTRY.volume)}
+        label={t('Volume')}
+        description={formatVolume(volume)}
+      >
         <VolumeSlider
           disabled={!enabled}
           onChange={handleChangeVolume}
@@ -81,7 +99,11 @@ export const NotificationConfig = () => {
       <TypeSwitch type="construction" disabled={!enabled} />
 
       <TypeSwitch type="expedition" disabled={!enabled} />
-      <SettingRow label={t('Notify when expedition returns in')} indent>
+      <SettingRow
+        id={settingEntryAnchor(GAMING_ENTRY.notifyExpeditionValue)}
+        label={t('Notify when expedition returns in')}
+        indent
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -96,7 +118,11 @@ export const NotificationConfig = () => {
       <TypeSwitch type="repair" disabled={!enabled} />
 
       <TypeSwitch type="morale" disabled={!enabled} />
-      <SettingRow label={t('Notify when morale is greater than')} indent>
+      <SettingRow
+        id={settingEntryAnchor(GAMING_ENTRY.notifyMoraleValue)}
+        label={t('Notify when morale is greater than')}
+        indent
+      >
         <IntegerConfig
           clampValueOnBlur
           min={0}
@@ -109,6 +135,7 @@ export const NotificationConfig = () => {
 
       <TypeSwitch type="battleEnd" disabled={!enabled} />
       <SwitchRow
+        id={settingEntryAnchor(GAMING_ENTRY.notifyBattleEndBackground)}
         label={t('Notify only when not focused')}
         configName="poi.notify.battleEnd.onlyBackground"
         defaultValue={true}
@@ -116,6 +143,7 @@ export const NotificationConfig = () => {
         indent
       />
       <SwitchRow
+        id={settingEntryAnchor(GAMING_ENTRY.notifyBattleEndMuted)}
         label={t('Notify only when muted')}
         configName="poi.notify.battleEnd.onlyMuted"
         defaultValue={true}

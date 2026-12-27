@@ -2,7 +2,8 @@ import type { APIShip } from 'kcsapi/api_port/port/response'
 import type { APIMstShip, APIMstSlotitem } from 'kcsapi/api_start2/getData/response'
 import type { Equip, EquipsState } from 'views/redux/info/equips'
 
-import { Intent } from '@blueprintjs/core'
+// Not from the package root: that loads all of Blueprint in every test importing this module
+import { Intent } from '@blueprintjs/core/lib/cjs/common/intent'
 import _ from 'lodash'
 
 import { shipAvatarColor } from './color'

@@ -29,4 +29,5 @@ export const positionOf = (offset: number, perPage = ROWS_PER_PAGE): SelectorPos
  * not in a fleet.
  */
 export type RemodelPosition =
-  { kind: 'fleet'; fleet: number; index: number } | ({ kind: 'other' } & SelectorPosition)
+  | { kind: 'fleet'; fleet: number; index: number }
+  | ({ kind: 'other' } & SelectorPosition)

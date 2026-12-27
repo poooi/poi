@@ -9,6 +9,22 @@ export type PackagingType = 'asar' | 'dev' | 'unpacked'
 export type EventOrigin = 'plugin' | 'core'
 export type PluginLifecycleAction = 'load' | 'enable' | 'disable' | 'install' | 'uninstall'
 
+const PLUGIN_FRAME = /[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?poi-plugin-[^\\/]+)[\\/]/
+
+/**
+ * Finds the plugin nearest to where the error was thrown. Plugins run inside poi's response
+ * dispatch, so without this their unrelated errors share poi's frames and land in one issue.
+ */
+export const findPluginName = (event: Pick<Sentry.Event, 'exception'>): string | undefined => {
+  const frames = (event.exception?.values ?? []).flatMap((value) => value.stacktrace?.frames ?? [])
+  for (const { filename } of frames.toReversed()) {
+    const name = filename && PLUGIN_FRAME.exec(filename)?.[1]
+    if (name) {
+      return name.replace('\\', '/')
+    }
+  }
+}
+
 export interface SentryConfigLike {
   get(configPath: 'poi.misc.exceptionReporting', fallback?: boolean): boolean | undefined
   get(configPath: 'proxy.use', fallback?: string): string | undefined
@@ -288,6 +304,13 @@ export const init = ({
         return null
       }
 
+      // Must run before the paths are shortened
+      const plugin = findPluginName(event)
+      if (plugin) {
+        event.tags = { ...event.tags, plugin }
+        event.fingerprint = ['{{ default }}', plugin]
+      }
+
       each(get(event, 'exception.values'), (value) => {
         each(get(value, 'stacktrace.frames'), (frame) => {
           if (frame.filename) {
@@ -297,10 +320,12 @@ export const init = ({
       })
 
       const { origin, pluginId } = classifyEventOrigin(event)
+      const resolvedPluginId = pluginId ?? plugin
+      const resolvedOrigin: EventOrigin = resolvedPluginId ? 'plugin' : origin
       event.tags = {
         ...event.tags,
-        origin,
-        ...(pluginId ? { 'plugin.id': pluginId } : {}),
+        origin: resolvedOrigin,
+        ...(resolvedPluginId ? { 'plugin.id': resolvedPluginId } : {}),
         ...(config ? { proxy_mode: normalizeProxyMode(config.get('proxy.use', 'none')) } : {}),
       }
 

@@ -37,10 +37,12 @@ import {
 import { Section } from 'views/components/settings/components/section'
 import { RowDescription } from 'views/components/settings/components/setting-row'
 
+import { settingEntryAnchor } from '../schema-types'
 import { type ItemBox, pickInsertion, verticalDistance } from './drop-position'
+import { CONTROL_BAR_ANCHOR } from './schema'
 
 /** Same as CONTROL_BAR_SETTINGS_ANCHOR in views/components/info/control.tsx. */
-const ANCHOR = 'settings-control-bar'
+const ANCHOR = settingEntryAnchor('display.control-bar', CONTROL_BAR_ANCHOR)
 
 /** Names and icons as the bar shows them, without the volume / lock state. */
 const ACTIONS: Record<
@@ -577,7 +579,8 @@ export const ControlBarConfig = () => {
 
   return (
     <Section
-      title={<span id={ANCHOR}>{t('Control bar')}</span>}
+      id={ANCHOR}
+      title={<span>{t('Control bar')}</span>}
       actions={
         <ResetButton
           size="small"

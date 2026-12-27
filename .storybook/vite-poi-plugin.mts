@@ -119,7 +119,17 @@ export function poiReactCompilerPlugin(repoRoot: string): Plugin {
           plugins: filename.endsWith('.tsx') ? ['typescript', 'jsx'] : ['typescript'],
         },
         plugins: [
-          ['babel-plugin-react-compiler', { compilationMode: 'annotation', target: '18' }],
+          [
+            'babel-plugin-react-compiler',
+            {
+              compilationMode: 'annotation',
+              target: '18',
+              eslintSuppressionRules: [
+                'react-hooks-js/exhaustive-deps',
+                'react-hooks-js/rules-of-hooks',
+              ],
+            },
+          ],
         ],
       })
       if (result?.code == null) return undefined

@@ -201,7 +201,7 @@ export const PluginConfig = (): React.ReactElement => {
     return () => {
       pluginManager.off('installfailed', showGracefulRepairToast)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
   }, [])
 
   const checkUpdate = async () => {
