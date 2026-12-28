@@ -34,8 +34,9 @@ Core proficiency consumers use SVG directly. The paths `assets/img/airplane/alv1
 through `alv7.png` remain available for plugins. These PNGs are rasterized from the
 new proficiency SVGs at 124 × 156 px, retaining the original aspect ratio. The
 [consumer audit](../../../docs/proficiency-icon-consumers.md) confirms that all five
-referencing plugins set an explicit image height. Status SVGs replace unused legacy status
-PNGs; no core status-image consumer currently exists. Operation notifications
+referencing plugins set an explicit image height. Core has no status-image consumer, but
+the status PNGs in `views/components/main/assets/img/state` also remain available:
+poi-plugin-prophet uses `4.png` as a notification icon. Operation notifications
 retain PNGs under `assets/img/operation`, rasterized at 256 px from these SVGs:
 Electron's `nativeImage.createFromPath` rejected the SVGs in the Windows smoke
 check while accepting the PNGs. The SVG sources are retained here.
