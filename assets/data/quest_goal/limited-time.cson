@@ -8,12 +8,23 @@
 # deleted, because the game reuses limited-time ids for later campaigns and a
 # stale entry would then track the wrong quest. Each entry records when it was
 # implemented; check it against the latest maintenance notes before a release.
-# As of the 2026-12-18 update: the Xmas 2026 batch (962-965) is live, with no end
-# date yet.
+# As of the 2026-12-27 update: the Xmas 2026 batch (962-965) and the year-end 2026
+# batch (361, 1024, 1121) are live, with no end date yet.
 # Removed, their period having ended 2026-12-18: 369 and 386 (鎮守府秋刀魚祭り2026),
 # and 381 (秋月型演習任務2026).
-# The Xmas conditions come from KC3Kai kc3-translations.
+# The Xmas conditions come from KC3Kai kc3-translations, the year-end ones from the
+# quest text and zekamashi.net.
 ###
+361: #【年末年始】海上護衛部隊 特別演習！ 2026-12-27 実装
+  # 軽空母1+駆逐艦4 または 海防艦2。どちらにも共通する「海防艦/駆逐艦 計2隻」のみ判定
+  # 旗艦の応急修理要員の装備は追跡不可
+  resetInterval: 1
+  "practice_win_a":
+    escortshiptype: [
+      [[1, 2], 2] #海防艦/駆逐艦
+    ]
+    required: 4
+    init: 0
 962: #【Xmas限定】Xmas健康偵察隊、抜錨です！ 2026-12-18 実装
   fuzzy: true
   "battle_boss_win_rank_a@12":
@@ -101,4 +112,57 @@
       [[1055, 931, 925, 110, 111, 491, 562], 3] #Béarn/Ranger/Langley/翔鶴/瑞鶴/Commandant Teste/Johnston 旗艦含む
     ]
     required: 2
+    init: 0
+1024: #【年末年始】大掃除部隊、海上戦闘哨戒！ 2026-12-27 実装
+  # 旗艦含む駆逐艦3 または 海防艦2。どちらにも共通する「海防艦/駆逐艦 計2隻」のみ判定
+  fuzzy: true
+  "battle_boss_win_rank_s@13":
+    maparea: [13]
+    flagshipId: [15, 540] #曙/対馬
+    escortshiptype: [
+      [[1, 2], 2] #海防艦/駆逐艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@15":
+    maparea: [15]
+    flagshipId: [15, 540] #曙/対馬
+    escortshiptype: [
+      [[1, 2], 2] #海防艦/駆逐艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@21":
+    maparea: [21]
+    flagshipId: [15, 540] #曙/対馬
+    escortshiptype: [
+      [[1, 2], 2] #海防艦/駆逐艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@31":
+    maparea: [31]
+    flagshipId: [15, 540] #曙/対馬
+    escortshiptype: [
+      [[1, 2], 2] #海防艦/駆逐艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+1121: #【年末年始】鎮守府大掃除！良いお年を！ 2026-12-27 実装
+  # 九六式艦戦x8・九四式爆雷投射機x6・燃料2,026は「準備」のみで追跡不可
+  fuzzy: true
+  "destory_item@小口径主砲":
+    description: "廃棄 - 小口径主砲"
+    slotitemType2: [1] # 1=小口径主砲
+    required: 12
+    init: 0
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    slotitemType2: [2] # 2=中口径主砲
+    required: 12
+    init: 0
+  "destory_item@水上偵察機":
+    description: "廃棄 - 水上偵察機"
+    slotitemType2: [10] # 10=水上偵察機
+    required: 12
     init: 0
