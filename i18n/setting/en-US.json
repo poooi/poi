@@ -339,6 +339,8 @@
   "Allow app control": "Allow app control",
   "mcp-allow-app-control-description": "Mute, pin the window on top, and reload the game.",
   "Forward notifications": "Forward notifications",
+  "Allow reading plugin data": "Allow reading plugin data",
+  "mcp-allow-plugin-data-description": "Data that plugins choose to offer. Reading it runs code from those plugins.",
   "Search settings": "Search settings",
   "Back to results": "Back to results",
   "Clear search": "Clear search",

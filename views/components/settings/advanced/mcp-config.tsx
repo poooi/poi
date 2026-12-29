@@ -238,6 +238,13 @@ export const McpConfig = () => {
         configName="poi.mcp.allow.notifications"
         indent
       />
+      <SwitchRow
+        id={settingEntryAnchor(ADVANCED_ENTRY.mcpAllowPluginData)}
+        label={t('Allow reading plugin data')}
+        description={t('mcp-allow-plugin-data-description')}
+        configName="poi.mcp.allow.pluginData"
+        indent
+      />
     </Section>
   )
 }

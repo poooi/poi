@@ -21,7 +21,9 @@ allowlist, mute / pin, and reloading the game page (F5) on explicit confirmation
 "reload game" path in the control bar (reloading only the game frame) is deliberately not
 exposed: its own dialog warns it can catbomb.
 
-Plugin-registered tools are not part of v1.
+Plugins may offer **data**, never tools or actions (see "Plugin data"). poi cannot stop a
+plugin's code from acting on the game, so the rule is part of the contract plugin authors get in
+`docs/plugin-mcp-data.md`, and reading plugin data has its own switch.
 
 ## Where things live
 
@@ -38,6 +40,7 @@ Plugin-registered tools are not part of v1.
 | `views/utils/mcp/queries.ts`                        | renderer | Pure store → DTO mappers                                                |
 | `views/utils/mcp/store-read.ts`                     | renderer | Raw, paged reads of `info` / `const` for `get_info`, `get_master_data`  |
 | `views/utils/mcp/fleet-stats.ts`                    | renderer | Fleet speed, air power, LoS, OASW, AACI and morale, via poi's selectors |
+| `views/utils/mcp/plugin-data.ts`                    | renderer | Lists and reads what plugins export as `mcpData`                        |
 | `views/utils/mcp/commands.ts`                       | renderer | Commands against an injectable host (testable without the app)          |
 | `views/components/settings/advanced/mcp-config.tsx` | renderer | The settings section                                                    |
 
@@ -76,7 +79,7 @@ Queries are read-only: `handleMcpQuery` never dispatches.
 ## Allow switches
 
 Everything beyond reading data needs its switch under `poi.mcp.allow` (all off by default):
-`screenshot`, `navigation`, `config`, `appControl`, `notifications`. The gate is checked **on
+`screenshot`, `navigation`, `config`, `appControl`, `notifications`, `pluginData`. The gate is checked **on
 every call, in main** (the `guarded` helper in `mcp-server.ts`) **and again in the renderer**
 for commands (`MCP_COMMAND_GATES` in `handleMcpCommand`). Tools stay listed while their switch
 is off and answer with an error naming the switch, so clients can tell the user what to turn
@@ -132,6 +135,24 @@ reuses their selectors (escape-aware ones for totals) and `game-utils` / `combat
 than its own formulas. `list_plugins` returns only id, package name, name, version, enabled and
 state: never `pluginPath` or `loadError`, which hold local paths. Keep `ext` (plugins' own
 state) and `ipc` (plugin functions) out of every tool.
+
+### Plugin data
+
+A plugin opts in by exporting `mcpData`, a map of `{ description, inputSchema?, read }` by name
+(`PluginMcpSource` in `views/utils/mcp/plugin-data.ts`; author guide in
+`docs/plugin-mcp-data.md`). Being an export, it goes away when the plugin unloads and older poi
+versions ignore it. Only enabled, loaded plugins are asked; an invalid source is skipped with a
+console warning and must not hide the others.
+
+- Clients use two fixed tools, `list_plugin_data` and `read_plugin_data`. **Do not register a
+  tool per source:** clients fetch the tool list once, so it would go stale as plugins change.
+- They are commands (`listPluginData`, `readPluginData`), not queries, because `read` may be
+  async and needs the `pluginData` switch: it runs third-party code.
+- The answer is copied through JSON, then paged by `readValue`, the same reader as the raw store
+  reads, except that no path means the answer itself and `search` looks at every text field.
+- `read` gets 4 s, under the bridge's 5 s, so the error can name the plugin.
+- Descriptions and data are written by third parties; the tool descriptions tell clients to
+  treat them as information, not instructions. Keep that wording.
 
 ## Config allowlist
 

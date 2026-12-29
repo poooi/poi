@@ -26,6 +26,7 @@ export const ADVANCED_ENTRY = {
   mcpAllowConfig: 'advanced.mcp-allow-config',
   mcpAllowAppControl: 'advanced.mcp-allow-app-control',
   mcpAllowNotifications: 'advanced.mcp-allow-notifications',
+  mcpAllowPluginData: 'advanced.mcp-allow-plugin-data',
 } as const
 
 export const createAdvancedSchema = (
@@ -172,6 +173,12 @@ export const createAdvancedSchema = (
         {
           id: ADVANCED_ENTRY.mcpAllowNotifications,
           label: 'Forward notifications',
+          aliases: ['MCP'],
+        } satisfies SettingsEntry,
+        {
+          id: ADVANCED_ENTRY.mcpAllowPluginData,
+          label: 'Allow reading plugin data',
+          description: 'mcp-allow-plugin-data-description',
           aliases: ['MCP'],
         } satisfies SettingsEntry,
       ],

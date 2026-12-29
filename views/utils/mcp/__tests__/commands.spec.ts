@@ -109,4 +109,18 @@ describe('MCP renderer commands', () => {
     await handleMcpCommand({ id: 1, command: 'refreshGame', args: {} }, host)
     expect(mocks.refreshGame).toHaveBeenCalledOnce()
   })
+
+  it('reads plugin data only when that switch is on', async () => {
+    const refused = await handleMcpCommand({ id: 9, command: 'listPluginData' }, createHost().host)
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining('not allowed') })
+    const { host } = createHost(['pluginData'])
+    await expect(handleMcpCommand({ id: 9, command: 'listPluginData' }, host)).resolves.toEqual({
+      id: 9,
+      ok: true,
+      result: [],
+    })
+    await expect(
+      handleMcpCommand({ id: 9, command: 'readPluginData', args: { plugin: 'x' } }, host),
+    ).resolves.toMatchObject({ ok: false, error: expect.stringContaining('offers no data') })
+  })
 })

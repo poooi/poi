@@ -384,6 +384,8 @@
   "Allow app control": "アプリの操作を許可",
   "mcp-allow-app-control-description": "ミュート、ウィンドウの最前面固定、ゲームの再読み込み。",
   "Forward notifications": "通知を転送",
+  "Allow reading plugin data": "プラグインのデータの読み取りを許可",
+  "mcp-allow-plugin-data-description": "プラグインが提供するデータ。読み取り時にそのプラグインのコードが実行されます。",
   "Search settings": "設定を検索",
   "Back to results": "結果に戻る",
   "Clear search": "検索をクリア",

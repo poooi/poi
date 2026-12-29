@@ -203,6 +203,8 @@ describe('poi MCP server', () => {
         'get_info',
         'get_master_data',
         'get_live_state',
+        'list_plugin_data',
+        'read_plugin_data',
         'take_screenshot',
         'navigate',
         'get_config',
@@ -226,6 +228,8 @@ describe('poi MCP server', () => {
         'get_info',
         'get_master_data',
         'get_live_state',
+        'list_plugin_data',
+        'read_plugin_data',
         'take_screenshot',
         'get_config',
         'get_notifications',
@@ -316,10 +320,30 @@ describe('poi MCP server', () => {
     }
   })
 
+  it('reads plugin data through its commands', async () => {
+    allowed.add('pluginData')
+    const client = await connectClient(server)
+    try {
+      await client.callTool({ name: 'list_plugin_data' })
+      expect(commandImpl).toHaveBeenLastCalledWith('listPluginData', {})
+      const read = { plugin: 'poi-plugin-a', source: 'recipes', args: { day: 1 }, path: 'items' }
+      const result = await client.callTool({
+        name: 'read_plugin_data',
+        arguments: { ...read, ids: [7] },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(commandImpl).toHaveBeenLastCalledWith('readPluginData', { ...read, ids: ['7'] })
+    } finally {
+      await client.close()
+    }
+  })
+
   it('refuses every operation until the user allows it', async () => {
     const client = await connectClient(server)
     try {
       const calls = [
+        { name: 'list_plugin_data', arguments: {} },
+        { name: 'read_plugin_data', arguments: { plugin: 'a', source: 'b' } },
         { name: 'take_screenshot', arguments: {} },
         { name: 'navigate', arguments: { target: 'overview' } },
         { name: 'get_config', arguments: {} },

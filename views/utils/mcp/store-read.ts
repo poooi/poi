@@ -94,9 +94,11 @@ const pickFields = (item: unknown, fields: string[] | undefined): unknown => {
   return Object.fromEntries(fields.filter((f) => Object.hasOwn(item, f)).map((f) => [f, item[f]]))
 }
 
-const matchesSearch = (item: unknown, needle: string): boolean => {
+const KCSAPI_NAME_FIELDS = ['api_name', 'api_yomi', 'api_title']
+
+const matchesSearch = (item: unknown, needle: string, fields: string[] | undefined): boolean => {
   if (!isRecord(item)) return false
-  return ['api_name', 'api_yomi', 'api_title'].some((field) => {
+  return (fields ?? Object.keys(item)).some((field) => {
     const text = item[field]
     return typeof text === 'string' && text.toLowerCase().includes(needle)
   })
@@ -132,7 +134,18 @@ export const readStore = (
   if (path.length > 0 && !loaded) {
     throw new Error('poi has no data here yet: the game has not been loaded since poi started.')
   }
-  const result = buildRead(root, path, args)
+  if (path.length === 0) return { kind: 'sections', path: '', sections: listSections(root) }
+  return withinLimit(buildRead(root, path, args, KCSAPI_NAME_FIELDS))
+}
+
+/**
+ * Read data that is not a store: without a path it answers with the data itself instead of a
+ * list of sections, and `search` looks at every text field of an item.
+ */
+export const readValue = (root: unknown, args: McpStoreReadArgs = {}): McpStoreRead =>
+  withinLimit(buildRead(root, splitPath(args.path), args, undefined))
+
+const withinLimit = (result: McpStoreRead): McpStoreRead => {
   const size = JSON.stringify(result).length
   if (size > STORE_READ_MAX_CHARS) {
     throw new Error(
@@ -143,9 +156,12 @@ export const readStore = (
   return result
 }
 
-const buildRead = (root: unknown, path: string[], args: McpStoreReadArgs): McpStoreRead => {
-  if (path.length === 0) return { kind: 'sections', path: '', sections: listSections(root) }
-
+const buildRead = (
+  root: unknown,
+  path: string[],
+  args: McpStoreReadArgs,
+  searchFields: string[] | undefined,
+): McpStoreRead => {
   const target = resolve(root, path)
   const pathText = path.join('.')
   if (!isCollection(target)) {
@@ -158,7 +174,7 @@ const buildRead = (root: unknown, path: string[], args: McpStoreReadArgs): McpSt
     entries = entries.filter(([key]) => wanted.has(key))
   }
   const needle = args.search?.trim().toLowerCase()
-  if (needle) entries = entries.filter(([, item]) => matchesSearch(item, needle))
+  if (needle) entries = entries.filter(([, item]) => matchesSearch(item, needle, searchFields))
 
   const offset = clampInt(args.offset, 0, 0, Number.MAX_SAFE_INTEGER)
   const limit = clampInt(args.limit, STORE_READ_DEFAULT_LIMIT, 1, STORE_READ_MAX_LIMIT)

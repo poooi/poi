@@ -20,6 +20,8 @@ export interface PluginExports {
   pluginWillUnload?: (context: PluginContext) => unknown
   /** Exported by a plugin that opens itself instead of rendering in a tab. */
   handleClick?: () => void
+  /** Data offered to MCP clients; see `PluginMcpSource` in `views/utils/mcp/plugin-data`. */
+  mcpData?: unknown
   [key: string]: unknown
 }
 
