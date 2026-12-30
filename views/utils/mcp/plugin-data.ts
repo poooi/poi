@@ -73,10 +73,15 @@ const sourcesOf = (plugin: PluginInfo): Map<string, PluginMcpSource> => {
   try {
     const { mcpData } = getPluginExports(plugin)
     if (!isRecord(mcpData)) return sources
-    for (const [name, value] of Object.entries(mcpData)) {
-      const source = toSource(name, value)
-      if (source) sources.set(name, source)
-      else console.warn(`[${plugin.packageName}] mcpData.${name} is not a valid MCP data source`)
+    // Read each one on its own: a getter that throws or a cyclic schema only loses that source.
+    for (const name of Object.keys(mcpData)) {
+      try {
+        const source = toSource(name, mcpData[name])
+        if (source) sources.set(name, source)
+        else console.warn(`[${plugin.packageName}] mcpData.${name} is not a valid MCP data source`)
+      } catch (error) {
+        console.error(`[${plugin.packageName}] mcpData.${name} failed`, error)
+      }
     }
   } catch (error) {
     console.error(`[${plugin.packageName}] mcpData failed`, error)

@@ -66,6 +66,28 @@ describe('plugin MCP data', () => {
     ])
   })
 
+  it('keeps the other sources when one throws while being read', () => {
+    const read = () => 1
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    load('a', {
+      get boom() {
+        throw new Error('getter')
+      },
+      inner: {
+        read,
+        get description() {
+          throw new Error('getter')
+        },
+      },
+      cyclic: { description: 'x', read, inputSchema: cyclic },
+      good: { description: 'Good', read },
+    })
+    expect(listPluginData(plugins)).toEqual([
+      { plugin: 'a', name: 'A', sources: [{ source: 'good', description: 'Good' }] },
+    ])
+  })
+
   it('pages an async answer, passes arguments and searches every text field', async () => {
     const read = vi.fn(async () => recipes)
     load('a', { recipes: { description: 'Recipes', read } })
