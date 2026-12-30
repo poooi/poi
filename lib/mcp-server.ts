@@ -136,14 +136,8 @@ const DATA_TOOLS: { name: string; query: McpQueryName; title: string; descriptio
   },
 ]
 
-const STORE_READ_INPUT = {
-  path: z
-    .string()
-    .max(200)
-    .optional()
-    .describe(
-      'Dot path below the store root, e.g. "ships" or "quests.records". Leave it out to list the top-level sections with their shape and size.',
-    ),
+/** How a reading tool picks a part of a list or map; each tool adds its own path and search. */
+const PAGE_INPUT = {
   ids: z
     .array(z.union([z.string(), z.number()]))
     .max(500)
@@ -154,13 +148,21 @@ const STORE_READ_INPUT = {
     .max(100)
     .optional()
     .describe('Fields to keep in each item, e.g. ["api_id", "api_name"].'),
-  search: z
-    .string()
-    .max(100)
-    .optional()
-    .describe("Case-insensitive text matched against each item's api_name, api_yomi or api_title."),
   offset: z.number().int().min(0).optional().describe('Items to skip. Default 0.'),
   limit: z.number().int().min(1).max(500).optional().describe('Items per page. Default 50.'),
+}
+
+const pathInput = (description: string) => z.string().max(200).optional().describe(description)
+const searchInput = (description: string) => z.string().max(100).optional().describe(description)
+
+const STORE_READ_INPUT = {
+  path: pathInput(
+    'Dot path below the store root, e.g. "ships" or "quests.records". Leave it out to list the top-level sections with their shape and size.',
+  ),
+  search: searchInput(
+    "Case-insensitive text matched against each item's api_name, api_yomi or api_title.",
+  ),
+  ...PAGE_INPUT,
 }
 
 const STORE_READ_HOW =
@@ -291,17 +293,9 @@ const registerPluginDataTools = (server: McpServer, host: McpServerHost | undefi
           .record(z.string(), z.unknown())
           .optional()
           .describe("The source's own arguments, following its inputSchema."),
-        ...STORE_READ_INPUT,
-        path: z
-          .string()
-          .max(200)
-          .optional()
-          .describe('Dot path inside the answer. Leave it out for the answer itself.'),
-        search: z
-          .string()
-          .max(100)
-          .optional()
-          .describe('Case-insensitive text matched against every text field of each item.'),
+        path: pathInput('Dot path inside the answer. Leave it out for the answer itself.'),
+        search: searchInput('Case-insensitive text matched against every text field of each item.'),
+        ...PAGE_INPUT,
       },
       annotations: { readOnlyHint: true },
     },
