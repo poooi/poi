@@ -1,6 +1,10 @@
 import type { Plugin } from 'views/services/plugin-manager/types'
 
-import { setPluginRuntime, takePluginRuntime } from 'views/services/plugin-manager/runtime'
+import {
+  setPluginRuntime,
+  splitPluginModule,
+  takePluginRuntime,
+} from 'views/services/plugin-manager/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { listPluginData, readPluginData } from '../plugin-data'
@@ -16,8 +20,11 @@ const plugin = (id: string, overrides: Partial<PluginInfo> = {}): PluginInfo => 
   ...overrides,
 })
 
-const load = (id: string, mcpData: unknown) =>
-  setPluginRuntime(`poi-plugin-${id}`, { exports: { mcpData }, windows: new Set() })
+// Through the split poi runs on a module when it loads a plugin, which must survive any mcpData.
+const load = (id: string, mcpData: unknown) => {
+  const { exports } = splitPluginModule({ mcpData })
+  setPluginRuntime(`poi-plugin-${id}`, { exports, windows: new Set() })
+}
 
 const recipes = Array.from({ length: 120 }, (_, i) => ({ id: i, name: i === 7 ? 'Sonar' : 'Gun' }))
 const plugins = [plugin('a'), plugin('b')]

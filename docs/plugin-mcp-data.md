@@ -11,8 +11,9 @@ export const mcpData = {
     inputSchema: {
       type: 'object',
       properties: { day: { type: 'integer', description: '0 = Sunday, JST' } },
+      required: ['day'],
     },
-    read: ({ day = new Date().getDay() }) => listRecipes(day),
+    read: ({ day }) => listRecipes(day),
   },
 }
 ```
