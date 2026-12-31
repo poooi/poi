@@ -298,11 +298,18 @@ export type McpStatus =
 /**
  * Commands main may ask the renderer to run, on the same reply channel as queries. Each one
  * belongs to an allow switch (`poi.mcp.allow.*`), which both sides check before running it.
- * None of them touch the game: no kcsapi request and no input to the game canvas.
+ * None of them touch the game: no kcsapi request and no input to the game canvas. Plugin data
+ * sources are held to the same rule by their contract, since poi cannot enforce it on them.
  */
 export const MCP_COMMAND_CHANNEL = 'mcp::command'
 
-export type McpOperation = 'screenshot' | 'navigation' | 'config' | 'appControl' | 'notifications'
+export type McpOperation =
+  | 'screenshot'
+  | 'navigation'
+  | 'config'
+  | 'appControl'
+  | 'notifications'
+  | 'pluginData'
 
 export type McpNavigateTarget = 'overview' | 'fleet' | 'settings' | 'plugin'
 
@@ -321,11 +328,37 @@ export interface McpCapture {
   height: number
 }
 
+/** One piece of data a plugin offers through its `mcpData` export. */
+export interface McpPluginDataSource {
+  source: string
+  /** Written by the plugin's author. */
+  description: string
+  /** JSON Schema of the source's own arguments, when the plugin gives one. */
+  inputSchema?: Record<string, unknown>
+}
+
+export interface McpPluginData {
+  /** Plugin id, as in list_plugins. */
+  plugin: string
+  name: string
+  sources: McpPluginDataSource[]
+}
+
+/** Which source to read, and which part of its answer to return. */
+export interface McpPluginReadArgs extends McpStoreReadArgs {
+  plugin: string
+  source: string
+  /** The source's own arguments. */
+  args?: Record<string, unknown>
+}
+
 /** Command name → its arguments and the result the renderer answers with. */
 export interface McpCommands {
   captureGame: { args: Record<string, never>; result: McpCapture }
   navigate: { args: McpNavigateArgs; result: { ok: true } }
   refreshGame: { args: Record<string, never>; result: { ok: true } }
+  listPluginData: { args: Record<string, never>; result: McpPluginData[] }
+  readPluginData: { args: McpPluginReadArgs; result: McpStoreRead }
 }
 
 export type McpCommandName = keyof McpCommands
@@ -334,6 +367,8 @@ export const MCP_COMMAND_GATES: Record<McpCommandName, McpOperation> = {
   captureGame: 'screenshot',
   navigate: 'navigation',
   refreshGame: 'appControl',
+  listPluginData: 'pluginData',
+  readPluginData: 'pluginData',
 }
 
 export interface McpCommandRequest<C extends McpCommandName = McpCommandName> {

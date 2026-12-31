@@ -10,6 +10,8 @@ import type { RootState } from 'views/redux/reducer-factory'
 import { MCP_COMMAND_GATES } from 'lib/mcp-bridge-contract'
 import { createTabSwitchAction } from 'views/redux/actions/ui'
 
+import { listPluginData, readPluginData } from './plugin-data'
+
 /** What the commands need from the running app; injected so they can be tested without it. */
 export interface McpCommandHost {
   isAllowed: (operation: McpOperation) => boolean
@@ -71,6 +73,13 @@ const run = async (command: McpCommandName, args: unknown, host: McpCommandHost)
     case 'refreshGame':
       host.refreshGame()
       return OK
+    case 'listPluginData':
+      return listPluginData(host.getState().plugins)
+    case 'readPluginData':
+      return readPluginData(
+        host.getState().plugins,
+        typeof args === 'object' && args !== null ? args : {},
+      )
   }
 }
 

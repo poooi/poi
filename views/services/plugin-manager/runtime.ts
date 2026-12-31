@@ -20,6 +20,8 @@ export interface PluginExports {
   pluginWillUnload?: (context: PluginContext) => unknown
   /** Exported by a plugin that opens itself instead of rendering in a tab. */
   handleClick?: () => void
+  /** Data offered to MCP clients; see `PluginMcpSource` in `views/utils/mcp/plugin-data`. */
+  mcpData?: unknown
   [key: string]: unknown
 }
 
@@ -117,7 +119,9 @@ export function splitPluginModule(imported: unknown): {
   const exports: PluginExports = {}
   if (!isRecord(imported)) return { data, exports }
   for (const [key, value] of Object.entries(imported)) {
-    if (isSerializableValue(value)) {
+    // Never walk `mcpData` here: a getter that throws or a cyclic schema in it would break the
+    // whole plugin, while the MCP bridge skips just the faulty source.
+    if (key !== 'mcpData' && isSerializableValue(value)) {
       data[key] = value
     } else {
       exports[key] = value

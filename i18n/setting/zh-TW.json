@@ -382,6 +382,8 @@
   "Allow app control": "允許控制應用程式",
   "mcp-allow-app-control-description": "靜音、視窗置頂與重新載入遊戲。",
   "Forward notifications": "轉發通知",
+  "Allow reading plugin data": "允許讀取外掛資料",
+  "mcp-allow-plugin-data-description": "外掛主動提供的資料。讀取時會執行該外掛的程式碼。",
   "Search settings": "搜尋設定",
   "Back to results": "返回結果",
   "Clear search": "清除搜尋",

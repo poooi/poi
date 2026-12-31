@@ -95,6 +95,7 @@ interface PoiMcpAllow {
   config: boolean
   appControl: boolean
   notifications: boolean
+  pluginData: boolean
 }
 
 interface PoiMcp {
@@ -407,6 +408,7 @@ const defaultConfig: Config = {
         config: false,
         appControl: false,
         notifications: false,
+        pluginData: false,
       },
     },
     webview: {

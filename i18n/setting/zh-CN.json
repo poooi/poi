@@ -382,6 +382,8 @@
   "Allow app control": "允许控制应用",
   "mcp-allow-app-control-description": "静音、窗口置顶和重新载入游戏。",
   "Forward notifications": "转发通知",
+  "Allow reading plugin data": "允许读取插件数据",
+  "mcp-allow-plugin-data-description": "插件主动提供的数据。读取时会运行该插件的代码。",
   "Search settings": "搜索设置",
   "Back to results": "返回结果",
   "Clear search": "清除搜索",

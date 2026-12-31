@@ -374,6 +374,8 @@
   "Allow app control": "앱 제어 허용",
   "mcp-allow-app-control-description": "음소거, 창 항상 위, 게임 새로고침.",
   "Forward notifications": "알림 전달",
+  "Allow reading plugin data": "플러그인 데이터 읽기 허용",
+  "mcp-allow-plugin-data-description": "플러그인이 제공하는 데이터입니다. 읽을 때 해당 플러그인의 코드가 실행됩니다.",
   "Search settings": "설정 검색",
   "Back to results": "결과로 돌아가기",
   "Clear search": "검색 지우기",
