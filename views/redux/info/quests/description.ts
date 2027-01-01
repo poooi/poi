@@ -16,7 +16,7 @@ import type { QuestGoal, QuestGoalSubgoal, QuestGoalTable } from './types'
  *   equipment —
  *   those names need master data, which this module deliberately does without.
  *
- * The fixed event and enemy labels below (`LABELS`, `SUNK`) are existing translation
+ * The fixed event, enemy and material labels below (`LABELS`, `SUNK`, `MATERIALS`) are existing translation
  * keys in `i18n/data/*.json`. A map-and-rank label ("1-3 S") is not a key and is shown
  * as it is in every language, as the hand-written ones always were.
  *
@@ -62,6 +62,32 @@ const SUNK: Record<string, string> = {
   '15': '敵補給艦',
 }
 
+// `material_stock` by what it counts (`api_mst_useitem` ids)
+const MATERIALS: Record<number, string> = {
+  2: '高速建造材',
+  3: '開発資材',
+  4: '改修資材',
+  11: '家具箱(中)',
+  31: '燃料',
+  32: '弾薬',
+  33: '鋼材',
+  34: 'ボーキサイト',
+  44: '家具コイン',
+  57: '勲章',
+  70: '熟練搭乗員',
+  71: 'ネ式エンジン',
+  73: '設営隊',
+  74: '新型航空機設計図',
+  75: '新型砲熕兵装資材',
+  77: '新型航空兵装資材',
+  78: '戦闘詳報',
+  92: '新型噴進装備開発資材',
+  94: '新型兵装資材',
+  100: '海外艦最新技術',
+  101: '夜間熟練搭乗員',
+  104: '工廠資源',
+}
+
 const mapLabel = (maparea: number): string => `${Math.floor(maparea / 10)}-${maparea % 10}`
 
 /**
@@ -76,6 +102,10 @@ export function generateDescription(key: string, subgoal: QuestGoalSubgoal): str
   }
   if (subgoal.maparea) return
   if (event === 'fleet_ready' && subgoal.flagshipEquip) return '編成・装備'
+  if (event === 'material_stock') {
+    const material = subgoal.useitemId === undefined ? undefined : MATERIALS[subgoal.useitemId]
+    return material && `準備 - ${material}`
+  }
   if (event === 'sinking') return SUNK[(subgoal.shipType ?? []).join(',')]
   if (event === 'mission_success' && subgoal.mission) return
   if (event === 'destory_item' && (subgoal.slotitemId || subgoal.slotitemType2)) return

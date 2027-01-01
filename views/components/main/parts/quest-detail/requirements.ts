@@ -74,6 +74,9 @@ type ShipTuple = [Array<number | string>, number, boolean?]
 const isSubgoal = (value: unknown): value is QuestGoalSubgoal =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** 18,000 rather than 18000, for the amounts materials come in */
+export const formatCount = (count: number): string => count.toLocaleString('en-US')
+
 export const mapLabel = (maparea: number): string => `${Math.floor(maparea / 10)}-${maparea % 10}`
 
 const classNames = new WeakMap<Record<string, APIMstShip>, Map<number, string>>()

@@ -70,6 +70,8 @@ export interface QuestOptions {
   slotitemId?: number
   materialShipTypes?: number[]
   times?: number
+  /** 1 on the event that counts scrapped pieces of any kind */
+  pieces?: number
   shipType?: number
 }
 

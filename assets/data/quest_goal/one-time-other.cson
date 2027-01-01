@@ -44,26 +44,44 @@
     required: 4
     init: 0
 705: #航空艤装の近代化改修 (G5)
-  # 改修元が正規空母（装甲空母可）であることは追跡不可
-  # 鋼材5,500・ボーキサイト2,500の準備は追跡不可
   "remodel_ship":
     materialShipType: [7, 11, 18]
     materialShipMinCount: 5
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 5500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 2500
+    init: 0
 718: #「最上型」改修工事を実施せよ！ (G10)
-  # 改修元が「最上型」であることは追跡不可
-  # 鋼材1,100・弾薬1,100の準備は追跡不可
   "remodel_ship":
     materialShipType: [3, 4, 21]
     materialShipMinCount: 3
     required: 2
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 1100
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 1100
+    init: 0
 719: #続：「最上型」改修工事を実施せよ！ (G11)
-  # 改修元が「最上型」であることは追跡不可
-  # 鋼材1,200・弾薬1,200の準備は追跡不可
   "remodel_ship":
     materialShipType: [5, 6]
     materialShipMinCount: 4
     required: 2
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 1200
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 1200
     init: 0

@@ -32,3 +32,7 @@
     slotitemId: [21]
     required: 3
     init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1800
+    init: 0

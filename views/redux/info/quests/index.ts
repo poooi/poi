@@ -45,7 +45,7 @@ export type {
 export { ARMENIA_TIMEZONE, getTanakalendarQuarterMonth } from './time'
 export { hasShipConstraints, satisfyShip } from './goal-matching'
 export { loadBundledQuestGoals, mergeQuestGoals, resyncQuestRecords } from './goals'
-export { fleetSubgoals } from './state-goals'
+export { fleetSubgoals, progressSteps, sumQuestProgress } from './state-goals'
 export { saveQuestTracking } from './persistence'
 
 const initState: QuestsState = {

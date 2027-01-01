@@ -10,6 +10,11 @@
   "practice":
     required: 1
     init: 0
+306: #式の準備！(その弐) (WC01)
+  resetInterval: 1
+  "practice_win":
+    required: 2
+    init: 0
 307: #艦隊の練度向上に努めよ！ (C5)
   resetInterval: 1
   "practice_win":

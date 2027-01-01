@@ -174,10 +174,21 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
             delta: 1,
           }),
         )
+        store.dispatch(
+          createInfoQuestsApplyProgressAction({
+            event: 'destory_item',
+            options: { ...secretary, pieces: 1 },
+            delta: ids.length,
+          }),
+        )
       }
     } else if (createAPIReqMapStartResponseAction.match(action)) {
       store.dispatch(
-        createInfoQuestsApplyProgressAction({ event: 'sally', options: null, delta: 1 }),
+        createInfoQuestsApplyProgressAction({
+          event: 'sally',
+          options: { fleetId: Number(action.payload.postBody.api_deck_id) },
+          delta: 1,
+        }),
       )
     } else if (createAPIReqMapNextResponseAction.match(action)) {
       const { api_no: mapcell, api_maparea_id, api_mapinfo_no } = action.payload.body

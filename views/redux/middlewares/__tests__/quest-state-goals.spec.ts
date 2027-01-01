@@ -237,3 +237,56 @@ describe('equip_stock goals', () => {
     expect(counts()).toEqual([2, 1])
   })
 })
+
+describe('material_stock goals', () => {
+  // the shape of quest 1159: a resource, a development material, an item and furniture coins
+  const materialGoal: QuestGoal = {
+    'material_stock@鋼材': { useitemId: 33, required: 6000 },
+    'material_stock@開発資材': { useitemId: 3, required: 40 },
+    'material_stock@熟練搭乗員': { useitemId: 70, required: 2 },
+    'material_stock@家具コイン': { useitemId: 44, required: 5000 },
+  }
+  const initialInfo = {
+    fleets: [{ api_ship: [1] }],
+    // fuel, ammo, steel, bauxite, instant construction, buckets, development, improvement
+    resources: [1, 2, 5999, 4, 5, 6, 39, 8],
+    useitems: { 70: { api_id: 70, api_count: 1 } },
+    basic: { api_fcoin: 4999 },
+  }
+  type Info = typeof initialInfo
+
+  it('follows resources, items and coins up and down, never past what is required', () => {
+    const quests = initialQuestsState(1159, materialGoal)
+    const initialState = { const: { $ships, $equips }, info: { ...initialInfo, quests } }
+    const store = createStore(
+      (
+        state: typeof initialState | undefined = initialState,
+        action: UnknownAction & { to?: Partial<Info> },
+      ): typeof initialState => {
+        const nextQuests = questsReducer(state.info.quests, action)
+        if (!action.to && nextQuests === state.info.quests) return state
+        return { ...state, info: { ...state.info, ...action.to, quests: nextQuests } }
+      },
+      applyMiddleware(questStateGoalsMiddleware),
+    )
+    const set = (to: Partial<Info>) => store.dispatch({ type: 'test/info', to })
+    const counts = () => {
+      const record: QuestRecord = store.getState().info.quests.records[1159]
+      return [
+        record['material_stock@鋼材']?.count,
+        record['material_stock@開発資材']?.count,
+        record['material_stock@熟練搭乗員']?.count,
+        record['material_stock@家具コイン']?.count,
+      ]
+    }
+
+    set({ resources: [...initialInfo.resources] })
+    expect(counts()).toEqual([5999, 39, 1, 4999])
+    set({ resources: [0, 0, 300000, 0, 0, 0, 40, 0] })
+    set({ useitems: { 70: { api_id: 70, api_count: 9 } } })
+    set({ basic: { api_fcoin: 88000 } })
+    expect(counts()).toEqual([6000, 40, 2, 5000])
+    set({ ...initialInfo, resources: [] })
+    expect(counts()).toEqual([0, 0, 1, 4999])
+  })
+})

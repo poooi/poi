@@ -204,6 +204,10 @@
     slotitemType2: [5] # 5=魚雷
     required: 4
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 4000
+    init: 0
 1107: #【鋼材輸出】基地航空兵力を増備せよ！
   type: 109
   fuzzy: true
@@ -216,4 +220,12 @@
     description: "廃棄 - 艦上攻撃機"
     slotitemType2: [8] # 8=艦上攻撃機
     required: 2
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 24000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 10
     init: 0

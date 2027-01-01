@@ -133,7 +133,7 @@ describe('questsCrossSliceMiddleware', () => {
     )
 
     const dispatched = seen.filter(isApplyProgressAction)
-    expect(dispatched).toHaveLength(3)
+    expect(dispatched).toHaveLength(4)
 
     expect(dispatched[0].payload).toEqual({
       event: 'destory_item',
@@ -149,6 +149,11 @@ describe('questsCrossSliceMiddleware', () => {
       event: 'destory_item',
       options: expect.objectContaining({ times: 1 }),
       delta: 1,
+    })
+    expect(dispatched[3].payload).toEqual({
+      event: 'destory_item',
+      options: expect.objectContaining({ pieces: 1 }),
+      delta: 6,
     })
   })
 

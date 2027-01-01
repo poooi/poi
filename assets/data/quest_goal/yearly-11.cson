@@ -32,6 +32,18 @@
     slotitemType2: [8] # 8=艦上攻撃機
     required: 5
     init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 1500
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 1500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1500
+    init: 0
 714: #「駆逐艦」の改修工事を実施せよ！
   type: 111
   "remodel_ship":
@@ -39,10 +51,26 @@
     materialShipMinCount: 3
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 600
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 300
+    init: 0
 715: #続：「駆逐艦」の改修工事を実施せよ！
   type: 111
   "remodel_ship":
     materialShipType: [3] # 軽巡洋艦
     materialShipMinCount: 3
     required: 2
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 900
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 500
     init: 0

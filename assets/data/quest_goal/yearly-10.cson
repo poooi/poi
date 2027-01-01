@@ -38,7 +38,6 @@
     init: 0
 654: #精鋭複葉機飛行隊の編成 (Fy2)
   type: 110
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "fleet_ready":
     fleetId: [1]
@@ -65,4 +64,16 @@
     ]
     slotitemId: [249]
     required: 2
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 1500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1500
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
     init: 0

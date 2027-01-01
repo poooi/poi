@@ -59,6 +59,11 @@
     ]
     required: 1
     init: 0
+215: #第２艦隊、出撃せよ！ (B3)
+  "sally":
+    fleetId: [2]
+    required: 1
+    init: 0
 217: #敵空母を撃沈せよ！ (B10)
   "sinking":
     shipType: [7, 11]
@@ -202,6 +207,18 @@
       [[164], 1] #弥生
       [[31], 1] #望月
     ]
+    required: 1
+    init: 0
+245: #式の準備！(最終) (WB01)
+  "battle_boss_win_rank_s":
+    maparea: [23]
+    flagshipLevel: [90, 99]
+    required: 1
+    init: 0
+246: #二人でする初めての任務！ (WB02)
+  "battle_boss_win_rank_s":
+    maparea: [43]
+    flagshipLevel: [100]
     required: 1
     init: 0
 247: #「航空戦艦」抜錨せよ！ (B23)
