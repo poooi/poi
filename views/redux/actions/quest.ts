@@ -92,11 +92,13 @@ export const createInfoQuestsStateProgressAction = createAction<{
 }>('@@info.quests@StateProgress')
 
 /**
- * A new quest goal table is in force — dispatched when fcd delivers
- * `questgoal` data, which is layered over the bundled assets/data/quest_goal/*.cson.
+ * A new quest goal table is in force — dispatched when fcd delivers `questgoal2` data,
+ * which is layered over the bundled assets/data/quest_goal/*.cson, and whenever that
+ * bundled table is loaded.
  */
 export const createInfoQuestsGoalsUpdatedAction = createAction<{
-  delivered: QuestGoalTable
+  /** left out while fcd has delivered nothing: the bundled table alone is in force */
+  delivered?: QuestGoalTable
   /** fcd version of `delivered`, so a payload older than this build can be ignored */
   version?: string
 }>('@@info.quests@GoalsUpdated')

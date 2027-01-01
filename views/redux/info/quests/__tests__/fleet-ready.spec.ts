@@ -53,14 +53,19 @@ describe('updateRecordProgress with a fleet_ready subgoal', () => {
     1138: { fleet_ready: { required: 1, init: 1 }, destory_item: { required: 4 } },
   }
 
-  it('leaves it alone and still corrects the one counted subgoal', () => {
+  it('leaves it alone, and what is counted beside it', () => {
     const composition = newQuestRecord(101, goals)
     const mixed = newQuestRecord(1138, goals)
     if (!composition || !mixed) throw new Error('no record')
     expect(updateRecordProgress(composition, questDetail(101))).toBe(composition)
-    const updated = updateRecordProgress(mixed, questDetail(1138, { api_progress_flag: 1 }))
-    expect(updated.fleet_ready?.count).toBe(1)
-    expect(updated.destory_item?.count).toBe(2)
+    // the flag covers the whole quest, so scrapping may be done while it still reads 80%
+    const scrapped = { ...mixed, destory_item: { count: 4, required: 4 } }
+    for (const api_progress_flag of [0, 1, 2]) {
+      expect(updateRecordProgress(mixed, questDetail(1138, { api_progress_flag }))).toBe(mixed)
+      expect(updateRecordProgress(scrapped, questDetail(1138, { api_progress_flag }))).toBe(
+        scrapped,
+      )
+    }
   })
 })
 

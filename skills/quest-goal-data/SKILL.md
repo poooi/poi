@@ -49,7 +49,8 @@ How the two combine at runtime (`views/redux/info/quests/goals.ts`):
 - the bundled table is parsed once at `api_get_member/require_info`;
 - `questGoalsFcdMiddleware` then layers the delivered table over it, on `@@updateFCD` /
   `@@replaceFCD` **and** after every `require_info` (either can come first, and require_info
-  reloads the bundled table, so the merge has to be re-applied);
+  reloads the bundled table, so the merge has to be re-applied). After `require_info` it runs even
+  with nothing delivered, since records saved by an older build still need aligning;
 - the merge is **per quest id**: a delivered quest replaces the bundled one wholesale (so fcd
   can drop a subgoal or fix a `required`), while ids the payload omits keep their bundled
   definition — an fcd copy cached before a quest existed must not blank it out. So fcd can
@@ -98,7 +99,8 @@ only. It takes all the ship filters, plus:
   `fleetId: [1]` for a quest that names the fleet. A secretary ship is always the first fleet's.
 
 `required` must be 1. `updateRecordProgress` skips these subgoals: the game's flag says nothing
-about them, and 0% would force them back to 0. The live fleet wins even where the last questlist
+about them, and 0% would force them back to 0. Nor does it touch what is counted beside one: the
+flag covers the whole quest, so scrapping can be done while it still reads 80%. The live fleet wins even where the last questlist
 called the quest complete.
 
 The same filters **gate events**: `destory_item` carries the first fleet, so an arsenal quest whose
@@ -249,7 +251,9 @@ is the common case — 903 takes 由良改二 ×1 **or** 睦月型 ×2. When a q
 asks for 扶桑/時雨 ×1 **and** 最上/満潮/朝雲/山雲 ×2, 875 for 長波改二 **and** one of
 高波改/沖波改/朝霜改. Only those two quests need `All`; 45 subgoals carry a single entry, where
 the distinction does not arise. Check which one a quest means against a guide — the two read
-almost identically in the quest text. The third element of an entry still means "ignore the
+almost identically in the quest text. One entry listing every ship, with their number as the
+count, does require each of them: the game allows no two of the same ship in a fleet, whatever
+their remodel, so `[[51, 52], 2]` is 天龍 and 龍田. The third element of an entry still means "ignore the
 flagship".
 
 Because an id names a stage, a 改-or-later quest simply cannot accept the base ship: 94 of the

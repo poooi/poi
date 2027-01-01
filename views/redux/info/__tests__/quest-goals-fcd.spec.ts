@@ -22,6 +22,11 @@ const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
     303: { type: 3, practice: { description: '演習', required: 3, init: 0 } },
     // one-time (単発): no type, so no period reset may ever touch its record
     1052: { battle_boss_win_rank_s: { description: '1-3 S', required: 2, init: 0 } },
+    // gained a subgoal since the tracking below was saved
+    1138: {
+      fleet_ready: { description: '編成', required: 1, init: 0 },
+      destory_item: { description: '廃棄', required: 4, init: 0 },
+    },
   }
 
   /** A quest_tracking file saved a year before the require_info below. */
@@ -29,6 +34,7 @@ const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
     time: +new Date('2025-09-13T00:00:00+09:00'),
     1052: { id: 1052, battle_boss_win_rank_s: { count: 1, required: 2, description: '1-3 S' } },
     303: { id: 303, practice: { count: 2, required: 3, description: '演習' } },
+    1138: { id: 1138, destory_item: { count: 3, required: 4, description: '廃棄' } },
   }
 
   return { BUNDLED, mockSavedTracking }
@@ -87,7 +93,7 @@ describe('mergeQuestGoals', () => {
       { 313: { resetInterval: 1, practice_win: { required: 8, init: 0 } } },
       '2999/01/01/01',
     )
-    expect(Object.keys(merged).sort()).toEqual(['1052', '201', '303', '313'])
+    expect(Object.keys(merged).sort()).toEqual(['1052', '1138', '201', '303', '313'])
   })
 
   spec('ignores a payload at the same version as the bundle', () => {
@@ -239,6 +245,19 @@ describe('questGoalsFcdMiddleware', () => {
     expect(records[303]).toBeUndefined()
     // the ad-hoc save timestamp never becomes a record
     expect(records.time).toBeUndefined()
+  })
+
+  spec('aligns saved records with the bundled table when fcd has delivered nothing', () => {
+    const store = createTestStore()
+    // @ts-expect-error a minimal require_info body is enough for the quests slice
+    store.dispatch(createAPIGetMemberRequireInfoAction(requireInfoPayload))
+
+    expect(questGoalsOf(store)).toEqual(BUNDLED)
+    expect(store.getState().info.quests.records[1138]).toEqual({
+      id: 1138,
+      fleet_ready: { count: 0, required: 1, description: '編成' },
+      destory_item: { count: 3, required: 4, description: '廃棄' },
+    })
   })
 
   spec('applies goals that arrive after require_info', () => {

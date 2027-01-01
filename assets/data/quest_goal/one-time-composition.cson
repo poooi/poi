@@ -4,6 +4,8 @@
 # One-time quests never repeat, so they carry no `type`: a reset type would delete the record
 # at the next period boundary and lose the progress of a quest that is still open.
 # `fleet_ready` follows the fleets as they are now, so its progress goes back when a ship leaves.
+# The game allows no two of the same ship in a fleet, whatever their remodel, so
+# `[[51, 52], 2]` is exactly one of each.
 # Conditions come from kcwiki-quest-data, checked against the quest text and the memos of KC3Kai
 # kc3-translations.
 
