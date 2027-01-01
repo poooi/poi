@@ -88,6 +88,30 @@ const flat = (lines: RequirementLine[]) =>
   lines.map((line) => ({ label: line.label, text: lineText(line) }))
 
 describe('buildQuestRequirements', () => {
+  it('names the slot, item and grade a flagship has to carry', () => {
+    const goal: QuestGoal = {
+      fleet_ready: {
+        fleetId: [1],
+        flagshipLevel: [70],
+        flagshipEquip: [
+          { slot: 1, id: [20], level: 10, alv: 7 },
+          { slot: 2, id: [19], level: 4 },
+          { id: [19], alv: 3 },
+        ],
+        fleetmin: 6,
+        required: 1,
+      },
+    }
+    expect(flat(buildQuestRequirements(goal, undefined, ctx).shared)).toEqual([
+      { label: 'flagshipLevel', text: 'Lv.70+' },
+      { label: 'flagshipSlot(1)', text: '零式艦戦21型 ★max »' },
+      { label: 'flagshipSlot(2)', text: '九六式艦戦 ★+4' },
+      { label: 'flagshipEquipment', text: '九六式艦戦 proficiency(3)' },
+      { label: 'fleet', text: '1' },
+      { label: 'fleetSize', text: 'fleetMinText(6)' },
+    ])
+  })
+
   it('marks ships, and only ships, as ones to look up', () => {
     const { shared } = buildQuestRequirements(goals[903], undefined, ctx)
     // the lookup name leaves out the "or later"

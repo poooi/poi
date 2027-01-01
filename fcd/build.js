@@ -13,6 +13,7 @@ const {
   describeQuestGoals,
   generateDescription,
 } = require('../views/redux/info/quests/description.ts')
+const { legacyQuestGoals } = require('../views/redux/info/quests/legacy.ts')
 const { DEFAULT_SELECTOR_TABLES } = require('../views/utils/game-selector/tables.ts')
 
 const DEST = path.resolve(__dirname, '../assets/data/fcd')
@@ -100,7 +101,8 @@ const validateShipTag = async () => {
 }
 
 // Quest goals are edited as one file per period in assets/data/quest_goal/ and merged
-// here, so the fcd payload stays a single questgoal.json.
+// here, so the fcd payload stays a single file (questgoal2.json, plus the reduced
+// questgoal.json for builds that cannot track everything in it).
 const QUEST_GOAL_DIR = '../assets/data/quest_goal'
 
 // The file a quest sits in names its period, so it has to agree with the `type` that
@@ -153,6 +155,24 @@ const validateQuestGoal = (data) => {
         typeof subgoal.required === 'number' && subgoal.required > 0,
         `quest ${id} subgoal ${event} has no required count`,
       )
+      const label = `quest ${id} subgoal ${event}`
+      if (event.split('@')[0] === 'fleet_ready') {
+        assert(subgoal.required === 1, `${label}: a fleet is ready or not, required must be 1`)
+      }
+      for (const equip of subgoal.flagshipEquip || []) {
+        assertFiniteNumberArray(equip.id, `${label} flagshipEquip id`)
+        for (const [field, max] of [
+          ['slot', 6],
+          ['level', 10],
+          ['alv', 7],
+        ]) {
+          const value = equip[field]
+          assert(
+            value === undefined || (Number.isInteger(value) && value >= 1 && value <= max),
+            `${label} flagshipEquip ${field} must be 1-${max}`,
+          )
+        }
+      }
       // See views/redux/info/quests/description.ts for which subgoals need one written.
       const generated = generateDescription(event, subgoal)
       assert(
@@ -347,7 +367,8 @@ const validateGameSelector = (data) => {
     buildData('shipavatar.json'),
     buildData('shiptag.cson'),
     // Older builds and external readers expect every subgoal to carry its description.
-    buildPayload('questgoal.json', describeQuestGoals(questGoals)),
+    buildPayload('questgoal2.json', describeQuestGoals(questGoals)),
+    buildPayload('questgoal.json', legacyQuestGoals(describeQuestGoals(questGoals))),
     buildPayload('gameselector.json', DEFAULT_SELECTOR_TABLES),
   ])
 

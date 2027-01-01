@@ -1,7 +1,7 @@
 import { includes } from 'lodash'
 
 import type { QuestOptions } from '../../actions'
-import type { QuestGoalSubgoal, RequestGoalKey } from './types'
+import type { FlagshipEquipConstraint, QuestGoalSubgoal, RequestGoalKey } from './types'
 
 export function satisfyGoal(
   req: RequestGoalKey,
@@ -36,7 +36,55 @@ function satisfyEscortIdEntry(
   return count >= goalCount
 }
 
+function satisfyFlagshipEquip(
+  { slot, id, level = 0, alv = 0 }: FlagshipEquipConstraint,
+  equips: NonNullable<QuestOptions['flagshipEquips']>,
+): boolean {
+  const candidates = slot === undefined ? equips : [equips[slot - 1]]
+  return candidates.some(
+    (equip) => !!equip && id.includes(equip.id) && equip.level >= level && equip.alv >= alv,
+  )
+}
+
+/**
+ * Whether a subgoal asks anything of a fleet, i.e. whether `satisfyShip` can fail. Keep
+ * the list in step with the checks there.
+ */
+export const hasShipConstraints = (goal: QuestGoalSubgoal): boolean =>
+  !!(
+    goal.flagship ||
+    goal.secondship ||
+    goal.escortship ||
+    goal.flagshiptype ||
+    goal.escortshiptype ||
+    goal.flagshipclass ||
+    goal.secondshipclass ||
+    goal.escortshipclass ||
+    goal.flagshipId ||
+    goal.secondshipId ||
+    goal.escortshipId ||
+    goal.escortshipIdAll ||
+    goal.flagshipLevel ||
+    goal.flagshipEquip ||
+    goal.fleetId ||
+    goal.banshiptype ||
+    goal.fleetlimit ||
+    goal.fleetmin
+  )
+
 export function satisfyShip(goal: QuestGoalSubgoal, options: QuestOptions): boolean {
+  if (goal.fleetId && !goal.fleetId.includes(options.fleetId ?? -1)) {
+    return false
+  }
+  if (goal.flagshipLevel) {
+    const [min, max = Infinity] = goal.flagshipLevel
+    const level = options.flagshipLevel ?? 0
+    if (level < min || level > max) return false
+  }
+  if (goal.flagshipEquip) {
+    const equips = options.flagshipEquips ?? []
+    if (!goal.flagshipEquip.every((entry) => satisfyFlagshipEquip(entry, equips))) return false
+  }
   if (goal.flagshipId && !countsAsAny(options.shipIds?.[0], goal.flagshipId)) {
     return false
   }
@@ -117,6 +165,9 @@ export function satisfyShip(goal: QuestGoalSubgoal, options: QuestOptions): bool
     }
   }
   if (goal.fleetlimit && (options?.shipname?.length ?? 0) > goal.fleetlimit) {
+    return false
+  }
+  if (goal.fleetmin && (options?.shipname?.length ?? 0) < goal.fleetmin) {
     return false
   }
   if (goal.banshiptype && goal.banshiptype.length > 0) {

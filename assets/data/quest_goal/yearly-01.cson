@@ -48,3 +48,24 @@
     slotitemType2: [8] # 8=艦上攻撃機
     required: 4
     init: 0
+1123: #改良三座水上偵察機の増備 (Fy10)
+  type: 101
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [188, 488] #利根改二/由良改二
+    flagshipEquip: [
+      { slot: 1, id: [25], level: 10 } #零式水上偵察機
+    ]
+    required: 1
+    init: 0
+  "destory_item@九七式艦攻(九三一空)":
+    description: "廃棄 - 九七式艦攻(九三一空)"
+    flagshipId: [188, 488] #利根改二/由良改二
+    flagshipEquip: [
+      { slot: 1, id: [25], level: 10 } #零式水上偵察機
+    ]
+    slotitemId: [82]
+    required: 2
+    init: 0

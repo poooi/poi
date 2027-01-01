@@ -45,12 +45,24 @@ export type QuestEvent =
   | 'battle_boss_win_rank_s'
   | 'sinking'
 
+/** One equipped item, as far as quest goals care */
+export interface QuestEquipInfo {
+  id: number
+  level: number
+  alv: number
+}
+
 export interface QuestOptions {
   shipname?: string[]
   shiptype?: number[]
   shipclass?: number[]
   /** Parallel to `shipname`: every master id each ship counts as, remodels included. */
   shipIds?: number[][]
+  flagshipLevel?: number
+  /** by slot index, `null` where empty; the reinforcement expansion comes last */
+  flagshipEquips?: Array<QuestEquipInfo | null>
+  /** 1-based number of the fleet, where the event is about one */
+  fleetId?: number
   mission?: string
   maparea?: number
   mapcell?: number
@@ -70,6 +82,14 @@ export const createInfoQuestsApplyProgressAction = createAction<{
   options: QuestOptions | null
   delta: number
 }>('@@info.quests@ApplyProgress')
+
+/**
+ * Counts of `fleet_ready` subgoals, which follow the state of the fleets instead of
+ * adding up. Dispatched by questStateGoalsMiddleware, only for counts that changed.
+ */
+export const createInfoQuestsStateProgressAction = createAction<{
+  updates: Array<{ id: string; key: string; count: number }>
+}>('@@info.quests@StateProgress')
 
 /**
  * A new quest goal table is in force — dispatched when fcd delivers

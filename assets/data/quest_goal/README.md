@@ -2,13 +2,14 @@
 
 The quest-tracking definitions poi uses. Every `*.cson` in this directory is merged into one
 table — at runtime as the bundled fallback (`views/redux/info/quests/goals.ts`), and by
-`node fcd/build.js` into the single fcd payload `assets/data/fcd/questgoal.json`.
+`node fcd/build.js` into the fcd payload `assets/data/fcd/questgoal2.json`.
 
 After editing a file here, run `node fcd/build.js` and commit the regenerated payload; `npm test`
 fails if the two drift apart (`fcd/__tests__/payloads.spec.ts`).
 
-External tools that read quest goals should use `assets/data/fcd/questgoal.json`: the same data
-as one plain JSON file, with the table under `data`.
+External tools that read quest goals should use `assets/data/fcd/questgoal2.json`: the same data
+as one plain JSON file, with the table under `data`. `questgoal.json` is the same table reduced to
+what poi builds from before `fleet_ready` can track.
 
 ## Files
 

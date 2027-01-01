@@ -51,6 +51,7 @@ const LABELS: Record<string, string> = {
   remodel_ship: '近代化改修',
   repair: '入渠',
   supply: '補給',
+  fleet_ready: '編成',
 }
 
 // `sinking` by the enemy ship types it counts
@@ -73,6 +74,7 @@ export function generateDescription(key: string, subgoal: QuestGoalSubgoal): str
     return `${mapLabel(subgoal.maparea[0])} ${RANKED[event]}`
   }
   if (subgoal.maparea) return
+  if (event === 'fleet_ready' && subgoal.flagshipEquip) return '編成・装備'
   if (event === 'sinking') return SUNK[(subgoal.shipType ?? []).join(',')]
   if (event === 'mission_success' && subgoal.mission) return
   if (event === 'destory_item' && (subgoal.slotitemId || subgoal.slotitemType2)) return

@@ -15,6 +15,7 @@ import {
   createInfoQuestsApplyProgressAction,
   createInfoQuestsDailyRefreshAction,
   createInfoQuestsGoalsUpdatedAction,
+  createInfoQuestsStateProgressAction,
 } from '../../actions'
 import { loadCSON } from './cson'
 import { loadBundledQuestGoals, mergeQuestGoals, resyncQuestRecords } from './goals'
@@ -31,6 +32,7 @@ import { ONE_DAY, QUEST_REFRESH_ZERO } from './time'
 
 // Public surface (kept identical to the former single-file module)
 export type {
+  FlagshipEquipConstraint,
   GoalKey,
   QuestGoalSubgoal,
   QuestGoal,
@@ -41,7 +43,7 @@ export type {
   QuestsState,
 } from './types'
 export { ARMENIA_TIMEZONE, getTanakalendarQuarterMonth } from './time'
-export { satisfyShip } from './goal-matching'
+export { hasShipConstraints, satisfyShip } from './goal-matching'
 export { loadBundledQuestGoals, mergeQuestGoals, resyncQuestRecords } from './goals'
 export { saveQuestTracking } from './persistence'
 
@@ -184,6 +186,12 @@ const questsSlice = createSlice({
           if (!Number.isFinite(id) || state.records[id] || !state.questGoals[id]) continue
           const created = newQuestRecord(id, state.questGoals)
           if (created) state.records[id] = created
+        }
+      })
+      .addCase(createInfoQuestsStateProgressAction, (state, action) => {
+        for (const { id, key, count } of action.payload.updates) {
+          const entry = Object.entries(state.records[id] ?? {}).find(([k]) => k === key)?.[1]
+          if (entry && typeof entry === 'object') entry.count = count
         }
       })
       .addCase(createInfoQuestsApplyProgressAction, (state, action) => {

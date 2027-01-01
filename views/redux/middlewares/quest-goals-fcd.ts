@@ -9,10 +9,10 @@ import {
   createUpdateFCDAction,
 } from '../actions'
 
-const FCD_NAME = 'questgoal'
+const FCD_NAME = 'questgoal2'
 
 /**
- * Keeps `info.quests.questGoals` in step with the `questgoal` data fcd delivers.
+ * Keeps `info.quests.questGoals` in step with the `questgoal2` data fcd delivers.
  *
  * Two events matter, and either can come first:
  *
@@ -35,7 +35,7 @@ export const questGoalsFcdMiddleware: Middleware<unknown, RootState> =
 
     if (deliversQuestGoals || createAPIGetMemberRequireInfoAction.match(action)) {
       const fcd = store.getState().fcd
-      const delivered = fcd?.questgoal
+      const delivered = fcd?.[FCD_NAME]
       if (delivered && Object.keys(delivered).length > 0) {
         // The version lets mergeQuestGoals discard a payload older than this build,
         // which the fcd slice may still be carrying from localStorage.

@@ -57,7 +57,9 @@ export interface FcdState {
   shipavatar?: FcdShipAvatarState
   shiptag?: FcdShipTagState
   gameselector?: FcdGameSelectorState
+  /** the reduced table for older builds and external readers; see `legacyQuestGoals` */
   questgoal?: FcdQuestGoalState
+  questgoal2?: FcdQuestGoalState
 }
 
 export interface FcdValue<K extends keyof FcdState = keyof FcdState> {

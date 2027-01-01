@@ -7,6 +7,7 @@ import type { QuestOptions, QuestEvent } from '../../actions'
 import type { ActiveQuest, GoalKey, QuestGoal, QuestRecord, SubgoalRecord } from './types'
 
 import { satisfyGoal, satisfyShip } from './goal-matching'
+import { isStateGoalKey } from './state-goals'
 import {
   isDifferentDay,
   isDifferentMonth,
@@ -259,9 +260,11 @@ function limitProgress(
 // Returns a new copy of record if it needs updating, or undefined o/w
 export function updateRecordProgress(record: QuestRecord, bodyQuest: APIList): QuestRecord {
   const { api_progress_flag, api_state } = bodyQuest
-  // Only update if this quest has only 1 subgoal
+  // Only update if this quest has only 1 counted subgoal. One that follows the state of the
+  // fleets is left alone: it is already exact, and a flag of 0 would force it back to 0.
   const subgoalEntries = Object.entries(record).filter(
-    (entry): entry is [string, SubgoalRecord] => typeof entry[1] === 'object',
+    (entry): entry is [string, SubgoalRecord] =>
+      typeof entry[1] === 'object' && !isStateGoalKey(entry[0]),
   )
   if (subgoalEntries.length === 1) {
     const [subgoalKey, subgoal] = subgoalEntries[0]

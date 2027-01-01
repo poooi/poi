@@ -57,7 +57,8 @@ store.fcd.example = [1, 1, 2, 3, 5, 8]
 - `map.json`（来源：`fcd/map.json`）
 - `shipavatar.json`（来源：`fcd/shipavatar.json`）
 - `shiptag.json`（来源：`fcd/shiptag.cson`）
-- `questgoal.json`（来源：`assets/data/quest_goal/*.cson`）
+- `questgoal2.json`（来源：`assets/data/quest_goal/*.cson`）
+- `questgoal.json`（来源同上，供旧版本 poi 使用的精简版）
 - `gameselector.json`（来源：`views/utils/game-selector/tables.ts` 中的 `DEFAULT_SELECTOR_TABLES`）
 
 修改 `views/utils/game-selector/tables.ts` 或上述任意源文件后，只需运行：

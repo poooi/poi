@@ -92,7 +92,7 @@ describe('mergeQuestGoals', () => {
 
   spec('ignores a payload at the same version as the bundle', () => {
     // the bundled payload is generated from the bundled cson, so an equal version
-    // carries nothing new — and a questgoal.json that was not regenerated after a
+    // carries nothing new — and a questgoal2.json that was not regenerated after a
     // cson edit would otherwise shadow that edit
     const bundledVersion = bundledQuestGoalsVersion()
     expect(bundledVersion).toEqual(expect.any(String))
@@ -169,8 +169,8 @@ describe('resyncQuestRecords', () => {
 describe('questGoalsFcdMiddleware', () => {
   const deliveredPayload = {
     // Newer than the payload bundled with this build, so the floor lets it through.
-    meta: { name: 'questgoal', version: '2999/01/01/01' },
-    path: 'questgoal' as const,
+    meta: { name: 'questgoal2', version: '2999/01/01/01' },
+    path: 'questgoal2' as const,
     data: {
       303: { type: 3 as const, practice: { description: '演習', required: 6, init: 0 } },
       313: {
@@ -253,7 +253,7 @@ describe('questGoalsFcdMiddleware', () => {
 
   spec('picks up the copy a plugin window replays from localStorage', () => {
     const store = createTestStore()
-    store.dispatch(createReplaceFCDAction({ path: 'questgoal', data: deliveredPayload.data }))
+    store.dispatch(createReplaceFCDAction({ path: 'questgoal2', data: deliveredPayload.data }))
 
     expect(questGoalsOf(store)[313]).toEqual(deliveredPayload.data[313])
   })
@@ -263,12 +263,12 @@ describe('questGoalsFcdMiddleware', () => {
     store.dispatch(
       createUpdateFCDAction({
         ...deliveredPayload,
-        meta: { name: 'questgoal', version: '1970/01/01/01' },
+        meta: { name: 'questgoal2', version: '1970/01/01/01' },
       }),
     )
 
     // the stale payload reached the fcd slice, but not the quest goals
-    expect(store.getState().fcd.questgoal).toEqual(deliveredPayload.data)
+    expect(store.getState().fcd.questgoal2).toEqual(deliveredPayload.data)
     expect(questGoalsOf(store)[313]).toBeUndefined()
     expect(questGoalsOf(store)[303]).toEqual(BUNDLED[303])
   })

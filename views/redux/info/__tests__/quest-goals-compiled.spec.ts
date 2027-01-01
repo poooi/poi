@@ -20,7 +20,7 @@ const { parseCSONFile } = vi.hoisted(() => ({
 vi.mock('../quests/cson', () => ({ loadCSON: () => ({ parseCSONFile }) }))
 
 const compiledEntryPath = path.join(ROOT, 'views', 'env.js')
-const payloadPath = path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal.json')
+const payloadPath = path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal2.json')
 
 interface Payload {
   meta: { version: string }
@@ -36,9 +36,9 @@ const isQuestGoalTable = (value: unknown): value is QuestGoalTable =>
 const readPayload = (): Payload => {
   const parsed: unknown = JSON.parse(fs.readFileSync(payloadPath, 'utf-8'))
   if (!isRecord(parsed) || !isRecord(parsed.meta) || !isQuestGoalTable(parsed.data)) {
-    throw new Error('questgoal.json has no meta/data')
+    throw new Error('questgoal2.json has no meta/data')
   }
-  if (typeof parsed.meta.version !== 'string') throw new Error('questgoal.json has no version')
+  if (typeof parsed.meta.version !== 'string') throw new Error('questgoal2.json has no version')
   return {
     meta: { version: parsed.meta.version },
     // describeQuestGoals fills the generated descriptions in the payload already.
