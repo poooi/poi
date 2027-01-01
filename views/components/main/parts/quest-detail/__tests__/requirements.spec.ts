@@ -88,6 +88,29 @@ const flat = (lines: RequirementLine[]) =>
   lines.map((line) => ({ label: line.label, text: lineText(line) }))
 
 describe('buildQuestRequirements', () => {
+  it('says which pieces count towards equipment to prepare', () => {
+    const goal: QuestGoal = {
+      'equip_stock@19': { description: '準備 - 九六式艦戦', slotitemId: [19], required: 8 },
+      'equip_stock@180': {
+        description: '準備 - 一式陸攻 二二型甲',
+        slotitemId: [180],
+        slotitemLevel: 10,
+        required: 1,
+      },
+    }
+    const record = { id: 1, 'equip_stock@19': { count: 3, required: 8 } }
+    const view = buildQuestRequirements(goal, record, ctx)
+    expect(flat(view.shared)).toEqual([{ label: 'stock', text: 'stockText' }])
+    expect(view.subgoals.map(({ count, required }) => [count, required])).toEqual([
+      [3, 8],
+      [0, 1],
+    ])
+    expect(view.subgoals.map(({ conditions }) => flat(conditions))).toEqual([
+      [{ label: 'equipment', text: '九六式艦戦' }],
+      [{ label: 'equipment', text: '一式陸攻 二二型甲 ★max' }],
+    ])
+  })
+
   it('names the slot, item and grade a flagship has to carry', () => {
     const goal: QuestGoal = {
       fleet_ready: {

@@ -7,6 +7,7 @@ import type { QuestGoal, QuestGoalSubgoal } from '..'
 import { satisfyShip } from '../goal-matching'
 import { legacyQuestGoals } from '../legacy'
 import { newQuestRecord, updateRecordProgress } from '../records'
+import { fleetSubgoals } from '../state-goals'
 
 const questDetail = (api_no: number, overrides: Partial<APIList> = {}): APIList => ({
   api_no,
@@ -92,5 +93,29 @@ describe('legacyQuestGoals', () => {
         battle_boss_win: sortie,
       },
     })
+  })
+})
+
+describe('fleetSubgoals', () => {
+  const ready: QuestGoalSubgoal = { fleetId: [1], flagshipEquip: [{ id: [145] }], required: 1 }
+
+  it('keeps a fleet made ready after a fight apart from the one that fights', () => {
+    const practice: QuestGoalSubgoal = { escortshiptype: [[[3], 2]], required: 3 }
+    expect(fleetSubgoals({ practice_win: practice, fleet_ready: ready })).toEqual([practice])
+  })
+
+  it('takes both for an arsenal quest, whose scrapping names the same secretary', () => {
+    const scrap: QuestGoalSubgoal = { flagshipId: [89], slotitemId: [19], required: 2 }
+    const goal: QuestGoal = { type: 3, fleet_ready: ready, destory_item: scrap }
+    expect(fleetSubgoals(goal)).toEqual([ready, scrap])
+  })
+})
+
+describe('legacyQuestGoals with equip_stock', () => {
+  it('drops the stock, and a quest that is nothing else', () => {
+    const stock: QuestGoalSubgoal = { slotitemId: [19], required: 8 }
+    const scrap: QuestGoalSubgoal = { slotitemType2: [1], required: 12 }
+    const table = { 1121: { destory_item: scrap, equip_stock: stock }, 642: { equip_stock: stock } }
+    expect(legacyQuestGoals(table)).toEqual({ 1121: { destory_item: scrap } })
   })
 })

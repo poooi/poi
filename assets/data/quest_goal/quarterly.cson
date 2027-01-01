@@ -88,6 +88,43 @@
     required: 4
     init: 0
 
+643: #主力「陸攻」の調達
+  type: 4
+  fuzzy: true
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    slotitemId: [20]
+    required: 2
+    init: 0
+  "equip_stock@九六式陸攻":
+    description: "準備 - 九六式陸攻"
+    slotitemId: [168]
+    required: 1
+    init: 0
+  "equip_stock@九七式艦攻":
+    description: "準備 - 九七式艦攻"
+    slotitemId: [16]
+    required: 2
+    init: 0
+653: #工廠稼働！次期作戦準備！
+  type: 4
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "destory_item@14cm単装砲":
+    description: "廃棄 - 14cm単装砲"
+    slotitemId: [4]
+    required: 6
+    init: 0
+  "equip_stock@35.6cm連装砲":
+    description: "準備 - 35.6cm連装砲"
+    slotitemId: [7]
+    required: 3
+    init: 0
+  "equip_stock@九六式艦戦":
+    description: "準備 - 九六式艦戦"
+    slotitemId: [19]
+    required: 3
+    init: 0
 663: #新型艤装の継続研究 (大口径主砲を10個廃棄)
   type: 4
   "destory_item":

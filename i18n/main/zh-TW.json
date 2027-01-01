@@ -209,6 +209,8 @@
   "QuestReq_enemy": "敵艦",
   "QuestReq_expedition": "遠征",
   "QuestReq_equipment": "裝備",
+  "QuestReq_stock": "計入",
+  "QuestReq_stockText": "未上鎖，且未裝備或部署到基地航空隊的",
   "QuestReq_material": "素材",
   "QuestReq_andLater": "{{name}}及以後",
   "QuestReq_class": "{{name}}型",

@@ -34,3 +34,22 @@
     ]
     required: 4
     init: 0
+1105: #夏の格納庫整備＆航空基地整備
+  type: 107
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "destory_item@陸上攻撃機":
+    description: "廃棄 - 陸上攻撃機"
+    slotitemType2: [47]
+    required: 3
+    init: 0
+  "equip_stock@九七式艦攻":
+    description: "準備 - 九七式艦攻"
+    slotitemId: [16]
+    required: 4
+    init: 0
+  "equip_stock@天山":
+    description: "準備 - 天山"
+    slotitemId: [17]
+    required: 4
+    init: 0

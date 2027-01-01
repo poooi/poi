@@ -209,6 +209,8 @@
   "QuestReq_enemy": "敵艦",
   "QuestReq_expedition": "遠征",
   "QuestReq_equipment": "装備",
+  "QuestReq_stock": "対象",
+  "QuestReq_stockText": "未ロックで、艦娘にも基地航空隊にも未配備のもの",
   "QuestReq_material": "素材",
   "QuestReq_andLater": "{{name}}以降",
   "QuestReq_class": "{{name}}型",

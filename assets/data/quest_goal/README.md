@@ -9,7 +9,7 @@ fails if the two drift apart (`fcd/__tests__/payloads.spec.ts`).
 
 External tools that read quest goals should use `assets/data/fcd/questgoal2.json`: the same data
 as one plain JSON file, with the table under `data`. `questgoal.json` is the same table reduced to
-what poi builds from before `fleet_ready` can track.
+what poi builds from before `fleet_ready` and `equip_stock` can track.
 
 ## Files
 

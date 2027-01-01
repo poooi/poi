@@ -159,6 +159,18 @@ const validateQuestGoal = (data) => {
       if (event.split('@')[0] === 'fleet_ready') {
         assert(subgoal.required === 1, `${label}: a fleet is ready or not, required must be 1`)
       }
+      if (event.split('@')[0] === 'equip_stock') {
+        assertFiniteNumberArray(subgoal.slotitemId, `${label} slotitemId`)
+      } else {
+        assert(subgoal.slotitemLevel === undefined, `${label}: slotitemLevel needs equip_stock`)
+      }
+      if (subgoal.slotitemLevel !== undefined) {
+        const level = subgoal.slotitemLevel
+        assert(
+          Number.isInteger(level) && level >= 1 && level <= 10,
+          `${label} slotitemLevel must be 1-10`,
+        )
+      }
       for (const equip of subgoal.flagshipEquip || []) {
         assertFiniteNumberArray(equip.id, `${label} flagshipEquip id`)
         for (const [field, max] of [
