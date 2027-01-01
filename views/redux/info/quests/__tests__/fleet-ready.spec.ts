@@ -150,11 +150,12 @@ describe('material_stock subgoals', () => {
 })
 
 describe('goals older builds would count too easily', () => {
-  it('leaves out pieces of any kind, and a flagship level or fleet on a sortie', () => {
+  it('leaves out pieces of any kind, and new fleet conditions on a sortie or practice', () => {
     expect(
       legacyQuestGoals({
         215: { sally: { fleetId: [2], required: 1 } },
         245: { battle_boss_win_rank_s: { maparea: [23], flagshipLevel: [90, 99], required: 1 } },
+        361: { practice_win_a: { flagshipEquip: [{ slot: 1, id: [42] }], required: 4 } },
         624: { destory_item: { pieces: [1], required: 7 } },
       }),
     ).toEqual({})

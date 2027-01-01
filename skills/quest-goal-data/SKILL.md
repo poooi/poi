@@ -83,7 +83,8 @@ builds keep their bundled copy.
 builds from before the state goals keep fetching, passed through `legacyQuestGoals`: they would never
 count a `fleet_ready`, `equip_stock` or `material_stock` subgoal, leaving the quest unfinished forever;
 they send no ships with a `destory_item`, so one naming ships would never count; and they ignore
-`pieces`, and a `flagshipLevel` or `fleetId` on a sortie, so those would count too much. Commit both. When a new filter would make
+`pieces`, and `NEW_FIELDS` (`flagshipEquip`, `flagshipLevel`, …) on a sortie or practice, so those would
+count too much. Commit both. When a new filter would make
 an older build count wrongly, drop it there too.
 
 ## Goals that follow the fleet: `fleet_ready`

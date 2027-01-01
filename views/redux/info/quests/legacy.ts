@@ -7,8 +7,8 @@ import type { QuestGoal, QuestGoalSubgoal, QuestGoalTable } from './types'
  * - never count a `fleet_ready`, `equip_stock` or `material_stock` subgoal, so the quest would look
  *   unfinished forever;
  * - send no ships with a `destory_item`, so one that names ships would never count; and
- * - ignore `pieces`, and a flagship level or fleet number on a sortie, so they would count
- *   what the quest does not.
+ * - ignore `pieces`, and the fields in `NEW_FIELDS` on a sortie or practice, so they would
+ *   count what the quest does not.
  *
  * Keep this module free of imports other than types: `fcd/build.js` loads it outside
  * the app.
@@ -51,10 +51,11 @@ export function legacyQuestGoals(table: QuestGoalTable): QuestGoalTable {
       }
       const event = key.split('@')[0]
       if (STATE_GOALS.includes(event) || value.pieces) continue
-      if (event !== 'destory_item' && (value.flagshipLevel || value.fleetId)) continue
+      if (event !== 'destory_item' && NEW_FIELDS.some((field) => value[field])) continue
       const subgoal = { ...value }
-      const dropped = event === 'destory_item' ? [...NEW_FIELDS, ...SHIP_FIELDS] : NEW_FIELDS
-      dropped.forEach((field) => delete subgoal[field])
+      if (event === 'destory_item') {
+        ;[...NEW_FIELDS, ...SHIP_FIELDS].forEach((field) => delete subgoal[field])
+      }
       Object.assign(legacy, { [key]: subgoal })
       hasSubgoal = true
     }
