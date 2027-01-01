@@ -123,7 +123,15 @@
     slotitemId: [20]
     required: 5
     init: 0
-
+  # 廃棄にも秘書艦の装備条件がかかるかは未確認のため、廃棄は無条件で数える。ボーキサイトの準備は追跡不可
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [21] } #零式艦戦52型
+      { slot: 2, id: [21] } #零式艦戦52型
+    ]
+    required: 1
+    init: 0
 680: #対空兵装の整備拡充
   type: 4
   fuzzy: true
@@ -431,5 +439,46 @@
   "battle_boss_win_rank_s@23":
     maparea: [23]
     escortshiptype: [[[7, 11, 18], 1]] #空母1以上
+    required: 1
+    init: 0
+637: #「熟練搭乗員」養成 (Fq1)
+  type: 4
+  # 資源・資材などの準備は追跡不可
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [89] #鳳翔
+    flagshipEquip: [
+      { id: [19], level: 10, alv: 7 } #九六式艦戦
+    ]
+    required: 1
+    init: 0
+686: #戦時改修A型高角砲の量産 (Fq7)
+  type: 4
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    required: 1
+    init: 0
+  "destory_item@10cm連装高角砲":
+    description: "廃棄 - 10cm連装高角砲"
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    slotitemId: [3]
+    required: 4
+    init: 0
+  "destory_item@94式高射装置":
+    description: "廃棄 - 94式高射装置"
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    slotitemId: [121]
     required: 1
     init: 0

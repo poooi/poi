@@ -110,3 +110,52 @@
     ]
     required: 1
     init: 0
+626: #精鋭「艦戦」隊の新編成 (Fm1)
+  type: 3
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [89] #鳳翔
+    flagshipEquip: [
+      { id: [20], alv: 7 } #零式艦戦21型
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    flagshipId: [89] #鳳翔
+    flagshipEquip: [
+      { id: [20], alv: 7 } #零式艦戦21型
+    ]
+    slotitemId: [20]
+    required: 2
+    init: 0
+  "destory_item@九六式艦戦":
+    description: "廃棄 - 九六式艦戦"
+    flagshipId: [89] #鳳翔
+    flagshipEquip: [
+      { id: [20], alv: 7 } #零式艦戦21型
+    ]
+    slotitemId: [19]
+    required: 1
+    init: 0
+628: #機種転換 (Fm2)
+  type: 3
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { id: [96], alv: 7 } #零式艦戦21型(熟練)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦52型":
+    description: "廃棄 - 零式艦戦52型"
+    flagshipEquip: [
+      { id: [96], alv: 7 } #零式艦戦21型(熟練)
+    ]
+    slotitemId: [21]
+    required: 2
+    init: 0

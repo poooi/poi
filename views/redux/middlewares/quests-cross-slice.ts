@@ -35,12 +35,12 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
 
       const fleetId = state?.sortie?.sortieStatus?.findIndex((x) => x)
       const deckShipId = state.info?.fleets?.[fleetId ?? 0]?.api_ship || []
-      const { shipname, shiptype, shipclass, shipIds } = getFleetInfo(deckShipId, state)
+      const fleetInfo = getFleetInfo(deckShipId, state)
 
       store.dispatch(
         createInfoQuestsApplyProgressAction({
           event: 'practice',
-          options: { shipname, shiptype, shipclass, shipIds },
+          options: fleetInfo,
           delta: 1,
         }),
       )
@@ -48,7 +48,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
         store.dispatch(
           createInfoQuestsApplyProgressAction({
             event: 'practice_win',
-            options: { shipname, shiptype, shipclass, shipIds },
+            options: fleetInfo,
             delta: 1,
           }),
         )
@@ -57,7 +57,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
         store.dispatch(
           createInfoQuestsApplyProgressAction({
             event: 'practice_win_a',
-            options: { shipname, shiptype, shipclass, shipIds },
+            options: fleetInfo,
             delta: 1,
           }),
         )
@@ -66,7 +66,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
         store.dispatch(
           createInfoQuestsApplyProgressAction({
             event: 'practice_win_s',
-            options: { shipname, shiptype, shipclass, shipIds },
+            options: fleetInfo,
             delta: 1,
           }),
         )
@@ -135,6 +135,8 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
     } else if (createAPIReqKousyouDestroyitem2ResponseAction.match(action)) {
       const ids = action.payload.postBody.api_slotitem_ids.split(',').filter(Boolean)
       if (ids.length) {
+        // scrapping for a quest only counts while the secretary is the one it asks for
+        const secretary = getFleetInfo(state.info?.fleets?.[0]?.api_ship ?? [], state)
         const typeCounts = countBy(ids, (id) => {
           const equipId = get(state, `info.equips.${id}.api_slotitem_id`)
           return get(state, `const.$equips.${equipId}.api_type.2`)
@@ -146,7 +148,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
           store.dispatch(
             createInfoQuestsApplyProgressAction({
               event: 'destory_item',
-              options: { slotitemType2: t },
+              options: { ...secretary, slotitemType2: t },
               delta: typeCounts[slotitemType2] || 0,
             }),
           )
@@ -159,7 +161,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
           store.dispatch(
             createInfoQuestsApplyProgressAction({
               event: 'destory_item',
-              options: { slotitemId: s },
+              options: { ...secretary, slotitemId: s },
               delta: idCounts[slotitemId] || 0,
             }),
           )
@@ -168,7 +170,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
         store.dispatch(
           createInfoQuestsApplyProgressAction({
             event: 'destory_item',
-            options: { times: 1 },
+            options: { ...secretary, times: 1 },
             delta: 1,
           }),
         )
@@ -181,11 +183,11 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
       const { api_no: mapcell, api_maparea_id, api_mapinfo_no } = action.payload.body
       const maparea = api_maparea_id * 10 + api_mapinfo_no
       const deckShipId = state.battle?.result?.deckShipId || []
-      const { shipname, shiptype, shipclass, shipIds } = getFleetInfo(deckShipId, state)
+      const fleetInfo = getFleetInfo(deckShipId, state)
       store.dispatch(
         createInfoQuestsApplyProgressAction({
           event: 'reach_mapcell',
-          options: { mapcell, maparea, shipname, shiptype, shipclass, shipIds },
+          options: { mapcell, maparea, ...fleetInfo },
           delta: 1,
         }),
       )
@@ -199,8 +201,8 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
       const enemyShipId = result.enemyShipId || []
       const deckShipId = result.deckShipId || []
 
-      const { shipname, shiptype, shipclass, shipIds } = getFleetInfo(deckShipId, state)
-      const battleMeta = { shipname, shiptype, shipclass, shipIds, mapcell, maparea }
+      const fleetInfo = getFleetInfo(deckShipId, state)
+      const battleMeta = { ...fleetInfo, mapcell, maparea }
 
       store.dispatch(
         createInfoQuestsApplyProgressAction({ event: 'battle', options: battleMeta, delta: 1 }),

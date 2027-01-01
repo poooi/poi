@@ -106,7 +106,7 @@ it('boots poi and opens a plugin backed by the host Redux store', async () => {
       }
       expect(babelCore.result.value).toBe(false)
 
-      // Compiled hosts read the generated questgoal.json; CSON (and the
+      // Compiled hosts read the generated questgoal2.json; CSON (and the
       // CoffeeScript parser it pulls in) must stay off the renderer startup path.
       const cson = await cdp.send('Runtime.evaluate', {
         expression: `Object.keys(require.cache).some((filename) => filename.split(String.fromCharCode(92)).join('/').includes('/node_modules/cson/'))`,

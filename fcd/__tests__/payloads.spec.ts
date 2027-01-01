@@ -4,6 +4,7 @@ import CSON from 'cson'
 import fs from 'fs'
 import path from 'path'
 import { describeQuestGoals } from 'views/redux/info/quests/description'
+import { legacyQuestGoals } from 'views/redux/info/quests/legacy'
 import { DEFAULT_SELECTOR_TABLES } from 'views/utils/game-selector/tables'
 import { describe, it, expect } from 'vitest'
 
@@ -17,6 +18,7 @@ import { describe, it, expect } from 'vitest'
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
 const PAYLOADS: Array<{ name: string; source: string }> = [
+  { name: 'questgoal2', source: 'assets/data/quest_goal/' },
   { name: 'questgoal', source: 'assets/data/quest_goal/' },
   { name: 'shiptag', source: 'fcd/shiptag.cson' },
   { name: 'map', source: 'fcd/map.json' },
@@ -71,7 +73,9 @@ describe('assets/data/fcd payloads are in step with their sources', () => {
         : (() => {
             const data = read(source)
             // fcd/build.js fills in the subgoal descriptions the goal files leave out
-            return name === 'questgoal' && isTable(data) ? describeQuestGoals(data) : data
+            if (!name.startsWith('questgoal') || !isTable(data)) return data
+            const described = describeQuestGoals(data)
+            return name === 'questgoal' ? legacyQuestGoals(described) : described
           })()
     expect(
       payload.data,

@@ -1,6 +1,6 @@
 import type { APIList } from 'kcsapi/api_get_member/questlist/response'
 
-import type { QuestOptions, QuestEvent } from '../../actions'
+import type { QuestEquipInfo, QuestOptions, QuestEvent } from '../../actions'
 
 // Type declarations
 // assets/data/quest_goal/*.cson type declaration
@@ -40,7 +40,32 @@ type EscortShipClassConstraint = [number[], number, boolean?]
 // [shipMasterIds[], minCount, exclusive?]
 type EscortShipIdConstraint = [number[], number, boolean?]
 
-export type GoalKey = QuestEvent | `${QuestEvent}@${string}`
+/**
+ * One condition on what the flagship has equipped. Every field given must hold for the
+ * *same* piece of equipment.
+ */
+export interface FlagshipEquipConstraint {
+  /** 1-based equipment slot; any slot, the reinforcement expansion included, when omitted */
+  slot?: number
+  /** equipment master ids, any of which will do */
+  id: number[]
+  /** minimum improvement (★), 10 for 改修max */
+  level?: number
+  /** minimum aircraft proficiency, 7 for 練度max */
+  alv?: number
+}
+
+/**
+ * Goals counted from the present state rather than from events, so their progress goes
+ * back down when the state stops meeting them:
+ *
+ * - `fleet_ready`: 1 while a fleet meets the subgoal's ship and equipment constraints.
+ */
+export type QuestStateGoal = 'fleet_ready'
+
+type GoalName = QuestEvent | QuestStateGoal
+
+export type GoalKey = GoalName | `${GoalName}@${string}`
 
 export interface QuestGoalSubgoal {
   description?: string
@@ -80,8 +105,16 @@ export interface QuestGoalSubgoal {
   escortshipIdAll?: EscortShipIdConstraint[]
   escortshiptype?: EscortShipTypeConstraint[]
   escortshipclass?: EscortShipClassConstraint[]
+  /** `[min, max?]` level of the flagship */
+  flagshipLevel?: [number, number?]
+  /** every entry must hold; also gates events that carry the flagship, e.g. `destory_item` */
+  flagshipEquip?: FlagshipEquipConstraint[]
+  /** 1-based fleet numbers a `fleet_ready` subgoal accepts; any fleet when omitted */
+  fleetId?: number[]
   banshiptype?: number[]
   fleetlimit?: number
+  /** minimum number of ships in the fleet */
+  fleetmin?: number
   // Enemy ship filter
   shipType?: number[]
   // Expedition filter
@@ -94,6 +127,8 @@ export interface QuestGoalSubgoal {
   // Internal tracking hint (used to disambiguate overlapping quests)
   times?: number[]
 }
+
+export type { QuestEquipInfo }
 
 export type RequestGoalKey = keyof QuestGoalSubgoal & keyof QuestOptions
 

@@ -1,5 +1,6 @@
 import type { APIMstMapinfo, APIMstShip, APIMstSlotitem } from 'kcsapi/api_start2/getData/response'
-import type { Equip } from 'views/redux/info/equips'
+import type { QuestEquipInfo } from 'views/redux/actions/quest'
+import type { Equip, EquipsState } from 'views/redux/info/equips'
 import type { MapInfo, MapsState } from 'views/redux/info/maps'
 import type { Ship, ShipsState } from 'views/redux/info/ships'
 import type { RootState } from 'views/redux/reducer-factory'
@@ -244,12 +245,16 @@ export interface FleetShipInfo {
   shipclass: number[]
   /** Parallel to `shipname`: the master ids each ship counts as. */
   shipIds: number[][]
+  flagshipLevel: number
+  /** the flagship's equipment by slot, `null` where empty; the reinforcement expansion last */
+  flagshipEquips: Array<QuestEquipInfo | null>
 }
 
 export function getFleetInfoFromSlices(
   deckShipId: number[],
   ships: ShipsState | undefined,
   $ships: Record<string, APIMstShip> | undefined,
+  equips?: EquipsState,
 ): FleetShipInfo {
   const shipname: string[] = []
   const shiptype: number[] = []
@@ -263,11 +268,30 @@ export function getFleetInfoFromSlices(
     if (($ship.api_ctype ?? -1) > 0) shipclass.push($ship.api_ctype)
     shipIds.push($ship.api_id ? shipRemodelSources($ship.api_id, $ships) : [])
   })
-  return { shipname, shiptype, shipclass, shipIds }
+  const flagship = ships?.[deckShipId[0]]
+  const flagshipEquips = [...(flagship?.api_slot ?? []), flagship?.api_slot_ex ?? 0].map((id) => {
+    const equip = id > 0 ? equips?.[id] : undefined
+    return equip?.api_slotitem_id
+      ? { id: equip.api_slotitem_id, level: equip.api_level ?? 0, alv: equip.api_alv ?? 0 }
+      : null
+  })
+  return {
+    shipname,
+    shiptype,
+    shipclass,
+    shipIds,
+    flagshipLevel: flagship?.api_lv ?? 0,
+    flagshipEquips,
+  }
 }
 
 export function getFleetInfo(deckShipId: number[], state: RootState): FleetShipInfo {
-  return getFleetInfoFromSlices(deckShipId, state.info?.ships, state.const?.$ships)
+  return getFleetInfoFromSlices(
+    deckShipId,
+    state.info?.ships,
+    state.const?.$ships,
+    state.info?.equips,
+  )
 }
 
 //### Selectors ###

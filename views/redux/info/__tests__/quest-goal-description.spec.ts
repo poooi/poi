@@ -109,10 +109,10 @@ describe('describeQuestGoals', () => {
 describe('bundled quest goals', () => {
   it('load the same descriptions the fcd payload carries', () => {
     const payload: unknown = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal.json'), 'utf-8'),
+      fs.readFileSync(path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal2.json'), 'utf-8'),
     )
     if (typeof payload !== 'object' || payload === null || !('data' in payload)) {
-      throw new Error('questgoal.json has no data')
+      throw new Error('questgoal2.json has no data')
     }
     expect(loadBundledQuestGoals()).toEqual(payload.data)
   })

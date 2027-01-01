@@ -66,6 +66,9 @@ export interface RequirementContext {
   t: (key: string, options?: Record<string, unknown>) => string
 }
 
+const MAX_LEVEL = 10
+const MAX_ALV = 7
+
 type ShipTuple = [Array<number | string>, number, boolean?]
 
 const isSubgoal = (value: unknown): value is QuestGoalSubgoal =>
@@ -191,6 +194,24 @@ function subgoalLines(
     add('main:QuestReq_flagship', joinNames(subgoal.flagshipclass.map(namers.shipClass)))
   }
 
+  if (subgoal.flagshipLevel) {
+    const [min, max] = subgoal.flagshipLevel
+    add('main:QuestReq_flagshipLevel', [max === undefined ? `Lv.${min}+` : `Lv.${min}–${max}`])
+  }
+  subgoal.flagshipEquip?.forEach(({ slot, id, level, alv }) => {
+    const conditions = [
+      level ? (level >= MAX_LEVEL ? ' ★max' : ` ★+${level}`) : '',
+      alv ? (alv >= MAX_ALV ? ' »' : ` ${t('main:QuestReq_proficiency', { level: alv })}`) : '',
+    ]
+    lines.push({
+      label: slot
+        ? t('main:QuestReq_flagshipSlot', { slot })
+        : t('main:QuestReq_flagshipEquipment'),
+      parts: [...joinNames(id.map(namers.equip)), ...conditions.filter(Boolean)],
+    })
+  })
+  if (subgoal.fleetId) add('main:QuestReq_fleet', joinNames(subgoal.fleetId.map(String)))
+
   // second ship
   if (subgoal.secondshipId) {
     add('main:QuestReq_secondShip', joinNames(subgoal.secondshipId.map(namers.ship)))
@@ -229,6 +250,9 @@ function subgoalLines(
     add('main:QuestReq_fleetSize', [
       t('main:QuestReq_fleetSizeText', { count: subgoal.fleetlimit }),
     ])
+  }
+  if (subgoal.fleetmin) {
+    add('main:QuestReq_fleetSize', [t('main:QuestReq_fleetMinText', { count: subgoal.fleetmin })])
   }
 
   // what the event itself must involve

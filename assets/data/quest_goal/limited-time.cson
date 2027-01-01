@@ -16,10 +16,14 @@
 # quest text and zekamashi.net.
 ###
 361: #【年末年始】海上護衛部隊 特別演習！ 2026-12-27 実装
+  # 「第一艦隊旗艦第1及び第2スロに「応急修理要員」を装備」: both slots, not either
   # 軽空母1+駆逐艦4 または 海防艦2。どちらにも共通する「海防艦/駆逐艦 計2隻」のみ判定
-  # 旗艦の応急修理要員の装備は追跡不可
   resetInterval: 1
   "practice_win_a":
+    flagshipEquip: [
+      { slot: 1, id: [42] } #応急修理要員
+      { slot: 2, id: [42] } #応急修理要員
+    ]
     escortshiptype: [
       [[1, 2], 2] #海防艦/駆逐艦
     ]

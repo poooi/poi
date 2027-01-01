@@ -81,6 +81,8 @@ describe('questsCrossSliceMiddleware', () => {
         shipclass: [1],
         // the ids this ship counts as; no remodels in this fixture
         shipIds: [[1]],
+        flagshipLevel: 0,
+        flagshipEquips: [null],
       })
     })
   })
@@ -135,17 +137,17 @@ describe('questsCrossSliceMiddleware', () => {
 
     expect(dispatched[0].payload).toEqual({
       event: 'destory_item',
-      options: { slotitemType2: 2 },
+      options: expect.objectContaining({ slotitemType2: 2 }),
       delta: 6,
     })
     expect(dispatched[1].payload).toEqual({
       event: 'destory_item',
-      options: { slotitemId: 10 },
+      options: expect.objectContaining({ slotitemId: 10 }),
       delta: 6,
     })
     expect(dispatched[2].payload).toEqual({
       event: 'destory_item',
-      options: { times: 1 },
+      options: expect.objectContaining({ times: 1 }),
       delta: 1,
     })
   })
@@ -204,6 +206,8 @@ describe('questsCrossSliceMiddleware', () => {
         shiptype: [1],
         shipclass: [1],
         shipIds: [[1]],
+        flagshipLevel: 0,
+        flagshipEquips: [null],
       },
       delta: 1,
     })

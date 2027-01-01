@@ -45,12 +45,24 @@ export type QuestEvent =
   | 'battle_boss_win_rank_s'
   | 'sinking'
 
+/** One equipped item, as far as quest goals care */
+export interface QuestEquipInfo {
+  id: number
+  level: number
+  alv: number
+}
+
 export interface QuestOptions {
   shipname?: string[]
   shiptype?: number[]
   shipclass?: number[]
   /** Parallel to `shipname`: every master id each ship counts as, remodels included. */
   shipIds?: number[][]
+  flagshipLevel?: number
+  /** by slot index, `null` where empty; the reinforcement expansion comes last */
+  flagshipEquips?: Array<QuestEquipInfo | null>
+  /** 1-based number of the fleet, where the event is about one */
+  fleetId?: number
   mission?: string
   maparea?: number
   mapcell?: number
@@ -72,11 +84,21 @@ export const createInfoQuestsApplyProgressAction = createAction<{
 }>('@@info.quests@ApplyProgress')
 
 /**
- * A new quest goal table is in force — dispatched when fcd delivers
- * `questgoal` data, which is layered over the bundled assets/data/quest_goal/*.cson.
+ * Counts of `fleet_ready` subgoals, which follow the state of the fleets instead of
+ * adding up. Dispatched by questStateGoalsMiddleware, only for counts that changed.
+ */
+export const createInfoQuestsStateProgressAction = createAction<{
+  updates: Array<{ id: string; key: string; count: number }>
+}>('@@info.quests@StateProgress')
+
+/**
+ * A new quest goal table is in force — dispatched when fcd delivers `questgoal2` data,
+ * which is layered over the bundled assets/data/quest_goal/*.cson, and whenever that
+ * bundled table is loaded.
  */
 export const createInfoQuestsGoalsUpdatedAction = createAction<{
-  delivered: QuestGoalTable
+  /** left out while fcd has delivered nothing: the bundled table alone is in force */
+  delivered?: QuestGoalTable
   /** fcd version of `delivered`, so a payload older than this build can be ignored */
   version?: string
 }>('@@info.quests@GoalsUpdated')

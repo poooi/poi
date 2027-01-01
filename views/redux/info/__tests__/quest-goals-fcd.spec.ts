@@ -22,6 +22,11 @@ const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
     303: { type: 3, practice: { description: '演習', required: 3, init: 0 } },
     // one-time (単発): no type, so no period reset may ever touch its record
     1052: { battle_boss_win_rank_s: { description: '1-3 S', required: 2, init: 0 } },
+    // gained a subgoal since the tracking below was saved
+    1138: {
+      fleet_ready: { description: '編成', required: 1, init: 0 },
+      destory_item: { description: '廃棄', required: 4, init: 0 },
+    },
   }
 
   /** A quest_tracking file saved a year before the require_info below. */
@@ -29,6 +34,7 @@ const { BUNDLED, mockSavedTracking } = vi.hoisted(() => {
     time: +new Date('2025-09-13T00:00:00+09:00'),
     1052: { id: 1052, battle_boss_win_rank_s: { count: 1, required: 2, description: '1-3 S' } },
     303: { id: 303, practice: { count: 2, required: 3, description: '演習' } },
+    1138: { id: 1138, destory_item: { count: 3, required: 4, description: '廃棄' } },
   }
 
   return { BUNDLED, mockSavedTracking }
@@ -87,12 +93,12 @@ describe('mergeQuestGoals', () => {
       { 313: { resetInterval: 1, practice_win: { required: 8, init: 0 } } },
       '2999/01/01/01',
     )
-    expect(Object.keys(merged).sort()).toEqual(['1052', '201', '303', '313'])
+    expect(Object.keys(merged).sort()).toEqual(['1052', '1138', '201', '303', '313'])
   })
 
   spec('ignores a payload at the same version as the bundle', () => {
     // the bundled payload is generated from the bundled cson, so an equal version
-    // carries nothing new — and a questgoal.json that was not regenerated after a
+    // carries nothing new — and a questgoal2.json that was not regenerated after a
     // cson edit would otherwise shadow that edit
     const bundledVersion = bundledQuestGoalsVersion()
     expect(bundledVersion).toEqual(expect.any(String))
@@ -169,8 +175,8 @@ describe('resyncQuestRecords', () => {
 describe('questGoalsFcdMiddleware', () => {
   const deliveredPayload = {
     // Newer than the payload bundled with this build, so the floor lets it through.
-    meta: { name: 'questgoal', version: '2999/01/01/01' },
-    path: 'questgoal' as const,
+    meta: { name: 'questgoal2', version: '2999/01/01/01' },
+    path: 'questgoal2' as const,
     data: {
       303: { type: 3 as const, practice: { description: '演習', required: 6, init: 0 } },
       313: {
@@ -241,6 +247,19 @@ describe('questGoalsFcdMiddleware', () => {
     expect(records.time).toBeUndefined()
   })
 
+  spec('aligns saved records with the bundled table when fcd has delivered nothing', () => {
+    const store = createTestStore()
+    // @ts-expect-error a minimal require_info body is enough for the quests slice
+    store.dispatch(createAPIGetMemberRequireInfoAction(requireInfoPayload))
+
+    expect(questGoalsOf(store)).toEqual(BUNDLED)
+    expect(store.getState().info.quests.records[1138]).toEqual({
+      id: 1138,
+      fleet_ready: { count: 0, required: 1, description: '編成' },
+      destory_item: { count: 3, required: 4, description: '廃棄' },
+    })
+  })
+
   spec('applies goals that arrive after require_info', () => {
     const store = createTestStore()
     // @ts-expect-error a minimal require_info body is enough for the quests slice
@@ -253,7 +272,7 @@ describe('questGoalsFcdMiddleware', () => {
 
   spec('picks up the copy a plugin window replays from localStorage', () => {
     const store = createTestStore()
-    store.dispatch(createReplaceFCDAction({ path: 'questgoal', data: deliveredPayload.data }))
+    store.dispatch(createReplaceFCDAction({ path: 'questgoal2', data: deliveredPayload.data }))
 
     expect(questGoalsOf(store)[313]).toEqual(deliveredPayload.data[313])
   })
@@ -263,12 +282,12 @@ describe('questGoalsFcdMiddleware', () => {
     store.dispatch(
       createUpdateFCDAction({
         ...deliveredPayload,
-        meta: { name: 'questgoal', version: '1970/01/01/01' },
+        meta: { name: 'questgoal2', version: '1970/01/01/01' },
       }),
     )
 
     // the stale payload reached the fcd slice, but not the quest goals
-    expect(store.getState().fcd.questgoal).toEqual(deliveredPayload.data)
+    expect(store.getState().fcd.questgoal2).toEqual(deliveredPayload.data)
     expect(questGoalsOf(store)[313]).toBeUndefined()
     expect(questGoalsOf(store)[303]).toEqual(BUNDLED[303])
   })

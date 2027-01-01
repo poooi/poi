@@ -13,7 +13,7 @@ import { describeQuestGoals } from './description'
  * - `assets/data/quest_goal/*.cson`, bundled with the build — one file per period,
  *   merged into one table. They are the source of truth developers edit, and the
  *   fallback that is always available.
- * - fcd (`assets/data/fcd/questgoal.json`, generated from those files by
+ * - fcd (`assets/data/fcd/questgoal2.json`, generated from those files by
  *   `fcd/build.js` as a single payload), which lets a new or corrected quest reach
  *   existing installs without a poi release.
  *
@@ -23,7 +23,7 @@ import { describeQuestGoals } from './description'
  * that can be generated.
  */
 const questGoalsDir = path.join(ROOT, 'assets', 'data', 'quest_goal')
-const bundledPayloadPath = path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal.json')
+const bundledPayloadPath = path.join(ROOT, 'assets', 'data', 'fcd', 'questgoal2.json')
 const compiledEntryPath = path.join(ROOT, 'views', 'env.js')
 
 interface BundledPayload {
@@ -61,7 +61,7 @@ function readBundledPayload(): BundledPayload | undefined {
 
 /**
  * Compiled hosts carry `views/env.js` instead of the source tree (the same probe
- * `index.html` uses) and ship the `questgoal.json` that `fcd/build.js` generates
+ * `index.html` uses) and ship the `questgoal2.json` that `fcd/build.js` generates
  * from the goal files. Reading it skips CSON and CoffeeScript on startup. Source
  * runs keep reading the cson files, so a goal edit takes effect without first
  * regenerating the payload.
@@ -166,7 +166,7 @@ export function bundledQuestGoalsVersion(): string | undefined {
  *   id it would otherwise shadow every bundled correction — not just fill the gaps;
  * - a payload at the *same* version as the build carries nothing the bundled cson
  *   does not already have, because it is generated from it. Treating equal as
- *   "nothing new" also means a `questgoal.json` that was not regenerated after a
+ *   "nothing new" also means a `questgoal2.json` that was not regenerated after a
  *   goal-file edit cannot shadow that edit, which is otherwise invisible in development.
  *
  * Versions sort lexicographically (`YYYY/MM/DD/NN`), the same comparison the fcd

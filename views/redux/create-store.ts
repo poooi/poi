@@ -19,6 +19,7 @@ import { saveQuestTracking, schedualDailyRefresh } from './info/quests'
 import { dockingCompleteObserver } from './info/repairs'
 import { equipsCrossSliceMiddleware } from './middlewares/equips-cross-slice'
 import { questGoalsFcdMiddleware } from './middlewares/quest-goals-fcd'
+import { questStateGoalsMiddleware } from './middlewares/quest-state-goals'
 import { questsCrossSliceMiddleware } from './middlewares/quests-cross-slice'
 import { resourcesCrossSliceMiddleware } from './middlewares/resources-cross-slice'
 import { selectorCachesMiddleware } from './middlewares/selector-caches'
@@ -45,6 +46,7 @@ const FCD_KEYS: readonly (keyof FcdState)[] = [
   'shiptag',
   'gameselector',
   'questgoal',
+  'questgoal2',
 ]
 
 function isFcdKey(value: string): value is keyof FcdState {
@@ -109,6 +111,7 @@ export const store: Store<RootState> = createStore(
       shipsCrossSliceMiddleware,
       questsCrossSliceMiddleware,
       questGoalsFcdMiddleware,
+      questStateGoalsMiddleware,
       selectorCachesMiddleware,
     ),
   ),

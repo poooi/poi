@@ -36,3 +36,33 @@
     ]
     required: 4
     init: 0
+654: #精鋭複葉機飛行隊の編成 (Fy2)
+  type: 110
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [515] #Ark Royal
+    flagshipEquip: [
+      { slot: 1, id: [242], level: 10 } #Swordfish
+    ]
+    required: 1
+    init: 0
+  "destory_item@Swordfish":
+    description: "廃棄 - Swordfish"
+    flagshipId: [515] #Ark Royal
+    flagshipEquip: [
+      { slot: 1, id: [242], level: 10 } #Swordfish
+    ]
+    slotitemId: [242]
+    required: 1
+    init: 0
+  "destory_item@Fulmar":
+    description: "廃棄 - Fulmar"
+    flagshipId: [515] #Ark Royal
+    flagshipEquip: [
+      { slot: 1, id: [242], level: 10 } #Swordfish
+    ]
+    slotitemId: [249]
+    required: 2
+    init: 0

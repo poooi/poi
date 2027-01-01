@@ -1,0 +1,1400 @@
+# Quest goals: One-time (単発) arsenal quests that ask for a particular secretary ship.
+# Every *.cson in this directory is merged into one table; see README.md.
+#
+# One-time quests never repeat, so they carry no `type`: a reset type would delete the record
+# at the next period boundary and lose the progress of a quest that is still open.
+# `fleet_ready` follows the flagship of the first fleet and its equipment as they are now. Where
+# scrapping only counts with that flagship in place, the `destory_item` subgoals repeat its
+# conditions. Resources, items and equipment to prepare are not tracked.
+# Conditions come from kcwiki-quest-data up to 696 and from the quest text after that, checked
+# against the memos of KC3Kai kc3-translations.
+
+614: #機種転換 (F13)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { id: [93] } #九七式艦攻(友永隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@天山":
+    description: "廃棄 - 天山"
+    flagshipEquip: [
+      { id: [93] } #九七式艦攻(友永隊)
+    ]
+    slotitemId: [17]
+    required: 2
+    init: 0
+615: #機種転換 (F14)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { id: [99] } #九九式艦爆(江草隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@彗星":
+    description: "廃棄 - 彗星"
+    flagshipEquip: [
+      { id: [99] } #九九式艦爆(江草隊)
+    ]
+    slotitemId: [24]
+    required: 2
+    init: 0
+616: #機種転換 (F15)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { id: [109] } #零戦52型丙(六〇一空)
+    ]
+    required: 1
+    init: 0
+  "destory_item@試製烈風 後期型":
+    description: "廃棄 - 試製烈風 後期型"
+    flagshipEquip: [
+      { id: [109] } #零戦52型丙(六〇一空)
+    ]
+    slotitemId: [22]
+    required: 2
+    init: 0
+620: #一航戦精鋭「流星改」隊の編成 (F88)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [594] #赤城改二
+    flagshipEquip: [
+      { slot: 1, id: [342], alv: 7 } #流星改(一航戦)
+    ]
+    required: 1
+    init: 0
+  "destory_item@流星改":
+    description: "廃棄 - 流星改"
+    flagshipId: [594] #赤城改二
+    flagshipEquip: [
+      { slot: 1, id: [342], alv: 7 } #流星改(一航戦)
+    ]
+    slotitemId: [52]
+    required: 4
+    init: 0
+  "destory_item@彩雲":
+    description: "廃棄 - 彩雲"
+    flagshipId: [594] #赤城改二
+    flagshipEquip: [
+      { slot: 1, id: [342], alv: 7 } #流星改(一航戦)
+    ]
+    slotitemId: [54]
+    required: 1
+    init: 0
+  "destory_item@九七式艦攻":
+    description: "廃棄 - 九七式艦攻"
+    flagshipId: [594] #赤城改二
+    flagshipEquip: [
+      { slot: 1, id: [342], alv: 7 } #流星改(一航戦)
+    ]
+    slotitemId: [16]
+    required: 2
+    init: 0
+621: #陸戦用装備の艦載運用研究 (F89)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshiptype: [3, 4, 21] #軽巡級
+    flagshipEquip: [
+      { slot: 1, id: [37] } #7.7mm機銃
+    ]
+    required: 1
+    init: 0
+  "destory_item@25mm単装機銃":
+    description: "廃棄 - 25mm単装機銃"
+    flagshiptype: [3, 4, 21] #軽巡級
+    flagshipEquip: [
+      { slot: 1, id: [37] } #7.7mm機銃
+    ]
+    slotitemId: [49]
+    required: 2
+    init: 0
+  "destory_item@ドラム缶(輸送用)":
+    description: "廃棄 - ドラム缶(輸送用)"
+    flagshiptype: [3, 4, 21] #軽巡級
+    flagshipEquip: [
+      { slot: 1, id: [37] } #7.7mm機銃
+    ]
+    slotitemId: [75]
+    required: 2
+    init: 0
+  "destory_item@12cm30連装噴進砲":
+    description: "廃棄 - 12cm30連装噴進砲"
+    flagshiptype: [3, 4, 21] #軽巡級
+    flagshipEquip: [
+      { slot: 1, id: [37] } #7.7mm機銃
+    ]
+    slotitemId: [51]
+    required: 1
+    init: 0
+622: #機種転換 (F19)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [110] #翔鶴
+    flagshipEquip: [
+      { id: [143] } #九七式艦攻(村田隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@天山":
+    description: "廃棄 - 天山"
+    flagshipId: [110] #翔鶴
+    flagshipEquip: [
+      { id: [143] } #九七式艦攻(村田隊)
+    ]
+    slotitemId: [17]
+    required: 2
+    init: 0
+623: #精鋭「九七式艦攻」部隊の編成 (F20)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [83, 110] #赤城/翔鶴
+    required: 1
+    init: 0
+  "destory_item@九七式艦攻":
+    description: "廃棄 - 九七式艦攻"
+    flagshipId: [83, 110] #赤城/翔鶴
+    slotitemId: [16]
+    required: 3
+    init: 0
+627: #機種転換 (F24)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { id: [96] } #零式艦戦21型(熟練)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦52型":
+    description: "廃棄 - 零式艦戦52型"
+    flagshipEquip: [
+      { id: [96] } #零式艦戦21型(熟練)
+    ]
+    slotitemId: [21]
+    required: 2
+    init: 0
+629: #「艦戦」隊の再編成 (F26)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [152], alv: 7 } #零式艦戦52型(熟練)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零戦52型丙(六〇一空)":
+    description: "廃棄 - 零戦52型丙(六〇一空)"
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [152], alv: 7 } #零式艦戦52型(熟練)
+    ]
+    slotitemId: [109]
+    required: 1
+    init: 0
+630: #「艦戦」隊の再編成 (F28)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [96], alv: 7 } #零式艦戦21型(熟練)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [96], alv: 7 } #零式艦戦21型(熟練)
+    ]
+    slotitemId: [20]
+    required: 2
+    init: 0
+631: #機種転換＆部隊再編 (F27)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [153], alv: 7 } #零戦52型丙(付岩井小隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦62型(爆戦)":
+    description: "廃棄 - 零式艦戦62型(爆戦)"
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [153], alv: 7 } #零戦52型丙(付岩井小隊)
+    ]
+    slotitemId: [60]
+    required: 2
+    init: 0
+632: #機種転換 (F29)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [155], alv: 7 } #零戦21型(付岩本小隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦52型":
+    description: "廃棄 - 零式艦戦52型"
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [155], alv: 7 } #零戦21型(付岩本小隊)
+    ]
+    slotitemId: [21]
+    required: 2
+    init: 0
+633: #機種転換＆部隊再編 (F30)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [156], alv: 7 } #零戦52型甲(付岩本小隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@彩雲":
+    description: "廃棄 - 彩雲"
+    flagshipId: [111] #瑞鶴
+    flagshipEquip: [
+      { id: [156], alv: 7 } #零戦52型甲(付岩本小隊)
+    ]
+    slotitemId: [54]
+    required: 2
+    init: 0
+639: #新型魚雷兵装の開発 (F36)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [50] #島風
+    flagshipEquip: [
+      { id: [58], level: 10 } #61cm五連装(酸素)魚雷
+      { id: [125], level: 10 } #61cm三連装(酸素)魚雷
+    ]
+    required: 1
+    init: 0
+656: #六三一空「晴嵐」隊の編成 (F49)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [155, 495, 494] #伊401/伊14/伊13
+    flagshipEquip: [
+      { slot: 1, id: [62] } #試製晴嵐
+      { slot: 2, id: [207] } #瑞雲(六三一空)
+    ]
+    required: 1
+    init: 0
+659: #精鋭「水戦」隊の新編成 (F51)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    slotitemId: [20]
+    required: 2
+    init: 0
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    slotitemId: [26]
+    required: 2
+    init: 0
+660: #精鋭「水戦」隊の増勢 (F52)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    slotitemId: [20]
+    required: 2
+    init: 0
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    flagshipEquip: [
+      { slot: 1, id: [165], level: 10, alv: 7 } #二式水戦改
+    ]
+    slotitemId: [26]
+    required: 2
+    init: 0
+666: #精鋭「瑞雲」隊の編成 (F58)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [88] #日向改
+    flagshipEquip: [
+      { slot: 4, id: [79], level: 10 } #瑞雲(六三四空)
+    ]
+    required: 1
+    init: 0
+  "destory_item@ドラム缶(輸送用)":
+    description: "廃棄 - ドラム缶(輸送用)"
+    flagshipId: [88] #日向改
+    flagshipEquip: [
+      { slot: 4, id: [79], level: 10 } #瑞雲(六三四空)
+    ]
+    slotitemId: [75]
+    required: 2
+    init: 0
+669: #夜戦型艦上戦闘機の開発 (F61)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [205], level: 10, alv: 7 } #F6F-3
+    ]
+    required: 1
+    init: 0
+  "destory_item@13号対空電探":
+    description: "廃棄 - 13号対空電探"
+    flagshipEquip: [
+      { slot: 1, id: [205], level: 10, alv: 7 } #F6F-3
+    ]
+    slotitemId: [27]
+    required: 2
+    init: 0
+  "destory_item@22号対水上電探":
+    description: "廃棄 - 22号対水上電探"
+    flagshipEquip: [
+      { slot: 1, id: [205], level: 10, alv: 7 } #F6F-3
+    ]
+    slotitemId: [28]
+    required: 2
+    init: 0
+670: #夜戦型艦上戦闘機の性能強化 (F63)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [206], level: 10, alv: 7 } #F6F-5
+    ]
+    required: 1
+    init: 0
+  "destory_item@13号対空電探":
+    description: "廃棄 - 13号対空電探"
+    flagshipEquip: [
+      { slot: 1, id: [206], level: 10, alv: 7 } #F6F-5
+    ]
+    slotitemId: [27]
+    required: 2
+    init: 0
+  "destory_item@22号対水上電探":
+    description: "廃棄 - 22号対水上電探"
+    flagshipEquip: [
+      { slot: 1, id: [206], level: 10, alv: 7 } #F6F-5
+    ]
+    slotitemId: [28]
+    required: 2
+    init: 0
+671: #夜間作戦型艦上攻撃機の開発 (F62)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [256] } #TBF
+    ]
+    required: 1
+    init: 0
+  "destory_item@13号対空電探":
+    description: "廃棄 - 13号対空電探"
+    flagshipEquip: [
+      { slot: 1, id: [256] } #TBF
+    ]
+    slotitemId: [27]
+    required: 2
+    init: 0
+  "destory_item@22号対水上電探":
+    description: "廃棄 - 22号対水上電探"
+    flagshipEquip: [
+      { slot: 1, id: [256] } #TBF
+    ]
+    slotitemId: [28]
+    required: 2
+    init: 0
+672: #「遊撃部隊」艦隊司令部の創設 (F64)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [107] } #艦隊司令部施設
+    ]
+    required: 1
+    init: 0
+  "destory_item@電探":
+    description: "廃棄 - 電探"
+    slotitemType2: [12, 13]
+    required: 3
+    init: 0
+683: #航空戦艦用強化型新主砲の研究 (F74)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [553] #伊勢改二
+    flagshipEquip: [
+      { slot: 1, id: [105], level: 10 } #試製41cm三連装砲
+    ]
+    required: 1
+    init: 0
+  "destory_item@41cm連装砲":
+    description: "廃棄 - 41cm連装砲"
+    flagshipId: [553] #伊勢改二
+    flagshipEquip: [
+      { slot: 1, id: [105], level: 10 } #試製41cm三連装砲
+    ]
+    slotitemId: [8]
+    required: 3
+    init: 0
+  "destory_item@22号対水上電探":
+    description: "廃棄 - 22号対水上電探"
+    flagshipId: [553] #伊勢改二
+    flagshipEquip: [
+      { slot: 1, id: [105], level: 10 } #試製41cm三連装砲
+    ]
+    slotitemId: [28]
+    required: 2
+    init: 0
+684: #精鋭「航空戦艦」彗星隊の編成 (F75)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [553] #伊勢改二
+    flagshipEquip: [
+      { slot: 3, id: [291] } #彗星二二型(六三四空)
+    ]
+    required: 1
+    init: 0
+  "destory_item@九九式艦爆":
+    description: "廃棄 - 九九式艦爆"
+    slotitemId: [23]
+    required: 3
+    init: 0
+  "destory_item@彗星":
+    description: "廃棄 - 彗星"
+    slotitemId: [24]
+    required: 3
+    init: 0
+685: #駆逐艦主砲兵装の戦時改修 (F76)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    required: 1
+    init: 0
+  "destory_item@10cm連装高角砲":
+    description: "廃棄 - 10cm連装高角砲"
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    slotitemId: [3]
+    required: 4
+    init: 0
+  "destory_item@94式高射装置":
+    description: "廃棄 - 94式高射装置"
+    flagshipclass: [12, 1, 5] #吹雪型/綾波型/暁型
+    flagshipEquip: [
+      { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
+    ]
+    slotitemId: [121]
+    required: 1
+    init: 0
+687: #駆逐艦主砲兵装の戦時改修【II】 (F78)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [144, 145] #夕立改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [63], level: 10 } #12.7cm連装砲B型改二
+    ]
+    required: 1
+    init: 0
+  "destory_item@10cm連装高角砲":
+    description: "廃棄 - 10cm連装高角砲"
+    flagshipId: [144, 145] #夕立改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [63], level: 10 } #12.7cm連装砲B型改二
+    ]
+    slotitemId: [3]
+    required: 5
+    init: 0
+  "destory_item@94式高射装置":
+    description: "廃棄 - 94式高射装置"
+    flagshipId: [144, 145] #夕立改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [63], level: 10 } #12.7cm連装砲B型改二
+    ]
+    slotitemId: [121]
+    required: 1
+    init: 0
+695: #「彗星」艦爆の新運用研究 (F86)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [57] } #彗星一二型甲
+    ]
+    required: 1
+    init: 0
+  "destory_item@彗星":
+    description: "廃棄 - 彗星"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [57] } #彗星一二型甲
+    ]
+    slotitemId: [24]
+    required: 4
+    init: 0
+  "destory_item@九九式艦爆":
+    description: "廃棄 - 九九式艦爆"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [57] } #彗星一二型甲
+    ]
+    slotitemId: [23]
+    required: 3
+    init: 0
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [57] } #彗星一二型甲
+    ]
+    slotitemId: [26]
+    required: 2
+    init: 0
+696: #最精鋭「瑞雲」隊の編成 (F87)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [322], level: 10 } #瑞雲改二(六三四空)
+    ]
+    required: 1
+    init: 0
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [322], level: 10 } #瑞雲改二(六三四空)
+    ]
+    slotitemId: [26]
+    required: 6
+    init: 0
+  "destory_item@彗星":
+    description: "廃棄 - 彗星"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [322], level: 10 } #瑞雲改二(六三四空)
+    ]
+    slotitemId: [24]
+    required: 3
+    init: 0
+  "destory_item@試製烈風 後期型":
+    description: "廃棄 - 試製烈風 後期型"
+    flagshipId: [553, 554] #伊勢改二/日向改二
+    flagshipEquip: [
+      { slot: 1, id: [322], level: 10 } #瑞雲改二(六三四空)
+    ]
+    slotitemId: [22]
+    required: 1
+    init: 0
+698: #新鋭対潜哨戒航空戦力の導入 (F91)
+  # 加賀改二・改二戊では不可だが、改装が循環するため区別しない
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [646] #加賀改二護
+    flagshipEquip: [
+      { slot: 1, id: [257] } #TBM-3D
+    ]
+    required: 1
+    init: 0
+  "destory_item@TBF":
+    description: "廃棄 - TBF"
+    flagshipId: [646] #加賀改二護
+    flagshipEquip: [
+      { slot: 1, id: [257] } #TBM-3D
+    ]
+    slotitemId: [256]
+    required: 2
+    init: 0
+  "destory_item@流星":
+    description: "廃棄 - 流星"
+    flagshipId: [646] #加賀改二護
+    flagshipEquip: [
+      { slot: 1, id: [257] } #TBM-3D
+    ]
+    slotitemId: [18]
+    required: 1
+    init: 0
+  "destory_item@流星改":
+    description: "廃棄 - 流星改"
+    flagshipId: [646] #加賀改二護
+    flagshipEquip: [
+      { slot: 1, id: [257] } #TBM-3D
+    ]
+    slotitemId: [52]
+    required: 1
+    init: 0
+1106: #精鋭三座水上偵察機隊の前線投入 (F101)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [488] #由良改二
+    flagshipEquip: [
+      { slot: 1, id: [238], level: 10 } #零式水上偵察機11型乙
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式水上偵察機":
+    description: "廃棄 - 零式水上偵察機"
+    flagshipId: [488] #由良改二
+    flagshipEquip: [
+      { slot: 1, id: [238], level: 10 } #零式水上偵察機11型乙
+    ]
+    slotitemId: [25]
+    required: 3
+    init: 0
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    flagshipId: [488] #由良改二
+    flagshipEquip: [
+      { slot: 1, id: [238], level: 10 } #零式水上偵察機11型乙
+    ]
+    slotitemId: [26]
+    required: 3
+    init: 0
+1108: #調整改良型「水中探信儀」の増産 (F103)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [588, 145] #山風改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [47], level: 10 } #三式水中探信儀
+    ]
+    required: 1
+    init: 0
+  "destory_item@九三式水中聴音機":
+    description: "廃棄 - 九三式水中聴音機"
+    flagshipId: [588, 145] #山風改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [47], level: 10 } #三式水中探信儀
+    ]
+    slotitemId: [46]
+    required: 2
+    init: 0
+  "destory_item@三式水中探信儀":
+    description: "廃棄 - 三式水中探信儀"
+    flagshipId: [588, 145] #山風改二/時雨改二
+    flagshipEquip: [
+      { slot: 1, id: [47], level: 10 } #三式水中探信儀
+    ]
+    slotitemId: [47]
+    required: 2
+    init: 0
+1109: #上陸作戦支援用装備の配備 (F104)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [621] #神州丸
+    flagshipEquip: [
+      { slot: 1, id: [166], level: 10 } #大発動艇(八九式中戦車&陸戦隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@7.7mm機銃":
+    description: "廃棄 - 7.7mm機銃"
+    flagshipId: [621] #神州丸
+    flagshipEquip: [
+      { slot: 1, id: [166], level: 10 } #大発動艇(八九式中戦車&陸戦隊)
+    ]
+    slotitemId: [37]
+    required: 2
+    init: 0
+  "destory_item@大発動艇":
+    description: "廃棄 - 大発動艇"
+    flagshipId: [621] #神州丸
+    flagshipEquip: [
+      { slot: 1, id: [166], level: 10 } #大発動艇(八九式中戦車&陸戦隊)
+    ]
+    slotitemId: [68]
+    required: 2
+    init: 0
+1117: #【工廠任務】新夜偵の実戦配備 (F111)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [158, 488] #川内改二/由良改二
+    flagshipEquip: [
+      { slot: 1, id: [102], level: 10 } #九八式水上偵察機(夜偵)
+    ]
+    required: 1
+    init: 0
+1118: #【工廠任務】Hedgehogの配備 (F112)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [920] #Samuel B.Roberts Mk.II
+    flagshipEquip: [
+      { slot: 1, id: [284] } #5inch単装砲 Mk.30
+    ]
+    required: 1
+    init: 0
+1127: #艦載用「煙幕発生装置」の改良 (F115)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [959] #深雪改二
+    flagshipEquip: [
+      { slot: 1, id: [500] } #発煙装置(煙幕)
+    ]
+    required: 1
+    init: 0
+1128: #水上打撃戦用改良35.6cm砲の開発 (F116)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [593] #榛名改二乙
+    flagshipEquip: [
+      { slot: 1, id: [502], level: 3 } #35.6cm連装砲改三(ダズル迷彩仕様)
+    ]
+    required: 1
+    init: 0
+1129: #潜水艦魚雷攻撃の精度向上 (F117)
+  "fleet_ready":
+    fleetId: [1]
+    flagshiptype: [13, 14] #潜水艦/潜水空母
+    flagshipEquip: [
+      { slot: 1, id: [213], level: 10 } #後期型艦首魚雷(6門)
+    ]
+    required: 1
+    init: 0
+1132: #改良Ｄ型砲の配備 (F120)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [955] #清霜改二
+    flagshipEquip: [
+      { slot: 1, id: [267], level: 8 } #12.7cm連装砲D型改二
+    ]
+    required: 1
+    init: 0
+1133: #逆探及び改良対水上電探の実戦配備 (F121)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [955, 578] #清霜改二/朝霜改二
+    flagshipEquip: [
+      { slot: 1, id: [240] } #22号対水上電探改四(後期調整型)
+    ]
+    required: 1
+    init: 0
+1134: #22号対水上電探の改良 (F122)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [145, 489] #時雨改二/満潮改二
+    flagshipEquip: [
+      { slot: 1, id: [88], level: 10 } #22号対水上電探改四
+    ]
+    required: 1
+    init: 0
+1137: #鵜来型海防艦兵装の開発 (F123)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipclass: [117] #鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45] } #三式爆雷投射機
+    ]
+    required: 1
+    init: 0
+  "destory_item@九三式水中聴音機":
+    description: "廃棄 - 九三式水中聴音機"
+    flagshipclass: [117] #鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45] } #三式爆雷投射機
+    ]
+    slotitemId: [46]
+    required: 4
+    init: 0
+  "destory_item@九四式爆雷投射機":
+    description: "廃棄 - 九四式爆雷投射機"
+    flagshipclass: [117] #鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45] } #三式爆雷投射機
+    ]
+    slotitemId: [44]
+    required: 4
+    init: 0
+  "destory_item@九五式爆雷":
+    description: "廃棄 - 九五式爆雷"
+    flagshipclass: [117] #鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45] } #三式爆雷投射機
+    ]
+    slotitemId: [226]
+    required: 4
+    init: 0
+1139: #【艦隊通信能力の強化】通信要員の育成 (F124)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [183] #大淀
+    flagshipEquip: [
+      { slot: 1, id: [27] } #13号対空電探
+    ]
+    required: 1
+    init: 0
+  "destory_item@21号対空電探":
+    description: "廃棄 - 21号対空電探"
+    flagshipId: [183] #大淀
+    flagshipEquip: [
+      { slot: 1, id: [27] } #13号対空電探
+    ]
+    slotitemId: [30]
+    required: 2
+    init: 0
+  "destory_item@13号対空電探":
+    description: "廃棄 - 13号対空電探"
+    flagshipId: [183] #大淀
+    flagshipEquip: [
+      { slot: 1, id: [27] } #13号対空電探
+    ]
+    slotitemId: [27]
+    required: 2
+    init: 0
+  "destory_item@戦闘糧食":
+    description: "廃棄 - 戦闘糧食"
+    flagshipId: [183] #大淀
+    flagshipEquip: [
+      { slot: 1, id: [27] } #13号対空電探
+    ]
+    slotitemId: [145]
+    required: 3
+    init: 0
+1140: #【新鋭海外艦装備】新型四連装主砲の開発 (F125)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [969] #Richelieu Deux
+    flagshipEquip: [
+      { slot: 1, id: [246] } #38cm四連装砲改
+      { slot: 2, id: [246] } #38cm四連装砲改
+    ]
+    required: 1
+    init: 0
+  "destory_item@41cm連装砲":
+    description: "廃棄 - 41cm連装砲"
+    flagshipId: [969] #Richelieu Deux
+    flagshipEquip: [
+      { slot: 1, id: [246] } #38cm四連装砲改
+      { slot: 2, id: [246] } #38cm四連装砲改
+    ]
+    slotitemId: [8]
+    required: 4
+    init: 0
+1141: #最新改修型三座水上偵察機の開発 (F126)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [911, 488, 663] #大和改二/由良改二/矢矧改二
+    flagshipEquip: [
+      { slot: 1, id: [238], level: 10 } #零式水上偵察機11型乙
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式水上偵察機":
+    description: "廃棄 - 零式水上偵察機"
+    flagshipId: [911, 488, 663] #大和改二/由良改二/矢矧改二
+    flagshipEquip: [
+      { slot: 1, id: [238], level: 10 } #零式水上偵察機11型乙
+    ]
+    slotitemId: [25]
+    required: 15
+    init: 0
+1142: #最精鋭「天山」装備艦攻隊の配備 (F127)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [461] #翔鶴改二
+    flagshipEquip: [
+      { slot: 1, id: [144] } #天山一二型(村田隊)
+    ]
+    required: 1
+    init: 0
+  "destory_item@天山":
+    description: "廃棄 - 天山"
+    flagshipId: [461] #翔鶴改二
+    flagshipEquip: [
+      { slot: 1, id: [144] } #天山一二型(村田隊)
+    ]
+    slotitemId: [17]
+    required: 4
+    init: 0
+1143: #「霧島改二丙」改装工廠任務 (F128)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [694] #霧島改二丙
+    flagshipEquip: [
+      { slot: 1, id: [329], level: 8 } #35.6cm連装砲改二
+    ]
+    required: 1
+    init: 0
+  "destory_item@35.6cm連装砲":
+    description: "廃棄 - 35.6cm連装砲"
+    flagshipId: [694] #霧島改二丙
+    flagshipEquip: [
+      { slot: 1, id: [329], level: 8 } #35.6cm連装砲改二
+    ]
+    slotitemId: [7]
+    required: 8
+    init: 0
+1145: #【工廠任務】伊号潜水艦装備の拡充 (F129)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshiptype: [13, 14] #潜水艦/潜水空母
+    flagshipEquip: [
+      { slot: 1, id: [25], level: 4 } #零式水上偵察機
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式水上偵察機":
+    description: "廃棄 - 零式水上偵察機"
+    flagshiptype: [13, 14] #潜水艦/潜水空母
+    flagshipEquip: [
+      { slot: 1, id: [25], level: 4 } #零式水上偵察機
+    ]
+    slotitemId: [25]
+    required: 8
+    init: 0
+  "destory_item@魚雷":
+    description: "廃棄 - 魚雷"
+    flagshiptype: [13, 14] #潜水艦/潜水空母
+    flagshipEquip: [
+      { slot: 1, id: [25], level: 4 } #零式水上偵察機
+    ]
+    slotitemType2: [5]
+    required: 15
+    init: 0
+1148: #【対空兵装の拡充】94式高射装置の増加配備 (F130)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [986, 426] #白雪改二/吹雪改二
+    flagshipEquip: [
+      { slot: 1, id: [120] } #91式高射装置
+      { slot: 2, id: [120] } #91式高射装置
+    ]
+    required: 1
+    init: 0
+  "destory_item@91式高射装置":
+    description: "廃棄 - 91式高射装置"
+    flagshipId: [986, 426] #白雪改二/吹雪改二
+    flagshipEquip: [
+      { slot: 1, id: [120] } #91式高射装置
+      { slot: 2, id: [120] } #91式高射装置
+    ]
+    slotitemId: [120]
+    required: 3
+    init: 0
+  "destory_item@13号対空電探":
+    description: "廃棄 - 13号対空電探"
+    flagshipId: [986, 426] #白雪改二/吹雪改二
+    flagshipEquip: [
+      { slot: 1, id: [120] } #91式高射装置
+      { slot: 2, id: [120] } #91式高射装置
+    ]
+    slotitemId: [27]
+    required: 3
+    init: 0
+1152: #【対潜戦力強化】海防艦対潜兵装の強化 (F132)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshiptype: [1] #海防艦
+    flagshipEquip: [
+      { slot: 1, id: [45], level: 3 } #三式爆雷投射機
+      { slot: 2, id: [45] } #三式爆雷投射機
+      { slot: 3, id: [45] } #三式爆雷投射機
+    ]
+    required: 1
+    init: 0
+  "destory_item@九四式爆雷投射機":
+    description: "廃棄 - 九四式爆雷投射機"
+    flagshiptype: [1] #海防艦
+    flagshipEquip: [
+      { slot: 1, id: [45], level: 3 } #三式爆雷投射機
+      { slot: 2, id: [45] } #三式爆雷投射機
+      { slot: 3, id: [45] } #三式爆雷投射機
+    ]
+    slotitemId: [44]
+    required: 4
+    init: 0
+1153: #【続：対潜戦力強化】対潜兵装のさらなる拡充 (F133)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipclass: [85, 117] #日振型/鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45], level: 4 } #三式爆雷投射機
+      { slot: 2, id: [45] } #三式爆雷投射機
+      { slot: 3, id: [45] } #三式爆雷投射機
+    ]
+    required: 1
+    init: 0
+  "destory_item@九四式爆雷投射機":
+    description: "廃棄 - 九四式爆雷投射機"
+    flagshipclass: [85, 117] #日振型/鵜来型
+    flagshipEquip: [
+      { slot: 1, id: [45], level: 4 } #三式爆雷投射機
+      { slot: 2, id: [45] } #三式爆雷投射機
+      { slot: 3, id: [45] } #三式爆雷投射機
+    ]
+    slotitemId: [44]
+    required: 4
+    init: 0
+1154: #【新型対潜兵装開発】対潜噴進爆雷砲の開発 (F134)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshiptype: [2] #駆逐艦
+    flagshipLevel: [96]
+    flagshipEquip: [
+      { slot: 1, id: [287], level: 10 } #三式爆雷投射機 集中配備
+      { slot: 2, id: [1], level: 6 } #12cm単装砲
+    ]
+    required: 1
+    init: 0
+  "destory_item@三式水中探信儀":
+    description: "廃棄 - 三式水中探信儀"
+    flagshiptype: [2] #駆逐艦
+    flagshipLevel: [96]
+    flagshipEquip: [
+      { slot: 1, id: [287], level: 10 } #三式爆雷投射機 集中配備
+      { slot: 2, id: [1], level: 6 } #12cm単装砲
+    ]
+    slotitemId: [47]
+    required: 6
+    init: 0
+1155: #秋月型防空駆逐艦用兵装の拡充 (F135)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipclass: [54] #秋月型
+    flagshipLevel: [70]
+    flagshipEquip: [
+      { slot: 1, id: [3] } #10cm連装高角砲
+      { slot: 2, id: [3] } #10cm連装高角砲
+      { slot: 3, id: [121] } #94式高射装置
+    ]
+    required: 1
+    init: 0
+  "destory_item@12.7cm連装高角砲":
+    description: "廃棄 - 12.7cm連装高角砲"
+    flagshipclass: [54] #秋月型
+    flagshipLevel: [70]
+    flagshipEquip: [
+      { slot: 1, id: [3] } #10cm連装高角砲
+      { slot: 2, id: [3] } #10cm連装高角砲
+      { slot: 3, id: [121] } #94式高射装置
+    ]
+    slotitemId: [10]
+    required: 8
+    init: 0
+1158: #第三十二駆逐隊「早波」、改装準備！ (F136)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [528] #早波
+    escortshipId: [
+      [[674, 675, 485, 484], 3] #玉波/涼波/藤波/浜波
+    ]
+    required: 1
+    init: 0
+  "destory_item@九三式水中聴音機":
+    description: "廃棄 - 九三式水中聴音機"
+    flagshipId: [528] #早波
+    escortshipId: [
+      [[674, 675, 485, 484], 3] #玉波/涼波/藤波/浜波
+    ]
+    slotitemId: [46]
+    required: 5
+    init: 0
+  "destory_item@三式水中探信儀":
+    description: "廃棄 - 三式水中探信儀"
+    flagshipId: [528] #早波
+    escortshipId: [
+      [[674, 675, 485, 484], 3] #玉波/涼波/藤波/浜波
+    ]
+    slotitemId: [47]
+    required: 5
+    init: 0
+  "destory_item@九五式爆雷":
+    description: "廃棄 - 九五式爆雷"
+    flagshipId: [528] #早波
+    escortshipId: [
+      [[674, 675, 485, 484], 3] #玉波/涼波/藤波/浜波
+    ]
+    slotitemId: [226]
+    required: 5
+    init: 0
+1159: #【工廠任務】量産航空機の改編 (F137)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [894] #鳳翔改二
+    required: 1
+    init: 0
+  "destory_item@九六式艦戦":
+    description: "廃棄 - 九六式艦戦"
+    flagshipId: [894] #鳳翔改二
+    slotitemId: [19]
+    required: 3
+    init: 0
+  "destory_item@零式艦戦21型":
+    description: "廃棄 - 零式艦戦21型"
+    flagshipId: [894] #鳳翔改二
+    slotitemId: [20]
+    required: 3
+    init: 0
+  "destory_item@零式艦戦32型":
+    description: "廃棄 - 零式艦戦32型"
+    flagshipId: [894] #鳳翔改二
+    slotitemId: [181]
+    required: 3
+    init: 0
+  "destory_item@三式戦 飛燕":
+    description: "廃棄 - 三式戦 飛燕"
+    flagshipId: [894] #鳳翔改二
+    slotitemId: [176]
+    required: 3
+    init: 0
+1160: #【工廠任務】試製震電の艦戦型改二への改修 (F138)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [196] #飛龍改二
+    escortshipId: [
+      [[1033, 1034, 981, 982, 983, 564], 3] #玉波改二/涼波改二/藤波改二/早波改二/浜波改二/風雲改二
+    ]
+    required: 1
+    init: 0
+  "destory_item@零式艦戦52型":
+    description: "廃棄 - 零式艦戦52型"
+    flagshipId: [196] #飛龍改二
+    escortshipId: [
+      [[1033, 1034, 981, 982, 983, 564], 3] #玉波改二/涼波改二/藤波改二/早波改二/浜波改二/風雲改二
+    ]
+    slotitemId: [21]
+    required: 5
+    init: 0
+  "destory_item@紫電改二":
+    description: "廃棄 - 紫電改二"
+    flagshipId: [196] #飛龍改二
+    escortshipId: [
+      [[1033, 1034, 981, 982, 983, 564], 3] #玉波改二/涼波改二/藤波改二/早波改二/浜波改二/風雲改二
+    ]
+    slotitemId: [55]
+    required: 5
+    init: 0
+1161: #【工廠任務】新装備運用のための工廠整備【壱】 (F139)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [196] #飛龍改二
+    required: 1
+    init: 0
+  "destory_item@艦上戦闘機":
+    description: "廃棄 - 艦上戦闘機"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [6]
+    required: 9
+    init: 0
+  "destory_item@艦上爆撃機":
+    description: "廃棄 - 艦上爆撃機"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [7]
+    required: 9
+    init: 0
+  "destory_item@艦上攻撃機":
+    description: "廃棄 - 艦上攻撃機"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [8]
+    required: 9
+    init: 0
+  "destory_item@爆雷":
+    description: "廃棄 - 爆雷"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [15]
+    required: 8
+    init: 0
+  "destory_item@対空機銃":
+    description: "廃棄 - 対空機銃"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [21]
+    required: 8
+    init: 0
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [2]
+    required: 9
+    init: 0
+  "destory_item@大口径主砲":
+    description: "廃棄 - 大口径主砲"
+    flagshipId: [196] #飛龍改二
+    slotitemType2: [3]
+    required: 7
+    init: 0
+1163: #【工廠任務】震電の噴式推進化 (F141)
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [1031] #飛龍改三
+    flagshipEquip: [
+      { slot: 1, id: [547], level: 10 } #震電改二(艦戦型改二)
+    ]
+    required: 1
+    init: 0
+1164: #【工廠任務】水雷戦隊新改装艦、改装準備！ (F142)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [674] #玉波
+    escortshipId: [
+      [[485, 25], 2] #藤波/北上
+    ]
+    required: 1
+    init: 0
+  "destory_item@三式爆雷投射機":
+    description: "廃棄 - 三式爆雷投射機"
+    flagshipId: [674] #玉波
+    escortshipId: [
+      [[485, 25], 2] #藤波/北上
+    ]
+    slotitemId: [45]
+    required: 8
+    init: 0
+  "destory_item@三式水中探信儀":
+    description: "廃棄 - 三式水中探信儀"
+    flagshipId: [674] #玉波
+    escortshipId: [
+      [[485, 25], 2] #藤波/北上
+    ]
+    slotitemId: [47]
+    required: 4
+    init: 0
+  "destory_item@12.7cm連装高角砲":
+    description: "廃棄 - 12.7cm連装高角砲"
+    flagshipId: [674] #玉波
+    escortshipId: [
+      [[485, 25], 2] #藤波/北上
+    ]
+    slotitemId: [10]
+    required: 8
+    init: 0
+1170: #既存装備活用による対空兵装の開発 (F143)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [119] #北上改二
+    required: 1
+    init: 0
+  "destory_item@12.7cm連装高角砲":
+    description: "廃棄 - 12.7cm連装高角砲"
+    flagshipId: [119] #北上改二
+    slotitemId: [10]
+    required: 12
+    init: 0
+  "destory_item@8cm高角砲":
+    description: "廃棄 - 8cm高角砲"
+    flagshipId: [119] #北上改二
+    slotitemId: [66]
+    required: 8
+    init: 0
+  "destory_item@25mm三連装機銃":
+    description: "廃棄 - 25mm三連装機銃"
+    flagshipId: [119] #北上改二
+    slotitemId: [40]
+    required: 4
+    init: 0
+1172: #【雷装強化工廠任務】夜戦突撃装備の強化【I】 (F144)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [58] } #61cm五連装(酸素)魚雷
+      { slot: 2, id: [58] } #61cm五連装(酸素)魚雷
+      { slot: 3, id: [15], level: 10 } #61cm四連装(酸素)魚雷
+    ]
+    required: 1
+    init: 0
+  "destory_item@61cm四連装魚雷":
+    description: "廃棄 - 61cm四連装魚雷"
+    flagshipEquip: [
+      { slot: 1, id: [58] } #61cm五連装(酸素)魚雷
+      { slot: 2, id: [58] } #61cm五連装(酸素)魚雷
+      { slot: 3, id: [15], level: 10 } #61cm四連装(酸素)魚雷
+    ]
+    slotitemId: [14]
+    required: 10
+    init: 0
+1173: #【雷装強化工廠任務】夜戦突撃装備の強化【II】 (F145)
+  fuzzy: true
+  "fleet_ready":
+    fleetId: [1]
+    flagshipId: [1040] #吹雪改三護(六式)
+    flagshipEquip: [
+      { slot: 1, id: [286], level: 10 } #61cm四連装(酸素)魚雷後期型
+    ]
+    required: 1
+    init: 0
+  "destory_item@61cm四連装魚雷":
+    description: "廃棄 - 61cm四連装魚雷"
+    flagshipId: [1040] #吹雪改三護(六式)
+    flagshipEquip: [
+      { slot: 1, id: [286], level: 10 } #61cm四連装(酸素)魚雷後期型
+    ]
+    slotitemId: [14]
+    required: 8
+    init: 0
+  "destory_item@61cm四連装(酸素)魚雷":
+    description: "廃棄 - 61cm四連装(酸素)魚雷"
+    flagshipId: [1040] #吹雪改三護(六式)
+    flagshipEquip: [
+      { slot: 1, id: [286], level: 10 } #61cm四連装(酸素)魚雷後期型
+    ]
+    slotitemId: [15]
+    required: 8
+    init: 0

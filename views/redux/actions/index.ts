@@ -9,6 +9,7 @@ export {
   createInfoQuestsDailyRefreshAction,
   createInfoQuestsApplyProgressAction,
   createInfoQuestsGoalsUpdatedAction,
+  createInfoQuestsStateProgressAction,
 } from './quest'
 
 export type {
@@ -18,6 +19,7 @@ export type {
   InfoQuestsDailyRefreshAction,
   InfoQuestsApplyProgressAction,
   InfoQuestsGoalsUpdatedAction,
+  QuestEquipInfo,
   QuestEvent,
   QuestOptions,
 } from './quest'

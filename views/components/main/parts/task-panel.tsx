@@ -13,6 +13,7 @@ import ScrollShadow from 'views/components/etc/scroll-shadow'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import {
+  hasShipConstraints,
   satisfyShip,
   type QuestGoalSubgoal,
   type QuestRecord,
@@ -22,6 +23,7 @@ import { QuestProgressFlag, QuestState } from 'views/utils/game-utils'
 import {
   configLayoutSelector,
   configReverseLayoutSelector,
+  equipsSelector,
   extensionSelectorFactory,
   fleetsSelector,
   getFleetInfoFromSlices,
@@ -308,7 +310,7 @@ const questPluginExtensionSelector = extensionSelectorFactory('poi-plugin-quest-
   "" when the quest has ship constraints but no fleet currently qualifies,
   or null when the quest has no ship constraints (no fleet line is shown).
 
-  memoized per quest (recomputes only when the quest goal, fleets, ships or
+  memoized per quest (recomputes only when the quest goal, fleets, ships, equips or
   master data change) and returns a primitive so useSelector can bail out of
   re-rendering the row on unrelated store updates.
 */
@@ -319,8 +321,9 @@ const makeQualifyingFleetsSelector = (questNo: number) =>
       fleetsSelector,
       shipsSelector,
       (state: RootState) => state.const?.$ships,
+      equipsSelector,
     ],
-    (questGoal, fleets, ships, $ships): string | null => {
+    (questGoal, fleets, ships, $ships, equips): string | null => {
       if (!questGoal || typeof questGoal !== 'object') return null
 
       // only cares about non-metadata stuff; metadata values (type/fuzzy/resetInterval) are primitives
@@ -329,38 +332,17 @@ const makeQualifyingFleetsSelector = (questNo: number) =>
       )
       if (subgoals.length === 0) return null
 
-      /*
-        to reduce noise, checkmark is only shown when quest actually cares about the fleet in any way.
-
-        The field list below shall match satisfyShip() in views/redux/info/quests.ts.
-        falling out of sync may miss a qualifying fleet, but the actual quest
-        indicator counter is unaffected, as this only serves as a display hint.
-       */
-      const hasShipConstraints = subgoals.some(
-        (sg) =>
-          !!(
-            sg.flagship ||
-            sg.secondship ||
-            sg.escortship ||
-            sg.flagshiptype ||
-            sg.escortshiptype ||
-            sg.flagshipclass ||
-            sg.escortshipclass ||
-            sg.flagshipId ||
-            sg.secondshipId ||
-            sg.escortshipId ||
-            sg.escortshipIdAll ||
-            sg.banshiptype ||
-            sg.fleetlimit
-          ),
-      )
-      if (!hasShipConstraints) return null
+      // to reduce noise, only shown when the quest actually cares about the fleet in any way
+      if (!subgoals.some(hasShipConstraints)) return null
 
       const qualifying: number[] = []
       ;(fleets ?? []).forEach((fleet, fi) => {
         if (!fleet) return
 
-        const fleetInfo = getFleetInfoFromSlices(fleet.api_ship ?? [], ships, $ships)
+        const fleetInfo = {
+          ...getFleetInfoFromSlices(fleet.api_ship ?? [], ships, $ships, equips),
+          fleetId: fi + 1,
+        }
         const allPass = subgoals.every((sg) => satisfyShip(sg, fleetInfo))
         if (allPass) qualifying.push(fi + 1)
       })

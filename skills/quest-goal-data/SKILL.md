@@ -10,7 +10,7 @@ description: Quest tracking — the assets/data/quest_goal/*.cson schema and the
 | Concern                                                 | File                                                                   |
 | ------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Quest goal definitions (data)                           | `assets/data/quest_goal/*.cson` (one file per period; see its README)  |
-| fcd payload generated from that data                    | `assets/data/fcd/questgoal.json` (via `fcd/build.js`)                  |
+| fcd payload generated from that data                    | `assets/data/fcd/questgoal2.json` (via `fcd/build.js`)                 |
 | Bundled/delivered merge and record re-sync              | `views/redux/info/quests/goals.ts`                                     |
 | `QuestOptions` (what an event dispatch carries)         | `views/redux/actions/quest.ts`                                         |
 | `QuestGoalSubgoal` and the other engine types           | `views/redux/info/quests/types.ts`                                     |
@@ -18,6 +18,8 @@ description: Quest tracking — the assets/data/quest_goal/*.cson schema and the
 | Matching helpers (`satisfyGoal`, `satisfyShip`)         | `views/redux/info/quests/goal-matching.ts`                             |
 | Progress evaluation (where subgoal filters are applied) | `views/redux/info/quests/records.ts`                                   |
 | API responses -> quest events                           | `views/redux/middlewares/quests-cross-slice.ts`                        |
+| Fleet state -> `fleet_ready` counts                     | `state-goals.ts`, `views/redux/middlewares/quest-state-goals.ts`       |
+| Reduced payload for older builds                        | `views/redux/info/quests/legacy.ts`                                    |
 | fcd delivery -> quest goals                             | `views/redux/middlewares/quest-goals-fcd.ts`                           |
 | Tests                                                   | `views/redux/info/__tests__/quests.spec.ts`, `quest-goals-fcd.spec.ts` |
 
@@ -31,12 +33,12 @@ Adding a new filter is a three-file change: a field on `QuestOptions`, a field o
 
 The `*.cson` files in `assets/data/quest_goal/` — one per period, merged into one table — are the
 source developers edit. They are bundled with the build and are the **fallback**; `fcd/build.js`
-merges them into the single `assets/data/fcd/questgoal.json`, so a new or corrected quest reaches
+merges them into the single `assets/data/fcd/questgoal2.json`, so a new or corrected quest reaches
 existing installs without a poi release. External tools should read that payload rather than the
 source files.
 
 **After editing a goal file, run `node fcd/build.js`** and commit the regenerated
-`assets/data/fcd/questgoal.json` and `meta.json` alongside it — `npm test` fails if you forget
+`assets/data/fcd/questgoal2.json` and `meta.json` alongside it — `npm test` fails if you forget
 (`fcd/__tests__/payloads.spec.ts`). The script resolves its inputs
 from `__dirname`, so either working directory works. The build validates the cson first (every
 id numeric, every quest has at least one subgoal, every subgoal a positive `required`), so a
@@ -47,7 +49,8 @@ How the two combine at runtime (`views/redux/info/quests/goals.ts`):
 - the bundled table is parsed once at `api_get_member/require_info`;
 - `questGoalsFcdMiddleware` then layers the delivered table over it, on `@@updateFCD` /
   `@@replaceFCD` **and** after every `require_info` (either can come first, and require_info
-  reloads the bundled table, so the merge has to be re-applied);
+  reloads the bundled table, so the merge has to be re-applied). After `require_info` it runs even
+  with nothing delivered, since records saved by an older build still need aligning;
 - the merge is **per quest id**: a delivered quest replaces the bundled one wholesale (so fcd
   can drop a subgoal or fix a `required`), while ids the payload omits keep their bundled
   definition — an fcd copy cached before a quest existed must not blank it out. So fcd can
@@ -56,12 +59,12 @@ How the two combine at runtime (`views/redux/info/quests/goals.ts`):
   localStorage, so after an app update the copy cached by the previous release is still there,
   and it carries nearly every quest id — per-id merging alone would let it shadow every bundled
   correction. `mergeQuestGoals` compares the delivered version against `meta.version` of the
-  bundled `assets/data/fcd/questgoal.json`, which is generated from the same cson and so stands
+  bundled `assets/data/fcd/questgoal2.json`, which is generated from the same cson and so stands
   in for the bundled table's own version. (The startup FCD refresh — a background service started
   after the shell mounts, independent of whether Settings is opened — does refresh the local
   payload, but the floor keeps the guarantee from resting on that.) Equal counts as
   "nothing new" on purpose: the bundled payload is generated from the bundled cson, so a
-  `questgoal.json` that was not regenerated after a cson edit cannot shadow that edit. The
+  `questgoal2.json` that was not regenerated after a cson edit cannot shadow that edit. The
   `fcd/__tests__/payloads.spec.ts` test catches that drift at the source, by comparing every
   committed payload against the file it is built from;
 - `resyncQuestRecords` then carries existing progress across the change: a count survives a
@@ -73,6 +76,39 @@ an old build **silently ignores** a field its `satisfyShip`/`satisfyGoal` does n
 makes that constraint vanish rather than fail. So data that will reach older builds has to keep
 expressing the constraint in fields they already understand, or move to a new fcd name so those
 builds keep their bundled copy.
+
+### Two payloads
+
+`fcd/build.js` writes the table twice. This build reads `questgoal2.json`. `questgoal.json` is what
+builds from before `fleet_ready` keep fetching, passed through `legacyQuestGoals`: they would never
+count a `fleet_ready` subgoal, leaving the quest unfinished forever, and they send no ships with a
+`destory_item`, so one naming ships would never count. Commit both. When a new filter would make
+an older build count wrongly, drop it there too.
+
+## Goals that follow the fleet: `fleet_ready`
+
+Every other subgoal adds up events. `fleet_ready` is read off the present state, so it goes back to
+0 when a ship or item is moved: 1 while any fleet passes `satisfyShip`, recomputed by
+`questStateGoalsMiddleware` whenever the fleets, ships, equipment or quests change, for active quests
+only. It takes all the ship filters, plus:
+
+- `flagshipEquip: [{ slot: 1, id: [20], level: 10, alv: 7 }]`: what the flagship has equipped. Every
+  entry must hold; `slot` is 1-based, and without it any slot counts, the reinforcement expansion
+  included. `level` (★) and `alv` (proficiency) are minimums: 10 is 改修max, 7 is 練度max (»);
+- `flagshipLevel: [min, max?]`, `fleetmin` (the counterpart of `fleetlimit`), and
+  `fleetId: [1]` for a quest that names the fleet. A secretary ship is always the first fleet's.
+
+`required` must be 1. `updateRecordProgress` skips these subgoals: the game's flag says nothing
+about them, and 0% would force them back to 0. Nor does it touch what is counted beside one: the
+flag covers the whole quest, so scrapping can be done while it still reads 80%. The live fleet wins even where the last questlist
+called the quest complete.
+
+The same filters **gate events**: `destory_item` carries the first fleet, so an arsenal quest whose
+scrapping only counts with the right secretary in place (KC3's memo says
+「編成してから廃棄しないと進まない」) repeats the conditions on each scrap subgoal. 672 counts
+without it, and 678 and 684 are not confirmed either way, so their scrap is not gated.
+
+A switchable remodel cannot be told apart: 朝潮改二丁 also accepts 朝潮改二, 加賀改二護 also 改二.
 
 ## Descriptions are generated
 
@@ -90,7 +126,7 @@ number means nothing to a player — write the gauge or node: "7-3-2", "7-4-O �
 expeditions (`mission`) or equipment (`slotitemId`/`slotitemType2`), whose names need master
 data the generator does without. `fcd/build.js` rejects a missing one, and also one that just
 repeats the generated text. When adding a generator rule, check the payload diff: the
-regenerated `questgoal.json` should change only where you meant it to.
+regenerated `questgoal2.json` should change only where you meant it to.
 
 ## `type`, and what the game's own fields mean
 
@@ -215,7 +251,9 @@ is the common case — 903 takes 由良改二 ×1 **or** 睦月型 ×2. When a q
 asks for 扶桑/時雨 ×1 **and** 最上/満潮/朝雲/山雲 ×2, 875 for 長波改二 **and** one of
 高波改/沖波改/朝霜改. Only those two quests need `All`; 45 subgoals carry a single entry, where
 the distinction does not arise. Check which one a quest means against a guide — the two read
-almost identically in the quest text. The third element of an entry still means "ignore the
+almost identically in the quest text. One entry listing every ship, with their number as the
+count, does require each of them: the game allows no two of the same ship in a fleet, whatever
+their remodel, so `[[51, 52], 2]` is 天龍 and 龍田. The third element of an entry still means "ignore the
 flagship".
 
 Because an id names a stage, a 改-or-later quest simply cannot accept the base ship: 94 of the
@@ -261,20 +299,13 @@ Collect `api_no` across all `api_get_member/questlist/*.json` response-saver cap
 `redux-api-testing` skill for the capture location), then subtract the keys matching
 `/^'?(\d+)'?:/m` across `assets/data/quest_goal/*.cson`.
 
-Expect arsenal (工廠) equipment-preparation quests to show up as untracked — **that is by
-design**, not a gap: 626, 628, 637, 643, 645, 653, 654, 686, 1105, 1123, 1129, 1170.
-Several of them (1170, for one) _could_ have their scrap counters tracked, but only if
-`destory_item` dispatches carried the first fleet's flagship, which the quest requires and
-the event currently does not pass. Quest 637 has no
-progress counter at all and is not trackable.
-
-Composition-only quests (「…を編成せよ！」, e.g. 199) are **not trackable at all**: the engine
-matches events, and organising a fleet is not one — see the `QuestEvent` union in
-`views/redux/actions/quest.ts`.
+Expect quests that only ask to _prepare_ something to show up as untracked: poi has no goal for
+owned equipment, resources or items, so 643, 645, 653 and 1105 are missing even though their scrap
+half could be counted.
 
 ## One-time (単発) quests
 
-Tracked in `one-time.cson` and `one-time-{sortie-1,sortie-2,sortie-3,sortie-4,exercise,expedition,other}.cson`. They
+Tracked in `one-time.cson` and `one-time-{sortie-1,sortie-2,sortie-3,sortie-4,exercise,expedition,composition,arsenal,other}.cson`. They
 were bulk-added from three sources, in this order of trust:
 
 1. **wikiwiki** 任務/出撃任務, 演習任務, 遠征任務, 工廠任務. The rendered pages truncate when fetched
@@ -294,8 +325,7 @@ were bulk-added from three sources, in this order of trust:
 Where a quest's own text disagrees with a summary, the quest text wins: B40/B68/B102/B135 name
 ships that must be _in_ the fleet, not flagship.
 
-Not tracked, by design: fleet composition quests (A-series), equipment preparation and
-conversion (F-series `equipexchange`/`modelconversion`), sorties from a fleet other than the
+Not tracked, by design: equipment preparation (F-series `equipexchange`), sorties from a fleet other than the
 first (poi's `sally` event carries no fleet), gauge kills such as B176, and item consumption.
 Conditions poi cannot express — OR between different escort groups, speed, level, "no other
 ship types" — are tracked loosely, with a comment on the quest saying what is not checked.
