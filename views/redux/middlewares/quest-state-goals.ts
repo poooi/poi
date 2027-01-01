@@ -10,9 +10,11 @@ import { outdatedStateGoals } from '../info/quests/state-goals'
 /**
  * Keeps the `fleet_ready` subgoals in step with the fleets, up as well as down.
  *
- * A fleet changes through many endpoints (hensei, presets, slotset, remodelling, port,
- * …), so rather than list them this compares the slices the answer depends on. The
- * quests slice is one of them: a quest being accepted, or its record being reset, needs
+ * A fleet changes through many endpoints (hensei, presets, remodelling, port, …), so
+ * rather than list them this compares the slices the answer depends on. Equipping through
+ * `slotset`, `slotset_ex` or `unsetslot_all` carries no ship data and changes no slice, but
+ * the game requests `ship3` right after each, and that is what updates the ship. The quests
+ * slice is one of them: a quest being accepted, or its record being reset, needs
  * a fresh look too. Its own dispatch changes that slice again, and then finds nothing
  * left to update.
  */
