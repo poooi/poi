@@ -9,11 +9,12 @@
 # stale entry would then track the wrong quest. Each entry records when it was
 # implemented; check it against the latest maintenance notes before a release.
 # As of the 2026-12-27 update: the Xmas 2026 batch (962-965) and the year-end 2026
-# batch (361, 1024, 1121, 1146, 1147) and 1174 are live, with no end date yet.
+# batch (361, 1024, 1121, 1146, 1147) are live, with no end date yet. So is the New Year
+# 2027 batch of 2027-01-01 (378, 801-804, 1174).
 # Removed, their period having ended 2026-12-18: 369 and 386 (鎮守府秋刀魚祭り2026),
 # and 381 (秋月型演習任務2026).
 # The Xmas conditions come from KC3Kai kc3-translations, the year-end ones from the
-# quest text and zekamashi.net.
+# quest text and zekamashi.net, the New Year ones from KC3Kai and wikiwiki 任務/新着任務.
 ###
 361: #【年末年始】海上護衛部隊 特別演習！ 2026-12-27 実装
   # 「第一艦隊旗艦第1及び第2スロに「応急修理要員」を装備」: both slots, not either
@@ -28,6 +29,166 @@
       [[1, 2], 2] #海防艦/駆逐艦
     ]
     required: 4
+    init: 0
+378: #新春限定！第六艦隊特別演習二〇二七 2027-01-01 実装
+  type: 2
+  resetInterval: 1
+  "practice_win_a":
+    flagshiptype: [20] #潜水母艦
+    escortshiptype: [
+      [[13, 14], 1] #潜水艦/潜水空母
+      [[13, 14, 20], 3] #潜水艦/潜水空母/潜水母艦 旗艦含む
+    ]
+    required: 5
+    init: 0
+801: #謹賀新年五穀豊穣！二〇二七年、艦隊抜錨せよ！ 2027-01-01 実装
+  # 随伴に駆逐艦3 または 海防艦2。どちらにも共通する「海防艦/駆逐艦 計2隻」のみ判定
+  fuzzy: true
+  "battle_boss_win_rank_a@12":
+    maparea: [12]
+    flagshipId: [1035, 50, 138] #吹雪改三/島風/能代
+    escortshiptype: [
+      [[1, 2], 2, true] #海防艦/駆逐艦 旗艦を除く
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_a@13":
+    maparea: [13]
+    flagshipId: [1035, 50, 138] #吹雪改三/島風/能代
+    escortshiptype: [
+      [[1, 2], 2, true] #海防艦/駆逐艦 旗艦を除く
+    ]
+    required: 2
+    init: 0
+  "battle_boss_win_rank_a@15":
+    maparea: [15]
+    flagshipId: [1035, 50, 138] #吹雪改三/島風/能代
+    escortshiptype: [
+      [[1, 2], 2, true] #海防艦/駆逐艦 旗艦を除く
+    ]
+    required: 2
+    init: 0
+802: #迎春！令和九年、精鋭巡洋艦戦隊、出撃始めッ！ 2027-01-01 実装
+  fuzzy: true
+  "battle_boss_win_rank_s@14":
+    maparea: [14]
+    flagshiptype: [3, 4, 5, 6, 21] #軽巡/雷巡/重巡/航巡/練巡
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 3] #軽巡/雷巡/重巡/航巡/練巡 旗艦含む
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@21":
+    maparea: [21]
+    flagshiptype: [3, 4, 5, 6, 21] #軽巡/雷巡/重巡/航巡/練巡
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 3] #軽巡/雷巡/重巡/航巡/練巡 旗艦含む
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@22":
+    maparea: [22]
+    flagshiptype: [3, 4, 5, 6, 21] #軽巡/雷巡/重巡/航巡/練巡
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 3] #軽巡/雷巡/重巡/航巡/練巡 旗艦含む
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@23":
+    maparea: [23]
+    flagshiptype: [3, 4, 5, 6, 21] #軽巡/雷巡/重巡/航巡/練巡
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 3] #軽巡/雷巡/重巡/航巡/練巡 旗艦含む
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+803: #恭賀新年2027年！高速機動部隊、北方新春哨戒！ 2027-01-01 実装
+  # 艦隊全員が高速である条件は追跡不可
+  fuzzy: true
+  "battle_boss_win_rank_s@31":
+    maparea: [31]
+    flagshiptype: [7] #軽空母
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 1] #軽巡/雷巡/重巡/航巡/練巡
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@33":
+    maparea: [33]
+    flagshiptype: [7] #軽空母
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 1] #軽巡/雷巡/重巡/航巡/練巡
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@34":
+    maparea: [34]
+    flagshiptype: [7] #軽空母
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 1] #軽巡/雷巡/重巡/航巡/練巡
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@35":
+    maparea: [35]
+    flagshiptype: [7] #軽空母
+    escortshiptype: [
+      [[3, 4, 5, 6, 21], 1] #軽巡/雷巡/重巡/航巡/練巡
+      [[2], 2] #駆逐艦
+    ]
+    required: 1
+    init: 0
+804: #新春【拡張作戦】航空戦艦、迎春の空へ、出撃せよ！ 2027-01-01 実装
+  # 2番艦の艦種は追跡不可（旗艦含む航戦/軽空母 計2隻で判定）
+  fuzzy: true
+  "battle_boss_win_rank_s@25":
+    maparea: [25]
+    flagshiptype: [10] #航空戦艦
+    escortshiptype: [
+      [[7, 10], 2] #軽空母/航空戦艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@45":
+    maparea: [45]
+    flagshiptype: [10] #航空戦艦
+    escortshiptype: [
+      [[7, 10], 2] #軽空母/航空戦艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@54":
+    maparea: [54]
+    flagshiptype: [10] #航空戦艦
+    escortshiptype: [
+      [[7, 10], 2] #軽空母/航空戦艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@72":
+    description: "7-2-2 S"
+    maparea: [72]
+    mapcell: [15]
+    flagshiptype: [10] #航空戦艦
+    escortshiptype: [
+      [[7, 10], 2] #軽空母/航空戦艦 旗艦含む
+    ]
+    required: 1
+    init: 0
+  "battle_boss_win_rank_s@74":
+    maparea: [74]
+    flagshiptype: [10] #航空戦艦
+    escortshiptype: [
+      [[7, 10], 2] #軽空母/航空戦艦 旗艦含む
+    ]
+    required: 1
     init: 0
 962: #【Xmas限定】Xmas健康偵察隊、抜錨です！ 2026-12-18 実装
   fuzzy: true
