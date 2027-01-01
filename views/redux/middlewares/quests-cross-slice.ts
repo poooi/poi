@@ -22,6 +22,12 @@ import {
 } from '../actions'
 import { createBattleResultAction } from '../battle'
 
+/** 1-based number of the fleet out on a sortie, the main one of a combined fleet */
+const sortieFleetId = (state: RootState): number | undefined => {
+  const index = state.sortie?.sortieStatus?.indexOf(true) ?? -1
+  return index < 0 ? undefined : index + 1
+}
+
 export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
   (store) => (next) => (action) => {
     const state = store.getState()
@@ -174,10 +180,21 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
             delta: 1,
           }),
         )
+        store.dispatch(
+          createInfoQuestsApplyProgressAction({
+            event: 'destory_item',
+            options: { ...secretary, pieces: 1 },
+            delta: ids.length,
+          }),
+        )
       }
     } else if (createAPIReqMapStartResponseAction.match(action)) {
       store.dispatch(
-        createInfoQuestsApplyProgressAction({ event: 'sally', options: null, delta: 1 }),
+        createInfoQuestsApplyProgressAction({
+          event: 'sally',
+          options: { fleetId: Number(action.payload.postBody.api_deck_id) },
+          delta: 1,
+        }),
       )
     } else if (createAPIReqMapNextResponseAction.match(action)) {
       const { api_no: mapcell, api_maparea_id, api_mapinfo_no } = action.payload.body
@@ -187,7 +204,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
       store.dispatch(
         createInfoQuestsApplyProgressAction({
           event: 'reach_mapcell',
-          options: { mapcell, maparea, ...fleetInfo },
+          options: { mapcell, maparea, ...fleetInfo, fleetId: sortieFleetId(state) },
           delta: 1,
         }),
       )
@@ -202,7 +219,7 @@ export const questsCrossSliceMiddleware: Middleware<unknown, RootState> =
       const deckShipId = result.deckShipId || []
 
       const fleetInfo = getFleetInfo(deckShipId, state)
-      const battleMeta = { ...fleetInfo, mapcell, maparea }
+      const battleMeta = { ...fleetInfo, fleetId: sortieFleetId(state), mapcell, maparea }
 
       store.dispatch(
         createInfoQuestsApplyProgressAction({ event: 'battle', options: battleMeta, delta: 1 }),

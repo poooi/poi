@@ -2,7 +2,9 @@ import type { APIList } from 'kcsapi/api_get_member/questlist/response'
 
 import { applyMiddleware, createStore, type UnknownAction } from 'redux'
 import {
+  createAPIGetMemberQuestlistResponseAction,
   createAPIReqKousyouDestroyitem2ResponseAction,
+  createInfoQuestsApplyProgressAction,
   createInfoQuestsStateProgressAction,
 } from 'views/redux/actions'
 import {
@@ -235,5 +237,119 @@ describe('equip_stock goals', () => {
     const { set, counts } = setupStock()
     set({ equips: { ...initialInfo.equips, ...piece(14, 19), ...piece(15, 19) } })
     expect(counts()).toEqual([2, 1])
+  })
+})
+
+describe('material_stock goals', () => {
+  // the shape of quest 1159: a resource, a development material, an item and furniture coins
+  const materialGoal: QuestGoal = {
+    'material_stock@鋼材': { useitemId: 33, required: 6000 },
+    'material_stock@開発資材': { useitemId: 3, required: 40 },
+    'material_stock@熟練搭乗員': { useitemId: 70, required: 2 },
+    'material_stock@家具コイン': { useitemId: 44, required: 5000 },
+  }
+  const initialInfo = {
+    fleets: [{ api_ship: [1] }],
+    // fuel, ammo, steel, bauxite, instant construction, buckets, development, improvement
+    resources: [1, 2, 5999, 4, 5, 6, 39, 8],
+    useitems: { 70: { api_id: 70, api_count: 1 } },
+    basic: { api_fcoin: 4999 },
+  }
+  type Info = typeof initialInfo
+
+  it('follows resources, items and coins up and down, never past what is required', () => {
+    const quests = initialQuestsState(1159, materialGoal)
+    const initialState = { const: { $ships, $equips }, info: { ...initialInfo, quests } }
+    const store = createStore(
+      (
+        state: typeof initialState | undefined = initialState,
+        action: UnknownAction & { to?: Partial<Info> },
+      ): typeof initialState => {
+        const nextQuests = questsReducer(state.info.quests, action)
+        if (!action.to && nextQuests === state.info.quests) return state
+        return { ...state, info: { ...state.info, ...action.to, quests: nextQuests } }
+      },
+      applyMiddleware(questStateGoalsMiddleware),
+    )
+    const set = (to: Partial<Info>) => store.dispatch({ type: 'test/info', to })
+    const counts = () => {
+      const record: QuestRecord = store.getState().info.quests.records[1159]
+      return [
+        record['material_stock@鋼材']?.count,
+        record['material_stock@開発資材']?.count,
+        record['material_stock@熟練搭乗員']?.count,
+        record['material_stock@家具コイン']?.count,
+      ]
+    }
+
+    set({ resources: [...initialInfo.resources] })
+    expect(counts()).toEqual([5999, 39, 1, 4999])
+    set({ resources: [0, 0, 300000, 0, 0, 0, 40, 0] })
+    set({ useitems: { 70: { api_id: 70, api_count: 9 } } })
+    set({ basic: { api_fcoin: 88000 } })
+    expect(counts()).toEqual([6000, 40, 2, 5000])
+    set({ ...initialInfo, resources: [] })
+    expect(counts()).toEqual([0, 0, 1, 4999])
+  })
+
+  it('applies the flag of a questlist response once the materials are counted', () => {
+    const goal663: QuestGoal = {
+      destory_item: { slotitemType2: [3], required: 10 },
+      'material_stock@鋼材': { useitemId: 33, required: 18000 },
+    }
+    const quests: QuestsState = {
+      ...initialQuestsState(663, goal663, false),
+      records: {},
+    }
+    const initialState = {
+      const: { $ships, $equips },
+      info: { ...initialInfo, resources: [0, 0, 20000, 0, 0, 0, 0, 0], quests },
+    }
+    const store = createStore(
+      (
+        state: typeof initialState | undefined = initialState,
+        action: UnknownAction & { steel?: number },
+      ): typeof initialState => {
+        const resources =
+          action.steel === undefined ? state.info.resources : [0, 0, action.steel, 0, 0, 0, 0, 0]
+        const nextQuests = questsReducer(state.info.quests, action)
+        return { ...state, info: { ...state.info, resources, quests: nextQuests } }
+      },
+      applyMiddleware(questStateGoalsMiddleware),
+    )
+    const receive = (detail: Partial<APIList>) =>
+      store.dispatch(
+        createAPIGetMemberQuestlistResponseAction({
+          method: 'POST',
+          path: '/kcsapi/api_get_member/questlist',
+          body: {
+            api_c_list: [],
+            api_completed_kind: 0,
+            api_count: 1,
+            api_exec_count: 1,
+            api_exec_type: 0,
+            api_list: [{ ...questDetail(663), ...detail }],
+          },
+          postBody: { api_verno: '1', api_tab_id: '0' },
+          time: 0,
+        }),
+      )
+    const scrapped = () => store.getState().info.quests.records[663]?.destory_item?.count
+
+    receive({ api_progress_flag: 1 })
+    expect(scrapped()).toBe(5)
+    // once more is scrapped the flag is out of date, and must not pull the count back to 7
+    store.dispatch(
+      createInfoQuestsApplyProgressAction({
+        event: 'destory_item',
+        options: { slotitemType2: 3 },
+        delta: 4,
+      }),
+    )
+    store.dispatch({ type: 'test/steel', steel: 10 })
+    store.dispatch({ type: 'test/steel', steel: 20000 })
+    expect(scrapped()).toBe(9)
+    receive({ api_state: 3 })
+    expect(scrapped()).toBe(10)
   })
 })

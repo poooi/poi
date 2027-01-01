@@ -314,7 +314,6 @@
     required: 1
     init: 0
 1121: #【年末年始】鎮守府大掃除！良いお年を！ 2026-12-27 実装
-  # 燃料2,026の準備は追跡不可
   fuzzy: true
   "destory_item@小口径主砲":
     description: "廃棄 - 小口径主砲"
@@ -341,8 +340,11 @@
     slotitemId: [44]
     required: 6
     init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 2026
+    init: 0
 1146: #【年末年始】拡張大掃除&特別資源輸出-I 2026-12-27 実装
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@艦上爆撃機":
     description: "廃棄 - 艦上爆撃機"
@@ -364,8 +366,15 @@
     slotitemId: [45]
     required: 6
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 2026
+    init: 0
+  "material_stock@家具箱(中)":
+    useitemId: 11
+    required: 26
+    init: 0
 1147: #【年末年始】拡張大掃除&特別資源輸出-II 2026-12-27 実装
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@大口径主砲":
     description: "廃棄 - 大口径主砲"
@@ -392,8 +401,12 @@
     slotitemId: [28]
     required: 6
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2026
+    init: 0
 1174: #【拡張限定工廠任務】旧式兵装の特別新春改修 2027-01-01 実装
-  # 2番艦の第一スロ「12.7cm連装砲A型改二」(★max)は追跡不可。資材の準備も追跡不可
+  # 2番艦の第一スロ「12.7cm連装砲A型改二」(★max)は追跡不可
   "fleet_ready":
     fleetId: [1]
     flagshipId: [1040, 50] #吹雪改三護(六式)/島風
@@ -406,4 +419,16 @@
     secondshipId: [486] #浦波
     slotitemId: [10]
     required: 12
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 8
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 1
+    init: 0
+  "material_stock@工廠資源":
+    useitemId: 104
+    required: 1
     init: 0

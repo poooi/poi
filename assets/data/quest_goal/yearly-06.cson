@@ -190,9 +190,12 @@
     slotitemId: [106]
     required: 2
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 60
+    init: 0
 1104: #潜水艦電子兵装の量産
   type: 106
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@13号対空電探改":
     description: "廃棄 - 13号対空電探改"
@@ -209,9 +212,12 @@
     slotitemId: [28]
     required: 2
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 100
+    init: 0
 1138: #【高射装置量産】94式高射装置の追加配備
   type: 106
-  # 資源・資材の準備は追跡不可
   "fleet_ready":
     fleetId: [1]
     flagshipclass: [54] #秋月型
@@ -222,4 +228,20 @@
     description: "廃棄 - 91式高射装置"
     slotitemId: [120] # 91式高射装置 (type 17 was 機関部強化; 高射装置 is 36)
     required: 4
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 480
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1300
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 4
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 16
     init: 0

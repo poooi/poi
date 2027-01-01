@@ -120,7 +120,6 @@
     required: 1
     init: 0
 423: #潜水艦派遣作戦による噴式技術の入手 (D21)
-  # 資源の準備は追跡不可
   fuzzy: true
   "mission_success@潜水艦派遣作戦":
     description: "30"
@@ -131,6 +130,14 @@
     description: "31"
     mission: ['海外艦との接触']
     required: 1
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 5000
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1500
     init: 0
 425: #海上護衛総隊、遠征開始！ (D23)
   # 遠征の編成条件は追跡不可
@@ -152,12 +159,15 @@
     required: 1
     init: 0
 427: #遠征「補給」支援体制を強化せよ！ (D25)
-  # 資源の準備は追跡不可
   fuzzy: true
   "mission_success@兵站強化任務":
     description: "A1"
     mission: ['兵站強化任務']
     required: 1
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 800
     init: 0
 429: #「捷一号作戦」、発動準備！ (D27)
   fuzzy: true

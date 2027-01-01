@@ -81,15 +81,17 @@ builds keep their bundled copy.
 
 `fcd/build.js` writes the table twice. This build reads `questgoal2.json`. `questgoal.json` is what
 builds from before the state goals keep fetching, passed through `legacyQuestGoals`: they would never
-count a `fleet_ready` or `equip_stock` subgoal, leaving the quest unfinished forever, and they send no ships with a
-`destory_item`, so one naming ships would never count. Commit both. When a new filter would make
+count a `fleet_ready`, `equip_stock` or `material_stock` subgoal, leaving the quest unfinished forever;
+they send no ships with a `destory_item`, so one naming ships would never count; and they ignore
+`pieces`, and `NEW_FIELDS` (`flagshipEquip`, `flagshipLevel`, …) on a sortie or practice, so those would
+count too much. Commit both. When a new filter would make
 an older build count wrongly, drop it there too.
 
 ## Goals that follow the fleet: `fleet_ready`
 
 Every other subgoal adds up events. `fleet_ready` is read off the present state, so it goes back to
 0 when a ship or item is moved: 1 while any fleet passes `satisfyShip`, recomputed by
-`questStateGoalsMiddleware` whenever the fleets, ships, equipment or quests change, for active quests
+`questStateGoalsMiddleware` whenever the state it depends on changes, for active quests
 only. It takes all the ship filters, plus:
 
 - `flagshipEquip: [{ slot: 1, id: [20], level: 10, alv: 7 }]`: what the flagship has equipped. Every
@@ -127,8 +129,34 @@ The game takes the pieces away on completion, so only **unlocked** ones that are
 nor deployed to an air base** count (wikiwiki 工廠任務: a locked piece blocks completion; KC3's memo
 on 1113: deploying one to a base takes the completion back). `getSpareEquips` applies that. The air
 bases are only known once the game has sent `mapinfo`, so until the sortie screen is first opened a
-deployed aircraft counts as spare. Resources, items (`useitem`) and furniture coins to prepare are
-still not tracked.
+deployed aircraft counts as spare.
+
+### Resources and items to prepare: `material_stock`
+
+For 「鋼材3,000」, 「熟練搭乗員x1」, 「家具コイン5,000」. `useitemId` is an `api_mst_useitem` id, which the
+resources have as well (31 fuel, 32 ammo, 33 steel, 34 bauxite, 3 development material, 44 furniture coin);
+`getMaterialCount` reads each from the slice that holds it:
+
+```cson
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 3000
+```
+
+The description is generated from `MATERIALS` in `description.ts`; a new item needs an entry there and in
+`i18n/data/*.json`.
+
+- Each weighs **one step** in the quest's total (`sumQuestProgress`): 18,000 steel would drown the 10
+  pieces to scrap beside it. The dialog and the tooltip still show the amounts.
+- The game's flag leaves out materials already held (674 reads 0% with the steel in stock and nothing
+  scrapped), so `updateRecordProgress` still corrects a lone event subgoal while every material is met.
+  A new record has no counts yet, so the middleware applies the flag again once it has filled them in,
+  only right after a questlist response: later the flag is out of date.
+- Item counts can lag: the game sends them at login, on the item screen and after an expedition, not when
+  a quest takes or gives some. The `useitems` reducer also deducts an improvement's items when its
+  details are opened, whether or not it is carried out. The next full list puts both right.
+- Some amounts are not in the quest text: 684 needs 3,000 bauxite (「一定量」; KC3's memo), and a text that
+  only names 熟練搭乗員 takes one.
 
 ### A fleet that fights, then a fleet made ready
 
@@ -226,6 +254,12 @@ Filters scrapping events by a specific equipment id rather than only by equipmen
     slotitemId: [20]
     required: 5
 ```
+
+### `pieces` — scrap anything, counted by the piece
+
+`times: [1]` counts scrappings (「4回廃棄」: a batch is one), `pieces: [1]` the equipment in them
+(「7つ廃棄」). A `destory_item` must carry one of these or an equipment filter: with none it would match
+every one of the events a single scrapping sends.
 
 ### `materialShipType` / `materialShipMinCount` — modernization material filter
 
@@ -325,8 +359,8 @@ Collect `api_no` across all `api_get_member/questlist/*.json` response-saver cap
 `redux-api-testing` skill for the capture location), then subtract the keys matching
 `/^'?(\d+)'?:/m` across `assets/data/quest_goal/*.cson`.
 
-Expect one-time quests that only scrap equipment and prepare resources (664, 667, 689, 691–694, 1162)
-to show up: they could be tracked, nobody has added them.
+Besides limited-time quests, expect only 967 (it asks for the 7-4 gauge to be broken, which no event
+says) and old event quests (159, 160, 310, 421, 831, 832).
 
 ## One-time (単発) quests
 
@@ -350,8 +384,8 @@ were bulk-added from three sources, in this order of trust:
 Where a quest's own text disagrees with a summary, the quest text wins: B40/B68/B102/B135 name
 ships that must be _in_ the fleet, not flagship.
 
-Not tracked, by design: sorties from a fleet other than the
-first (poi's `sally` event carries no fleet), gauge kills such as B176, and item consumption.
+Not tracked, by design: gauge kills such as B176. `sally` and the battle events carry
+`fleetId`, so 215 can ask for the second fleet and 245/246 for the first.
 Conditions poi cannot express — OR between different escort groups, speed, level, "no other
 ship types" — are tracked loosely, with a comment on the quest saying what is not checked.
 
@@ -376,9 +410,6 @@ year's row carries. For end dates, wikiwiki's `任務/期間限定2` (raw source
 header and per row; `任務/新着任務` has the newest batch's conditions.
 A follow-up quest does not appear in `questlist` until its prerequisite is cleared,
 so an unknown id is often just a locked chain rather than a missing quest.
-
-The resource-preparation half of a quest (「弾薬 x2,200 を準備」) carries no event and cannot be
-tracked; 1048/1049 track only their sortie subgoals, with a comment saying so.
 
 ## Existing test coverage
 

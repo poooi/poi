@@ -121,7 +121,6 @@
     init: 0
 626: #精鋭「艦戦」隊の新編成 (Fm1)
   type: 3
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "fleet_ready":
     fleetId: [1]
@@ -149,9 +148,12 @@
     slotitemId: [19]
     required: 1
     init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
 628: #機種転換 (Fm2)
   type: 3
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "fleet_ready":
     fleetId: [1]
@@ -170,7 +172,6 @@
     init: 0
 645: #「洋上補給」物資の調達
   type: 3
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@三式弾":
     description: "廃棄 - 三式弾"
@@ -186,4 +187,12 @@
     description: "準備 - 九一式徹甲弾"
     slotitemId: [36]
     required: 1
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 750
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 750
     init: 0

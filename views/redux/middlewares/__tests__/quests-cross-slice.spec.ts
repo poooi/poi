@@ -7,6 +7,7 @@ import {
   createAPIReqPracticeResultResponseAction,
   createInfoQuestsApplyProgressAction,
 } from 'views/redux/actions'
+import { createBattleResultAction } from 'views/redux/battle'
 import powerupFixture from 'views/redux/info/__tests__/__fixtures__/api_req_kaisou_powerup_consumes_material_ships.json'
 import destroyItemFixture from 'views/redux/info/__tests__/__fixtures__/api_req_kousyou_destroyitem2_multiple_slots.json'
 import mapNextFixture from 'views/redux/info/__tests__/__fixtures__/api_req_map_next_with_itemget.json'
@@ -133,7 +134,7 @@ describe('questsCrossSliceMiddleware', () => {
     )
 
     const dispatched = seen.filter(isApplyProgressAction)
-    expect(dispatched).toHaveLength(3)
+    expect(dispatched).toHaveLength(4)
 
     expect(dispatched[0].payload).toEqual({
       event: 'destory_item',
@@ -149,6 +150,11 @@ describe('questsCrossSliceMiddleware', () => {
       event: 'destory_item',
       options: expect.objectContaining({ times: 1 }),
       delta: 1,
+    })
+    expect(dispatched[3].payload).toEqual({
+      event: 'destory_item',
+      options: expect.objectContaining({ pieces: 1 }),
+      delta: 6,
     })
   })
 
@@ -211,5 +217,19 @@ describe('questsCrossSliceMiddleware', () => {
       },
       delta: 1,
     })
+  })
+
+  it.each([
+    ['the first fleet', [true, false, false, false], 1],
+    ['another fleet', [false, false, true, false], 3],
+    ['a combined fleet', [true, true, false, false], 1],
+  ])('says that %s fought', (_, sortieStatus, fleetId) => {
+    const { store, seen } = createCaptureStore({ sortie: { sortieStatus } })
+    store.dispatch(
+      createBattleResultAction({ valid: true, rank: 'S', boss: true, map: 23, mapCell: 1 }),
+    )
+    const dispatched = seen.filter(isApplyProgressAction)
+    expect(dispatched.map(({ payload }) => payload.event)).toContain('battle_boss_win_rank_s')
+    dispatched.forEach(({ payload }) => expect(payload.options).toMatchObject({ fleetId }))
   })
 })

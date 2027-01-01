@@ -12,10 +12,12 @@ import {
   PanelModal,
   type PanelModalState,
 } from 'views/components/etc/panel-modal'
+import { progressSteps } from 'views/redux/info/quests'
 import { escapeI18nKey } from 'views/utils/tools'
 
 import {
   buildQuestRequirements,
+  formatCount,
   questPeriod,
   type QuestPeriod,
   type RequirementLine,
@@ -94,11 +96,11 @@ const Lines = styled.dl<{ $compact?: boolean }>`
     `}
 `
 
-const SubgoalRow = styled.div`
+const SubgoalRow = styled.div<{ $wide: boolean }>`
   align-items: center;
   display: grid;
   gap: 2px 10px;
-  grid-template-columns: minmax(0, 1fr) 80px 56px;
+  grid-template-columns: minmax(0, 1fr) 80px ${({ $wide }) => ($wide ? '112px' : '56px')};
   padding: 3px 0;
 `
 
@@ -207,8 +209,11 @@ const QuestDetailContent = ({
     [goal, record, $ships, $shipTypes, $equips, $equipTypes, t],
   )
   const period = questPeriod(goal)
-  const count = view.subgoals.reduce((sum, s) => sum + s.count, 0)
-  const required = view.subgoals.reduce((sum, s) => sum + s.required, 0)
+  const steps = view.subgoals.map((subgoal) => progressSteps(subgoal.key, subgoal))
+  const count = steps.reduce((sum, [done]) => sum + done, 0)
+  const required = steps.reduce((sum, [, all]) => sum + all, 0)
+  // every row is a grid of its own, so they have to agree on the width of the counts
+  const wide = view.subgoals.some((subgoal) => subgoal.required >= 1000)
 
   return (
     <>
@@ -255,7 +260,7 @@ const QuestDetailContent = ({
             const done = subgoal.count >= subgoal.required
             const description = t(`data:${escapeI18nKey(subgoal.description)}`)
             return (
-              <SubgoalRow key={subgoal.key} className="quest-subgoal">
+              <SubgoalRow key={subgoal.key} className="quest-subgoal" $wide={wide}>
                 <span>{description}</span>
                 <ProgressBar
                   aria-label={description}
@@ -265,7 +270,7 @@ const QuestDetailContent = ({
                   value={subgoal.required ? subgoal.count / subgoal.required : 0}
                 />
                 <SubgoalCount>
-                  {subgoal.count} / {subgoal.required}
+                  {formatCount(subgoal.count)} / {formatCount(subgoal.required)}
                 </SubgoalCount>
                 {subgoal.conditions.length > 0 && (
                   <RequirementLines lines={subgoal.conditions} compact />

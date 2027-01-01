@@ -1,5 +1,5 @@
 import type { RootState } from '../../reducer-factory'
-import type { QuestGoal, QuestGoalSubgoal } from './types'
+import type { QuestGoal, QuestGoalSubgoal, QuestRecord } from './types'
 
 import { hasShipConstraints, satisfyShip } from './goal-matching'
 
@@ -11,8 +11,10 @@ import { hasShipConstraints, satisfyShip } from './goal-matching'
 
 const eventOf = (key: string): string => key.split('@')[0]
 
+export const isMaterialGoalKey = (key: string): boolean => eventOf(key) === 'material_stock'
+
 export const isStateGoalKey = (key: string): boolean =>
-  eventOf(key) === 'fleet_ready' || eventOf(key) === 'equip_stock'
+  eventOf(key) === 'fleet_ready' || eventOf(key) === 'equip_stock' || isMaterialGoalKey(key)
 
 export interface StateGoalUpdate {
   id: string
@@ -62,6 +64,29 @@ const countStock = (
     stock.filter(({ id, level }) => slotitemId.includes(id) && level >= slotitemLevel).length,
   )
 
+/** Where `info.resources` keeps the materials that are also items, by `api_mst_useitem` id */
+const RESOURCE_INDEX: Record<number, number> = {
+  31: 0, // fuel
+  32: 1, // ammo
+  33: 2, // steel
+  34: 3, // bauxite
+  2: 4, // instant construction
+  1: 5, // instant repair
+  3: 6, // development material
+  4: 7, // improvement material
+}
+const FURNITURE_COIN = 44
+
+/** How many of a resource or item are held. */
+export function getMaterialCount(
+  useitemId: number,
+  { resources, useitems, basic }: Pick<RootState['info'], 'resources' | 'useitems' | 'basic'>,
+): number {
+  if (useitemId === FURNITURE_COIN) return basic?.api_fcoin ?? 0
+  const index = RESOURCE_INDEX[useitemId]
+  return (index === undefined ? useitems?.[useitemId]?.api_count : resources?.[index]) ?? 0
+}
+
 const isSubgoal = (value: unknown): value is QuestGoalSubgoal =>
   typeof value === 'object' && value !== null
 
@@ -72,12 +97,13 @@ const countOf = (value: unknown): number | undefined =>
 
 /**
  * The state subgoals of active quests whose recorded count is out of date.
- * `getFleets` and `getStock` are only called when there is such a subgoal to evaluate.
+ * The getters are only called when there is such a subgoal to evaluate.
  */
 export function outdatedStateGoals(
   { activeQuests, questGoals, records }: RootState['info']['quests'],
   getFleets: () => FleetInfo[],
   getStock: () => StockItem[],
+  getMaterial: (useitemId: number) => number,
 ): StateGoalUpdate[] {
   const updates: StateGoalUpdate[] = []
   let fleets: FleetInfo[] | undefined
@@ -92,6 +118,9 @@ export function outdatedStateGoals(
       if (eventOf(key) === 'equip_stock') {
         stock ??= getStock()
         count = countStock(subgoal, stock)
+      } else if (isMaterialGoalKey(key)) {
+        const held = subgoal.useitemId === undefined ? 0 : getMaterial(subgoal.useitemId)
+        count = Math.max(0, Math.min(subgoal.required, held))
       } else {
         fleets ??= getFleets()
         count = fleets.some((fleet) => satisfyShip(subgoal, fleet)) ? subgoal.required : 0
@@ -100,6 +129,29 @@ export function outdatedStateGoals(
     }
   }
   return updates
+}
+
+/**
+ * What a subgoal adds to the quest's total. Materials run into the thousands and would drown
+ * the rest (10 pieces to scrap beside 18,000 steel), so each is one step, done or not.
+ */
+export const progressSteps = (
+  key: string,
+  { count, required }: { count: number; required: number },
+): [count: number, required: number] =>
+  isMaterialGoalKey(key) ? [count >= required ? 1 : 0, 1] : [count, required]
+
+/** The progress of a whole quest, over all its subgoals. */
+export function sumQuestProgress(record?: QuestRecord): [count: number, required: number] {
+  let total = 0
+  let totalRequired = 0
+  for (const [key, subgoal] of Object.entries(record ?? {})) {
+    if (!subgoal || typeof subgoal !== 'object') continue
+    const [count, required] = progressSteps(key, subgoal)
+    total += count
+    totalRequired += required
+  }
+  return [total, totalRequired]
 }
 
 /**

@@ -572,3 +572,75 @@ export const RefreshPending = {
     </Frame>
   ),
 } satisfies Story
+
+const materialGoals: QuestGoalTable = {
+  689: {
+    fuzzy: true,
+    'destory_item@艦上戦闘機': {
+      description: '廃棄 - 艦上戦闘機',
+      slotitemType2: [6],
+      required: 4,
+    },
+    'material_stock@ボーキサイト': {
+      description: '準備 - ボーキサイト',
+      useitemId: 34,
+      required: 3000,
+    },
+    'material_stock@熟練搭乗員': { description: '準備 - 熟練搭乗員', useitemId: 70, required: 1 },
+  },
+}
+const materialRecords: Record<number, QuestRecord> = {
+  689: {
+    id: 689,
+    'destory_item@艦上戦闘機': { count: 2, description: '廃棄 - 艦上戦闘機', required: 4 },
+    'material_stock@ボーキサイト': {
+      count: 1234,
+      description: '準備 - ボーキサイト',
+      required: 3000,
+    },
+    'material_stock@熟練搭乗員': { count: 1, description: '準備 - 熟練搭乗員', required: 1 },
+  },
+}
+
+/** Materials are shown in full, but each weighs one step in the quest's own count. */
+export const QuestWithMaterials = {
+  parameters: {
+    portState: createPresetPortState({
+      info: {
+        quests: {
+          activeCapacity: 5,
+          activeNum: 1,
+          activeQuests: {
+            689: {
+              detail: createMockQuest({
+                api_category: 6,
+                api_detail: '「艦戦」x4を廃棄、熟練搭乗員x1、ボーキサイト3,000を準備せよ！',
+                api_no: 689,
+                api_progress_flag: 0,
+                api_state: 2,
+                api_title: '戦闘機隊戦力の拡充',
+              }),
+              time: NOW,
+            },
+          },
+          questGoals: materialGoals,
+          records: materialRecords,
+        },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const row = await getQuestRow(within(canvasElement), '戦闘機隊戦力の拡充')
+    const tag = getProgressTag(row)
+    expect(tag).toHaveTextContent('3 / 6')
+    await userEvent.click(tag)
+    const dialog = await within(document.body).findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByText('1,234 / 3,000')).toBeVisible())
+    expect(dialog).toHaveTextContent(i18next.t('data:準備 - ボーキサイト'))
+  },
+  render: (args) => (
+    <AppArea id="poi-app-area">
+      <TaskPanel {...args} />
+    </AppArea>
+  ),
+} satisfies Story

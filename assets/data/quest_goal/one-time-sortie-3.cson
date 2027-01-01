@@ -1199,7 +1199,6 @@
     required: 2
     init: 0
 966: #南西海域「基地航空隊」開設！ (B175)
-  # 設営隊の消費は追跡不可
   fuzzy: true
   "battle_boss_win_rank_s@21":
     maparea: [21]
@@ -1223,6 +1222,10 @@
     description: "7-4-O 到達"
     maparea: [74]
     mapcell: [15]
+    required: 1
+    init: 0
+  "material_stock@設営隊":
+    useitemId: 73
     required: 1
     init: 0
 968: #航空母艦「雲鷹」、抜錨せよ！ (B177)

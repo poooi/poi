@@ -1,16 +1,30 @@
-# Quest goals: One-time (単発) arsenal quests that ask for a particular secretary ship or for
-# equipment to prepare.
+# Quest goals: One-time (単発) arsenal quests.
 # Every *.cson in this directory is merged into one table; see README.md.
 #
 # One-time quests never repeat, so they carry no `type`: a reset type would delete the record
 # at the next period boundary and lose the progress of a quest that is still open.
 # `fleet_ready` follows the flagship of the first fleet and its equipment as they are now. Where
 # scrapping only counts with that flagship in place, the `destory_item` subgoals repeat its
-# conditions. Equipment to prepare is an `equip_stock` subgoal; resources and items to prepare
-# are not tracked.
+# conditions. Equipment to prepare is an `equip_stock` subgoal, resources and items a
+# `material_stock` one.
 # Conditions come from kcwiki-quest-data up to 696 and from the quest text after that, checked
 # against the memos of KC3Kai kc3-translations.
 
+610: #「大型艦建造」の準備！(その弐) (F10)
+  "destory_item":
+    times: [1]
+    required: 4
+    init: 0
+611: #式の準備！(その壱) (WF01)
+  "destory_item":
+    times: [1]
+    required: 2
+    init: 0
+612: #輸送用ドラム缶の準備 (F11)
+  "destory_item":
+    times: [1]
+    required: 3
+    init: 0
 614: #機種転換 (F13)
   fuzzy: true
   "fleet_ready":
@@ -62,6 +76,11 @@
     slotitemId: [22]
     required: 2
     init: 0
+617: #「伊良湖」の準備 (F16)
+  "destory_item":
+    times: [1]
+    required: 10
+    init: 0
 620: #一航戦精鋭「流星改」隊の編成 (F88)
   fuzzy: true
   "fleet_ready":
@@ -97,6 +116,18 @@
       { slot: 1, id: [342], alv: 7 } #流星改(一航戦)
     ]
     slotitemId: [16]
+    required: 2
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2800
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 9000
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
     required: 2
     init: 0
 621: #陸戦用装備の艦載運用研究 (F89)
@@ -136,6 +167,18 @@
     slotitemId: [51]
     required: 1
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 1700
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 10
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
 622: #機種転換 (F19)
   fuzzy: true
   "fleet_ready":
@@ -167,6 +210,16 @@
     flagshipId: [83, 110] #赤城/翔鶴
     slotitemId: [16]
     required: 3
+    init: 0
+624: #試作艤装の準備 (F21)
+  "destory_item":
+    pieces: [1]
+    required: 7
+    init: 0
+625: #試製航空艤装の追加試作 (F23)
+  "destory_item":
+    pieces: [1]
+    required: 9
     init: 0
 627: #機種転換 (F24)
   fuzzy: true
@@ -280,6 +333,28 @@
     slotitemId: [54]
     required: 2
     init: 0
+634: #新家具の準備 (F31)
+  "destory_item":
+    pieces: [1]
+    required: 9
+    init: 0
+635: #新装備の準備 (F32)
+  "destory_item":
+    pieces: [1]
+    required: 5
+    init: 0
+636: #上陸戦用新装備の調達 (F33)
+  fuzzy: true
+  "destory_item@7.7mm機銃":
+    description: "廃棄 - 7.7mm機銃"
+    slotitemId: [37]
+    required: 2
+    init: 0
+  "destory_item@12.7mm単装機銃":
+    description: "廃棄 - 12.7mm単装機銃"
+    slotitemId: [38]
+    required: 2
+    init: 0
 639: #新型魚雷兵装の開発 (F36)
   "fleet_ready":
     fleetId: [1]
@@ -289,6 +364,15 @@
       { id: [125], level: 10 } #61cm三連装(酸素)魚雷
     ]
     required: 1
+    init: 0
+  "material_stock@勲章":
+    useitemId: 57
+    required: 2
+    init: 0
+640: #初夏の整理整頓 (SF1)
+  "destory_item":
+    pieces: [1]
+    required: 5
     init: 0
 641: #「航空基地設営」事前準備 (F37)
   fuzzy: true
@@ -330,7 +414,6 @@
     required: 2
     init: 0
 646: #「特注家具」の調達 (F42)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@25mm単装機銃":
     description: "廃棄 - 25mm単装機銃"
@@ -347,8 +430,30 @@
     slotitemId: [40]
     required: 2
     init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 5000
+    init: 0
+647: #中部海域「基地航空隊」展開！ (F43)
+  fuzzy: true
+  "destory_item@ドラム缶(輸送用)":
+    description: "廃棄 - ドラム缶(輸送用)"
+    slotitemId: [75]
+    required: 2
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 1200
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 3000
+    init: 0
+  "material_stock@設営隊":
+    useitemId: 73
+    required: 1
+    init: 0
 648: #「特注家具」の調達 (F44)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@12.7cm連装高角砲":
     description: "廃棄 - 12.7cm連装高角砲"
@@ -364,6 +469,10 @@
     description: "準備 - 15.2cm単装砲"
     slotitemId: [11]
     required: 2
+    init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 5000
     init: 0
 649: #新機軸偵察機の開発 (F45)
   fuzzy: true
@@ -382,8 +491,22 @@
     slotitemId: [54]
     required: 2
     init: 0
+650: #噴式戦闘爆撃機の開発 (F46)
+  fuzzy: true
+  "destory_item@紫電改二":
+    description: "廃棄 - 紫電改二"
+    slotitemId: [55]
+    required: 3
+    init: 0
+  "material_stock@ネ式エンジン":
+    useitemId: 71
+    required: 1
+    init: 0
+  "material_stock@新型航空機設計図":
+    useitemId: 74
+    required: 2
+    init: 0
 651: #ネ式エンジンの増産 (F47)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@零式艦戦52型":
     description: "廃棄 - 零式艦戦52型"
@@ -400,8 +523,11 @@
     slotitemId: [22]
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 8000
+    init: 0
 652: #「特注家具」の調達 (F48)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@12.7cm連装砲":
     description: "廃棄 - 12.7cm連装砲"
@@ -418,6 +544,10 @@
     slotitemId: [19]
     required: 2
     init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 5000
+    init: 0
 656: #六三一空「晴嵐」隊の編成 (F49)
   "fleet_ready":
     fleetId: [1]
@@ -429,7 +559,6 @@
     required: 1
     init: 0
 658: #潜水艦武装の強化 (F50)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@61cm三連装魚雷":
     description: "廃棄 - 61cm三連装魚雷"
@@ -445,6 +574,10 @@
     description: "準備 - 九三式水中聴音機"
     slotitemId: [46]
     required: 3
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 120
     init: 0
 659: #精鋭「水戦」隊の新編成 (F51)
   fuzzy: true
@@ -471,6 +604,10 @@
     slotitemId: [26]
     required: 2
     init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
 660: #精鋭「水戦」隊の増勢 (F52)
   fuzzy: true
   "fleet_ready":
@@ -495,6 +632,58 @@
     ]
     slotitemId: [26]
     required: 2
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+661: #新型砲熕兵装、戦力化開始！ (F53)
+  fuzzy: true
+  "destory_item@副砲":
+    description: "廃棄 - 副砲"
+    slotitemType2: [4]
+    required: 10
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 6000
+    init: 0
+662: #新型艤装の開発研究 (F54)
+  fuzzy: true
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    slotitemType2: [2]
+    required: 10
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 12000
+    init: 0
+664: #電探技術の射撃装置への活用 (F56)
+  fuzzy: true
+  "destory_item@電探":
+    description: "廃棄 - 電探"
+    slotitemType2: [12, 13]
+    required: 10
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 8000
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 8000
+    init: 0
+665: #民生産業への協力 (F57)
+  fuzzy: true
+  "destory_item@小口径主砲":
+    description: "廃棄 - 小口径主砲"
+    slotitemType2: [1]
+    required: 16
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 12000
     init: 0
 666: #精鋭「瑞雲」隊の編成 (F58)
   fuzzy: true
@@ -525,12 +714,34 @@
     slotitemId: [26]
     required: 2
     init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+667: #民生産業への協力を継続せよ！ (F59)
+  fuzzy: true
+  "destory_item@対空機銃":
+    description: "廃棄 - 対空機銃"
+    slotitemType2: [21]
+    required: 10
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 15000
+    init: 0
 668: #新型戦闘糧食の試作 (F60)
-  # 資源・資材などの準備は追跡不可
   "equip_stock@戦闘糧食":
     description: "準備 - 戦闘糧食"
     slotitemId: [145]
     required: 2
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 800
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 150
     init: 0
 669: #夜戦型艦上戦闘機の開発 (F61)
   fuzzy: true
@@ -557,6 +768,22 @@
     slotitemId: [28]
     required: 2
     init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 5000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 6
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
 670: #夜戦型艦上戦闘機の性能強化 (F63)
   fuzzy: true
   "fleet_ready":
@@ -581,6 +808,22 @@
     ]
     slotitemId: [28]
     required: 2
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 6000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 40
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 8
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
     init: 0
 671: #夜間作戦型艦上攻撃機の開発 (F62)
   fuzzy: true
@@ -607,6 +850,30 @@
     slotitemId: [28]
     required: 2
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 5000
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 8000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 40
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 10
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
 672: #「遊撃部隊」艦隊司令部の創設 (F64)
   fuzzy: true
   "fleet_ready":
@@ -620,6 +887,50 @@
     description: "廃棄 - 電探"
     slotitemType2: [12, 13]
     required: 3
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 2000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 10
+    init: 0
+  "material_stock@戦闘詳報":
+    useitemId: 78
+    required: 2
+    init: 0
+679: #対空兵装の拡充 (F71)
+  fuzzy: true
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    slotitemType2: [2]
+    required: 6
+    init: 0
+  "destory_item@副砲":
+    description: "廃棄 - 副砲"
+    slotitemType2: [4]
+    required: 3
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 900
+    init: 0
+682: #「海防艦」整備計画 (F73)
+  fuzzy: true
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    slotitemType2: [2]
+    required: 4
+    init: 0
+  "destory_item@大口径主砲":
+    description: "廃棄 - 大口径主砲"
+    slotitemType2: [3]
+    required: 4
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 500
     init: 0
 683: #航空戦艦用強化型新主砲の研究 (F74)
   fuzzy: true
@@ -649,6 +960,22 @@
     slotitemId: [28]
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 4500
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 50
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 40
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 2
+    init: 0
 684: #精鋭「航空戦艦」彗星隊の編成 (F75)
   fuzzy: true
   "fleet_ready":
@@ -668,6 +995,22 @@
     description: "廃棄 - 彗星"
     slotitemId: [24]
     required: 3
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 3000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
     init: 0
 685: #駆逐艦主砲兵装の戦時改修 (F76)
   fuzzy: true
@@ -697,6 +1040,18 @@
     slotitemId: [121]
     required: 1
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 900
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 1
+    init: 0
 687: #駆逐艦主砲兵装の戦時改修【II】 (F78)
   fuzzy: true
   "fleet_ready":
@@ -724,6 +1079,172 @@
     ]
     slotitemId: [121]
     required: 1
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 1200
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 50
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 1
+    init: 0
+689: #戦闘機隊戦力の拡充 (F80)
+  fuzzy: true
+  "destory_item@艦上戦闘機":
+    description: "廃棄 - 艦上戦闘機"
+    slotitemType2: [6]
+    required: 4
+    init: 0
+  "destory_item@水上偵察機":
+    description: "廃棄 - 水上偵察機"
+    slotitemType2: [10]
+    required: 4
+    init: 0
+  "destory_item@艦上偵察機":
+    description: "廃棄 - 艦上偵察機"
+    slotitemType2: [9]
+    required: 2
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 3000
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
+690: #基地航空隊戦力の拡充 (F81)
+  fuzzy: true
+  "destory_item@艦上戦闘機":
+    description: "廃棄 - 艦上戦闘機"
+    slotitemType2: [6]
+    required: 4
+    init: 0
+  "destory_item@艦上爆撃機":
+    description: "廃棄 - 艦上爆撃機"
+    slotitemType2: [7]
+    required: 4
+    init: 0
+  "destory_item@艦上攻撃機":
+    description: "廃棄 - 艦上攻撃機"
+    slotitemType2: [8]
+    required: 4
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 4800
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 2
+    init: 0
+691: #提督室のリフォーム (F82)
+  fuzzy: true
+  "destory_item@中口径主砲":
+    description: "廃棄 - 中口径主砲"
+    slotitemType2: [2]
+    required: 4
+    init: 0
+  "destory_item@副砲":
+    description: "廃棄 - 副砲"
+    slotitemType2: [4]
+    required: 4
+    init: 0
+  "destory_item@対空機銃":
+    description: "廃棄 - 対空機銃"
+    slotitemType2: [21]
+    required: 4
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1600
+    init: 0
+692: #水上艦艇装備工廠の整備 (F83)
+  fuzzy: true
+  "destory_item@小口径主砲":
+    description: "廃棄 - 小口径主砲"
+    slotitemType2: [1]
+    required: 5
+    init: 0
+  "destory_item@大口径主砲":
+    description: "廃棄 - 大口径主砲"
+    slotitemType2: [3]
+    required: 5
+    init: 0
+  "destory_item@水上偵察機":
+    description: "廃棄 - 水上偵察機"
+    slotitemType2: [10]
+    required: 5
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 3000
+    init: 0
+693: #回転翼機の開発 (F84)
+  fuzzy: true
+  "destory_item@水上偵察機":
+    description: "廃棄 - 水上偵察機"
+    slotitemType2: [10]
+    required: 4
+    init: 0
+  "destory_item@艦上戦闘機":
+    description: "廃棄 - 艦上戦闘機"
+    slotitemType2: [6]
+    required: 3
+    init: 0
+  "destory_item@艦上攻撃機":
+    description: "廃棄 - 艦上攻撃機"
+    slotitemType2: [8]
+    required: 2
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 3000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 20
+    init: 0
+694: #新型航空艤装の研究 (F85)
+  fuzzy: true
+  "destory_item@瑞雲":
+    description: "廃棄 - 瑞雲"
+    slotitemId: [26]
+    required: 4
+    init: 0
+  "destory_item@彗星":
+    description: "廃棄 - 彗星"
+    slotitemId: [24]
+    required: 4
+    init: 0
+  "destory_item@流星":
+    description: "廃棄 - 流星"
+    slotitemId: [18]
+    required: 2
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 8500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 4000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 60
     init: 0
 695: #「彗星」艦爆の新運用研究 (F86)
   fuzzy: true
@@ -762,6 +1283,18 @@
     slotitemId: [26]
     required: 2
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 5000
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
 696: #最精鋭「瑞雲」隊の編成 (F87)
   fuzzy: true
   "fleet_ready":
@@ -797,6 +1330,22 @@
       { slot: 1, id: [322], level: 10 } #瑞雲改二(六三四空)
     ]
     slotitemId: [22]
+    required: 1
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2000
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 8000
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 2
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
     required: 1
     init: 0
 698: #新鋭対潜哨戒航空戦力の導入 (F91)
@@ -837,8 +1386,23 @@
     slotitemId: [52]
     required: 1
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 1840
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 6200
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 2
+    init: 0
 1101: #海軍工廠の再整備 (F96)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@12.7cm連装砲":
     description: "廃棄 - 12.7cm連装砲"
@@ -855,8 +1419,11 @@
     slotitemId: [6]
     required: 4
     init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 4000
+    init: 0
 1102: #工廠による装備兵装の強化準備 (F97)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@12cm単装砲":
     description: "廃棄 - 12cm単装砲"
@@ -872,6 +1439,10 @@
     description: "準備 - 35.6cm連装砲"
     slotitemId: [7]
     required: 5
+    init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 2400
     init: 0
 1106: #精鋭三座水上偵察機隊の前線投入 (F101)
   fuzzy: true
@@ -901,6 +1472,26 @@
     slotitemId: [26]
     required: 3
     init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 1300
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1700
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 3
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
+  "material_stock@戦闘詳報":
+    useitemId: 78
+    required: 1
+    init: 0
 1108: #調整改良型「水中探信儀」の増産 (F103)
   fuzzy: true
   "fleet_ready":
@@ -927,6 +1518,18 @@
       { slot: 1, id: [47], level: 10 } #三式水中探信儀
     ]
     slotitemId: [47]
+    required: 2
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1300
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
     required: 2
     init: 0
 1109: #上陸作戦支援用装備の配備 (F104)
@@ -957,8 +1560,19 @@
     slotitemId: [68]
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 800
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 8
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 10
+    init: 0
 1111: #精鋭「一式陸攻」隊の編成 (F105)
-  # 資源・資材などの準備は追跡不可
   "equip_stock@一式陸攻 二二型甲":
     description: "準備 - 一式陸攻 二二型甲"
     slotitemId: [180]
@@ -970,8 +1584,11 @@
     slotitemId: [169]
     required: 2
     init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 3
+    init: 0
 1112: #鎮守府「大掃除」祭り！ (F106)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@小口径主砲":
     description: "廃棄 - 小口径主砲"
@@ -993,8 +1610,15 @@
     slotitemId: [75]
     required: 1
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 1800
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 10
+    init: 0
 1113: #「無線誘導弾」装備新型襲撃機の実戦配備 (F107)
-  # 資源・資材などの準備は追跡不可
   "equip_stock@キ102乙":
     description: "準備 - キ102乙"
     slotitemId: [453]
@@ -1005,8 +1629,15 @@
     slotitemId: [446]
     required: 1
     init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 2
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 4
+    init: 0
 1114: #【工廠任務】新装備開発計画I (F108)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@小口径主砲":
     description: "廃棄 - 小口径主砲"
@@ -1028,8 +1659,15 @@
     slotitemId: [7]
     required: 3
     init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 800
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 8
+    init: 0
 1115: #【工廠任務】新装備開発計画II (F109)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@大口径主砲":
     description: "廃棄 - 大口径主砲"
@@ -1056,8 +1694,11 @@
     slotitemId: [146]
     required: 4
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2700
+    init: 0
 1116: #【工廠任務】新装備開発計画III (F110)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@水上偵察機":
     description: "廃棄 - 水上偵察機"
@@ -1079,6 +1720,14 @@
     slotitemId: [102]
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 2800
+    init: 0
+  "material_stock@高速建造材":
+    useitemId: 2
+    required: 10
+    init: 0
 1117: #【工廠任務】新夜偵の実戦配備 (F111)
   "fleet_ready":
     fleetId: [1]
@@ -1094,6 +1743,18 @@
     slotitemLevel: 10
     required: 1
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 13
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 13
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 3
+    init: 0
 1118: #【工廠任務】Hedgehogの配備 (F112)
   "fleet_ready":
     fleetId: [1]
@@ -1102,6 +1763,22 @@
       { slot: 1, id: [284] } #5inch単装砲 Mk.30
     ]
     required: 1
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 960
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 15
+    init: 0
+  "material_stock@新型噴進装備開発資材":
+    useitemId: 92
+    required: 2
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
     init: 0
 1127: #艦載用「煙幕発生装置」の改良 (F115)
   "fleet_ready":
@@ -1117,6 +1794,22 @@
     slotitemId: [500]
     required: 2
     init: 0
+  "material_stock@燃料":
+    useitemId: 31
+    required: 480
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 350
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 12
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
+    init: 0
 1128: #水上打撃戦用改良35.6cm砲の開発 (F116)
   "fleet_ready":
     fleetId: [1]
@@ -1130,6 +1823,22 @@
     description: "準備 - 35.6cm連装砲"
     slotitemId: [7]
     required: 5
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 960
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 800
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 48
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 2
     init: 0
 1129: #潜水艦魚雷攻撃の精度向上 (F117)
   "fleet_ready":
@@ -1150,8 +1859,19 @@
     slotitemId: [129]
     required: 3
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 800
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 36
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
+    init: 0
 1130: #大規模改装の工廠準備 (F118)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@対空機銃":
     description: "廃棄 - 対空機銃"
@@ -1173,8 +1893,15 @@
     slotitemId: [75]
     required: 3
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 5500
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 2700
+    init: 0
 1131: #砲熕兵装の整備 (F119)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@小口径主砲":
     description: "廃棄 - 小口径主砲"
@@ -1196,6 +1923,14 @@
     slotitemId: [42]
     required: 1
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 2500
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 3000
+    init: 0
 1132: #改良Ｄ型砲の配備 (F120)
   "fleet_ready":
     fleetId: [1]
@@ -1209,6 +1944,22 @@
     description: "準備 - 12.7cm連装砲"
     slotitemId: [2]
     required: 10
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 350
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 22
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 8
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 1
     init: 0
 1133: #逆探及び改良対水上電探の実戦配備 (F121)
   "fleet_ready":
@@ -1225,6 +1976,14 @@
     slotitemLevel: 4
     required: 1
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 40
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 6
+    init: 0
 1134: #22号対水上電探の改良 (F122)
   "fleet_ready":
     fleetId: [1]
@@ -1238,6 +1997,18 @@
     description: "準備 - 22号対水上電探"
     slotitemId: [28]
     required: 4
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 22
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 6
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
     init: 0
 1137: #鵜来型海防艦兵装の開発 (F123)
   fuzzy: true
@@ -1281,6 +2052,10 @@
     slotitemId: [45]
     required: 1
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 32
+    init: 0
 1139: #【艦隊通信能力の強化】通信要員の育成 (F124)
   fuzzy: true
   "fleet_ready":
@@ -1318,6 +2093,10 @@
     slotitemId: [145]
     required: 3
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 20
+    init: 0
 1140: #【新鋭海外艦装備】新型四連装主砲の開発 (F125)
   fuzzy: true
   "fleet_ready":
@@ -1339,6 +2118,14 @@
     slotitemId: [8]
     required: 4
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 20
+    init: 0
+  "material_stock@海外艦最新技術":
+    useitemId: 100
+    required: 1
+    init: 0
 1141: #最新改修型三座水上偵察機の開発 (F126)
   fuzzy: true
   "fleet_ready":
@@ -1357,6 +2144,18 @@
     ]
     slotitemId: [25]
     required: 15
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 60
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 2
+    init: 0
+  "material_stock@夜間熟練搭乗員":
+    useitemId: 101
+    required: 1
     init: 0
 1142: #最精鋭「天山」装備艦攻隊の配備 (F127)
   fuzzy: true
@@ -1382,6 +2181,18 @@
     slotitemId: [373]
     required: 1
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 48
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 2
+    init: 0
+  "material_stock@夜間熟練搭乗員":
+    useitemId: 101
+    required: 1
+    init: 0
 1143: #「霧島改二丙」改装工廠任務 (F128)
   fuzzy: true
   "fleet_ready":
@@ -1405,6 +2216,18 @@
     description: "準備 - 35.6cm連装砲改"
     slotitemId: [328]
     required: 1
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 7800
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 2
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
     init: 0
 1145: #【工廠任務】伊号潜水艦装備の拡充 (F129)
   fuzzy: true
@@ -1439,6 +2262,18 @@
     slotitemId: [46]
     required: 4
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 60
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 1
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 1
+    init: 0
 1148: #【対空兵装の拡充】94式高射装置の増加配備 (F130)
   fuzzy: true
   "fleet_ready":
@@ -1470,8 +2305,15 @@
     slotitemId: [27]
     required: 3
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 16
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 4
+    init: 0
 1151: #陸軍戦闘機及び海外戦闘機の増備 (F131)
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@水上偵察機":
     description: "廃棄 - 水上偵察機"
@@ -1498,6 +2340,10 @@
     slotitemId: [181]
     required: 4
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 36
+    init: 0
 1152: #【対潜戦力強化】海防艦対潜兵装の強化 (F132)
   fuzzy: true
   "fleet_ready":
@@ -1520,6 +2366,10 @@
     ]
     slotitemId: [44]
     required: 4
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 32
     init: 0
 1153: #【続：対潜戦力強化】対潜兵装のさらなる拡充 (F133)
   fuzzy: true
@@ -1544,6 +2394,10 @@
     slotitemId: [44]
     required: 4
     init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 64
+    init: 0
 1154: #【新型対潜兵装開発】対潜噴進爆雷砲の開発 (F134)
   fuzzy: true
   "fleet_ready":
@@ -1566,6 +2420,10 @@
     ]
     slotitemId: [47]
     required: 6
+    init: 0
+  "material_stock@新型噴進装備開発資材":
+    useitemId: 92
+    required: 3
     init: 0
 1155: #秋月型防空駆逐艦用兵装の拡充 (F135)
   fuzzy: true
@@ -1591,6 +2449,10 @@
     ]
     slotitemId: [10]
     required: 8
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
+    required: 2
     init: 0
 1158: #第三十二駆逐隊「早波」、改装準備！ (F136)
   fuzzy: true
@@ -1634,6 +2496,10 @@
     slotitemId: [45]
     required: 8
     init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 1
+    init: 0
 1159: #【工廠任務】量産航空機の改編 (F137)
   fuzzy: true
   "fleet_ready":
@@ -1664,6 +2530,22 @@
     flagshipId: [894] #鳳翔改二
     slotitemId: [176]
     required: 3
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 4000
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 40
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 88000
     init: 0
 1160: #【工廠任務】試製震電の艦戦型改二への改修 (F138)
   fuzzy: true
@@ -1698,6 +2580,10 @@
     slotitemId: [546]
     slotitemLevel: 10
     required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 2
     init: 0
 1161: #【工廠任務】新装備運用のための工廠整備【壱】 (F139)
   fuzzy: true
@@ -1748,6 +2634,44 @@
     slotitemType2: [3]
     required: 7
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 8800
+    init: 0
+1162: #【工廠任務】新装備運用のための工廠整備【弐】 (F140)
+  fuzzy: true
+  "destory_item@零式艦戦52型":
+    description: "廃棄 - 零式艦戦52型"
+    slotitemId: [21]
+    required: 6
+    init: 0
+  "destory_item@紫電一一型":
+    description: "廃棄 - 紫電一一型"
+    slotitemId: [201]
+    required: 4
+    init: 0
+  "destory_item@12.7cm連装高角砲":
+    description: "廃棄 - 12.7cm連装高角砲"
+    slotitemId: [10]
+    required: 8
+    init: 0
+  "destory_item@46cm三連装砲":
+    description: "廃棄 - 46cm三連装砲"
+    slotitemId: [9]
+    required: 2
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 8800
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 8800
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
+    init: 0
 1163: #【工廠任務】震電の噴式推進化 (F141)
   "fleet_ready":
     fleetId: [1]
@@ -1756,6 +2680,26 @@
       { slot: 1, id: [547], level: 10 } #震電改二(艦戦型改二)
     ]
     required: 1
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 160
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
+    init: 0
+  "material_stock@ネ式エンジン":
+    useitemId: 71
+    required: 1
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
+    required: 3
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 4
     init: 0
 1164: #【工廠任務】水雷戦隊新改装艦、改装準備！ (F142)
   fuzzy: true
@@ -1799,6 +2743,10 @@
     slotitemId: [65]
     required: 4
     init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 1
+    init: 0
 1170: #既存装備活用による対空兵装の開発 (F143)
   fuzzy: true
   "fleet_ready":
@@ -1824,6 +2772,18 @@
     slotitemId: [40]
     required: 4
     init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 750
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 36
+    init: 0
+  "material_stock@改修資材":
+    useitemId: 4
+    required: 8
+    init: 0
 1172: #【雷装強化工廠任務】夜戦突撃装備の強化【I】 (F144)
   fuzzy: true
   "fleet_ready":
@@ -1844,6 +2804,18 @@
     ]
     slotitemId: [14]
     required: 10
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 60
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 2
+    init: 0
+  "material_stock@工廠資源":
+    useitemId: 104
+    required: 2
     init: 0
 1173: #【雷装強化工廠任務】夜戦突撃装備の強化【II】 (F145)
   fuzzy: true
@@ -1872,4 +2844,16 @@
     ]
     slotitemId: [15]
     required: 8
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 88
+    init: 0
+  "material_stock@新型兵装資材":
+    useitemId: 94
+    required: 4
+    init: 0
+  "material_stock@工廠資源":
+    useitemId: 104
+    required: 4
     init: 0

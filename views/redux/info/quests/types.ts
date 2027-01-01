@@ -61,8 +61,9 @@ export interface FlagshipEquipConstraint {
  *
  * - `fleet_ready`: 1 while a fleet meets the subgoal's ship and equipment constraints.
  * - `equip_stock`: how many spare pieces of the equipment in `slotitemId` are held.
+ * - `material_stock`: how many of the resource or item `useitemId` are held.
  */
-export type QuestStateGoal = 'fleet_ready' | 'equip_stock'
+export type QuestStateGoal = 'fleet_ready' | 'equip_stock' | 'material_stock'
 
 type GoalName = QuestEvent | QuestStateGoal
 
@@ -125,10 +126,14 @@ export interface QuestGoalSubgoal {
   slotitemId?: number[]
   /** minimum improvement (★) a piece must have to count for an `equip_stock` subgoal */
   slotitemLevel?: number
+  /** what a `material_stock` subgoal counts, as an `api_mst_useitem` id; resources have one too */
+  useitemId?: number
   materialShipType?: number[]
   materialShipMinCount?: number
   // Internal tracking hint (used to disambiguate overlapping quests)
   times?: number[]
+  /** `[1]` on a `destory_item` that counts every piece scrapped, whatever it is */
+  pieces?: number[]
 }
 
 export type { QuestEquipInfo }

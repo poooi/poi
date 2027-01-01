@@ -147,10 +147,26 @@
     materialShipMinCount: 3
     required: 2
     init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 800
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 400
+    init: 0
 717: #続：「軽巡」級の改修工事を実施せよ！
   type: 102
   "remodel_ship":
     materialShipType: [5, 6] # 重巡級
     materialShipMinCount: 3
     required: 2
+    init: 0
+  "material_stock@弾薬":
+    useitemId: 32
+    required: 900
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 900
     init: 0

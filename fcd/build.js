@@ -164,6 +164,11 @@ const validateQuestGoal = (data) => {
       } else {
         assert(subgoal.slotitemLevel === undefined, `${label}: slotitemLevel needs equip_stock`)
       }
+      if (event.split('@')[0] === 'material_stock') {
+        assert(Number.isInteger(subgoal.useitemId), `${label}: useitemId must be an item id`)
+      } else {
+        assert(subgoal.useitemId === undefined, `${label}: useitemId needs material_stock`)
+      }
       if (subgoal.slotitemLevel !== undefined) {
         const level = subgoal.slotitemLevel
         assert(

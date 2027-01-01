@@ -108,7 +108,6 @@
     init: 0
 653: #工廠稼働！次期作戦準備！
   type: 4
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "destory_item@14cm単装砲":
     description: "廃棄 - 14cm単装砲"
@@ -125,12 +124,20 @@
     slotitemId: [19]
     required: 3
     init: 0
+  "material_stock@家具コイン":
+    useitemId: 44
+    required: 6000
+    init: 0
 663: #新型艤装の継続研究 (大口径主砲を10個廃棄)
   type: 4
   "destory_item":
     description: "廃棄"
     slotitemType2: [3] # 3=大口径主砲
     required: 10
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 18000
     init: 0
 
 675: #運用装備の統合整備
@@ -146,6 +153,10 @@
     slotitemType2: [21] # 21=対空機銃
     required: 4
     init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 800
+    init: 0
 
 678: #主力艦上戦闘機の更新
   type: 4
@@ -160,7 +171,7 @@
     slotitemId: [20]
     required: 5
     init: 0
-  # 廃棄にも秘書艦の装備条件がかかるかは未確認のため、廃棄は無条件で数える。ボーキサイトの準備は追跡不可
+  # 廃棄にも秘書艦の装備条件がかかるかは未確認のため、廃棄は無条件で数える
   "fleet_ready":
     fleetId: [1]
     flagshipEquip: [
@@ -168,6 +179,10 @@
       { slot: 2, id: [21] } #零式艦戦52型
     ]
     required: 1
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 4000
     init: 0
 680: #対空兵装の整備拡充
   type: 4
@@ -181,6 +196,10 @@
     description: "廃棄 - 電探"
     slotitemType2: [12, 13] # 12=小型電探 13=大型電探
     required: 4
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1500
     init: 0
 
 688: #航空戦力の強化
@@ -205,6 +224,14 @@
     description: "廃棄 - 水上偵察機"
     slotitemType2: [10] # 10=水上偵察機
     required: 3
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1800
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 1
     init: 0
 
 822: #沖ノ島海域迎撃戦
@@ -480,7 +507,6 @@
     init: 0
 637: #「熟練搭乗員」養成 (Fq1)
   type: 4
-  # 資源・資材などの準備は追跡不可
   "fleet_ready":
     fleetId: [1]
     flagshipId: [89] #鳳翔
@@ -489,9 +515,12 @@
     ]
     required: 1
     init: 0
+  "material_stock@勲章":
+    useitemId: 57
+    required: 2
+    init: 0
 686: #戦時改修A型高角砲の量産 (Fq7)
   type: 4
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "fleet_ready":
     fleetId: [1]
@@ -517,5 +546,17 @@
       { slot: 1, id: [294], level: 10 } #12.7cm連装砲A型改二
     ]
     slotitemId: [121]
+    required: 1
+    init: 0
+  "material_stock@鋼材":
+    useitemId: 33
+    required: 900
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 30
+    init: 0
+  "material_stock@新型砲熕兵装資材":
+    useitemId: 75
     required: 1
     init: 0

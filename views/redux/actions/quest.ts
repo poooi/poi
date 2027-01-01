@@ -70,6 +70,8 @@ export interface QuestOptions {
   slotitemId?: number
   materialShipTypes?: number[]
   times?: number
+  /** 1 on the event that counts scrapped pieces of any kind */
+  pieces?: number
   shipType?: number
 }
 
@@ -89,6 +91,11 @@ export const createInfoQuestsApplyProgressAction = createAction<{
  */
 export const createInfoQuestsStateProgressAction = createAction<{
   updates: Array<{ id: string; key: string; count: number }>
+  /**
+   * Set when a questlist response has just arrived: its progress flags are current, and could
+   * not be applied to a quest whose materials were not counted yet.
+   */
+  applyFlags?: boolean
 }>('@@info.quests@StateProgress')
 
 /**

@@ -7,7 +7,7 @@ import type { QuestOptions, QuestEvent } from '../../actions'
 import type { ActiveQuest, GoalKey, QuestGoal, QuestRecord, SubgoalRecord } from './types'
 
 import { satisfyGoal, satisfyShip } from './goal-matching'
-import { isStateGoalKey } from './state-goals'
+import { isMaterialGoalKey, isStateGoalKey } from './state-goals'
 import {
   isDifferentDay,
   isDifferentMonth,
@@ -197,6 +197,7 @@ export function updateQuestRecordFactory(
           if (validCount < (subgoal.materialShipMinCount ?? 3)) return
         }
         if (!satisfyGoal('times', subgoal, options)) return
+        if (!satisfyGoal('pieces', subgoal, options)) return
         if (!satisfyGoal('mapcell', subgoal, options)) return
         const shipOptions = {
           shipname: options?.shipname || [],
@@ -263,8 +264,12 @@ export function updateRecordProgress(record: QuestRecord, bodyQuest: APIList): Q
   // Only update if this quest has only 1 subgoal: the flag covers the whole quest, so it says
   // nothing about one subgoal of several. One that follows the state of the fleets is left
   // alone too: it is already exact, and a flag of 0 would force it back to 0.
+  // Materials already in stock do not count towards the flag (674 reads 0 with the steel
+  // held and nothing scrapped), so the flag is then about the other subgoal alone.
   const subgoalEntries = Object.entries(record).filter(
-    (entry): entry is [string, SubgoalRecord] => typeof entry[1] === 'object',
+    (entry): entry is [string, SubgoalRecord] =>
+      typeof entry[1] === 'object' &&
+      !(isMaterialGoalKey(entry[0]) && entry[1].count >= entry[1].required),
   )
   if (subgoalEntries.length === 1 && !isStateGoalKey(subgoalEntries[0][0])) {
     const [subgoalKey, subgoal] = subgoalEntries[0]

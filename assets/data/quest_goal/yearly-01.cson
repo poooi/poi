@@ -48,9 +48,16 @@
     slotitemType2: [8] # 8=艦上攻撃機
     required: 4
     init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 1600
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 20
+    init: 0
 1123: #改良三座水上偵察機の増備 (Fy10)
   type: 101
-  # 資源・資材などの準備は追跡不可
   fuzzy: true
   "fleet_ready":
     fleetId: [1]
@@ -67,5 +74,21 @@
       { slot: 1, id: [25], level: 10 } #零式水上偵察機
     ]
     slotitemId: [82]
+    required: 2
+    init: 0
+  "material_stock@ボーキサイト":
+    useitemId: 34
+    required: 950
+    init: 0
+  "material_stock@開発資材":
+    useitemId: 3
+    required: 35
+    init: 0
+  "material_stock@熟練搭乗員":
+    useitemId: 70
+    required: 2
+    init: 0
+  "material_stock@新型航空兵装資材":
+    useitemId: 77
     required: 2
     init: 0

@@ -1,7 +1,7 @@
 import type { RootState } from 'views/redux/reducer-factory'
 
 import { Tag, Intent, ResizeSensor, Tooltip } from '@blueprintjs/core'
-import { map, range, forEach, values, sortBy } from 'lodash'
+import { map, range, values, sortBy } from 'lodash'
 import React, { useCallback, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -16,6 +16,7 @@ import {
   fleetSubgoals,
   hasShipConstraints,
   satisfyShip,
+  sumQuestProgress,
   type QuestRecord,
   type SubgoalRecord,
 } from 'views/redux/info/quests'
@@ -32,6 +33,7 @@ import {
 import { escapeI18nKey } from 'views/utils/tools'
 
 import { QuestDetailDialog } from './quest-detail/quest-detail-dialog'
+import { formatCount } from './quest-detail/requirements'
 import { CardWrapper as CardWrapperL } from './styled-components'
 
 const defaultLayout = config.getDefault('poi.mainpanel.layout')
@@ -41,19 +43,6 @@ const getPanelDimension = (width: number): number => {
   if (width > 525) return 3
   if (width > 350) return 2
   return 1
-}
-
-function sumSubgoals(record?: QuestRecord): [number, number] {
-  if (!record) return [0, 0]
-  let count = 0
-  let required = 0
-  forEach(record, (subgoal) => {
-    if (subgoal && typeof subgoal === 'object') {
-      count += subgoal.count
-      required += subgoal.required
-    }
-  })
-  return [count, required]
 }
 
 function getCategory(api_category: number): string {
@@ -132,7 +121,7 @@ function getToolTip(record: QuestRecord): string[] {
     .filter((g): g is SubgoalRecord => g != null && typeof g === 'object')
     .map(
       (g) =>
-        `${i18next.t(`data:${escapeI18nKey(g.description ?? '')}`)} - ${g.count} / ${g.required}`,
+        `${i18next.t(`data:${escapeI18nKey(g.description ?? '')}`)} - ${formatCount(g.count)} / ${formatCount(g.required)}`,
     )
 }
 
@@ -379,7 +368,7 @@ const TaskRow = ({ idx, quest, colwidth }: { idx: number; quest: Quest; colwidth
     : quest
       ? (quest.api_detail?.replace(/<br\s*\/?>/gi, '') ?? '')
       : '...'
-  const [count, required] = sumSubgoals(record)
+  const [count, required] = sumQuestProgress(record)
   const progressIntent = record ? getIntentByPercent(count / required) : getIntentByProgress(quest)
   const progressLabel = record ? `${count} / ${required}` : progressLabelText(quest)
   const progressOverlay = record ? getToolTip(record) : []

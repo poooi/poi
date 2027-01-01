@@ -6,8 +6,8 @@ import type { QuestGoal, QuestGoalSubgoal } from '..'
 
 import { satisfyShip } from '../goal-matching'
 import { legacyQuestGoals } from '../legacy'
-import { newQuestRecord, updateRecordProgress } from '../records'
-import { fleetSubgoals } from '../state-goals'
+import { newQuestRecord, updateQuestRecordFactory, updateRecordProgress } from '../records'
+import { fleetSubgoals, sumQuestProgress } from '../state-goals'
 
 const questDetail = (api_no: number, overrides: Partial<APIList> = {}): APIList => ({
   api_no,
@@ -117,5 +117,70 @@ describe('legacyQuestGoals with equip_stock', () => {
     const scrap: QuestGoalSubgoal = { slotitemType2: [1], required: 12 }
     const table = { 1121: { destory_item: scrap, equip_stock: stock }, 642: { equip_stock: stock } }
     expect(legacyQuestGoals(table)).toEqual({ 1121: { destory_item: scrap } })
+  })
+})
+
+describe('material_stock subgoals', () => {
+  const key = 'material_stock@鋼材'
+  const goals: Record<number, QuestGoal> = {
+    663: { destory_item: { slotitemType2: [3], required: 10 }, [key]: { required: 18000 } },
+  }
+  const record = (scrapped: number, steel: number) => ({
+    id: 663,
+    destory_item: { count: scrapped, required: 10 },
+    [key]: { count: steel, required: 18000 },
+  })
+
+  it('weighs one step in the total, however much is asked for', () => {
+    expect(sumQuestProgress(newQuestRecord(663, goals))).toEqual([0, 11])
+    expect(sumQuestProgress(record(4, 17999))).toEqual([4, 11])
+    expect(sumQuestProgress(record(10, 18000))).toEqual([11, 11])
+  })
+
+  it('leaves the flag to correct the other subgoal once the materials are held', () => {
+    const half = questDetail(663, { api_progress_flag: 1 })
+    expect(updateRecordProgress(record(0, 18000), half)).toEqual(record(5, 18000))
+    const short = record(0, 300)
+    expect(updateRecordProgress(short, half)).toBe(short)
+  })
+
+  it('does not reach builds that cannot count it', () => {
+    expect(legacyQuestGoals(goals)).toEqual({ 663: { destory_item: goals[663].destory_item } })
+  })
+})
+
+describe('goals older builds would count too easily', () => {
+  it('leaves out pieces of any kind, and new fleet conditions on a sortie or practice', () => {
+    expect(
+      legacyQuestGoals({
+        215: { sally: { fleetId: [2], required: 1 } },
+        245: { battle_boss_win_rank_s: { maparea: [23], flagshipLevel: [90, 99], required: 1 } },
+        361: { practice_win_a: { flagshipEquip: [{ slot: 1, id: [42] }], required: 4 } },
+        624: { destory_item: { pieces: [1], required: 7 } },
+      }),
+    ).toEqual({})
+  })
+
+  it('counts pieces once per scrapping, and a sortie only for the fleet it names', () => {
+    const goals: Record<number, QuestGoal> = {
+      215: { sally: { fleetId: [2], required: 1 } },
+      624: { destory_item: { pieces: [1], required: 7 } },
+    }
+    const records = Object.fromEntries(
+      [215, 624].map((id) => [id, newQuestRecord(id, goals) ?? { id }]),
+    )
+    const active = Object.fromEntries(
+      [215, 624].map((id) => [id, { detail: questDetail(id), time: 1 }]),
+    )
+    const apply = updateQuestRecordFactory(records, active, goals)
+    apply('destory_item', { slotitemType2: 1 }, 3)
+    apply('destory_item', { slotitemId: 1 }, 3)
+    apply('destory_item', { times: 1 }, 1)
+    apply('destory_item', { pieces: 1 }, 3)
+    apply('sally', { fleetId: 1 }, 1)
+    expect(records[624].destory_item?.count).toBe(3)
+    expect(records[215].sally?.count).toBe(0)
+    apply('sally', { fleetId: 2 }, 1)
+    expect(records[215].sally?.count).toBe(1)
   })
 })
