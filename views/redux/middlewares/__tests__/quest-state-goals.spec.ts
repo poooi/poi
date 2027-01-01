@@ -2,7 +2,9 @@ import type { APIList } from 'kcsapi/api_get_member/questlist/response'
 
 import { applyMiddleware, createStore, type UnknownAction } from 'redux'
 import {
+  createAPIGetMemberQuestlistResponseAction,
   createAPIReqKousyouDestroyitem2ResponseAction,
+  createInfoQuestsApplyProgressAction,
   createInfoQuestsStateProgressAction,
 } from 'views/redux/actions'
 import {
@@ -288,5 +290,66 @@ describe('material_stock goals', () => {
     expect(counts()).toEqual([6000, 40, 2, 5000])
     set({ ...initialInfo, resources: [] })
     expect(counts()).toEqual([0, 0, 1, 4999])
+  })
+
+  it('applies the flag of a questlist response once the materials are counted', () => {
+    const goal663: QuestGoal = {
+      destory_item: { slotitemType2: [3], required: 10 },
+      'material_stock@鋼材': { useitemId: 33, required: 18000 },
+    }
+    const quests: QuestsState = {
+      ...initialQuestsState(663, goal663, false),
+      records: {},
+    }
+    const initialState = {
+      const: { $ships, $equips },
+      info: { ...initialInfo, resources: [0, 0, 20000, 0, 0, 0, 0, 0], quests },
+    }
+    const store = createStore(
+      (
+        state: typeof initialState | undefined = initialState,
+        action: UnknownAction & { steel?: number },
+      ): typeof initialState => {
+        const resources =
+          action.steel === undefined ? state.info.resources : [0, 0, action.steel, 0, 0, 0, 0, 0]
+        const nextQuests = questsReducer(state.info.quests, action)
+        return { ...state, info: { ...state.info, resources, quests: nextQuests } }
+      },
+      applyMiddleware(questStateGoalsMiddleware),
+    )
+    const receive = (detail: Partial<APIList>) =>
+      store.dispatch(
+        createAPIGetMemberQuestlistResponseAction({
+          method: 'POST',
+          path: '/kcsapi/api_get_member/questlist',
+          body: {
+            api_c_list: [],
+            api_completed_kind: 0,
+            api_count: 1,
+            api_exec_count: 1,
+            api_exec_type: 0,
+            api_list: [{ ...questDetail(663), ...detail }],
+          },
+          postBody: { api_verno: '1', api_tab_id: '0' },
+          time: 0,
+        }),
+      )
+    const scrapped = () => store.getState().info.quests.records[663]?.destory_item?.count
+
+    receive({ api_progress_flag: 1 })
+    expect(scrapped()).toBe(5)
+    // once more is scrapped the flag is out of date, and must not pull the count back to 7
+    store.dispatch(
+      createInfoQuestsApplyProgressAction({
+        event: 'destory_item',
+        options: { slotitemType2: 3 },
+        delta: 4,
+      }),
+    )
+    store.dispatch({ type: 'test/steel', steel: 10 })
+    store.dispatch({ type: 'test/steel', steel: 20000 })
+    expect(scrapped()).toBe(9)
+    receive({ api_state: 3 })
+    expect(scrapped()).toBe(10)
   })
 })

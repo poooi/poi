@@ -150,6 +150,8 @@ The description is generated from `MATERIALS` in `description.ts`; a new item ne
   pieces to scrap beside it. The dialog and the tooltip still show the amounts.
 - The game's flag leaves out materials already held (674 reads 0% with the steel in stock and nothing
   scrapped), so `updateRecordProgress` still corrects a lone event subgoal while every material is met.
+  A new record has no counts yet, so the middleware applies the flag again once it has filled them in,
+  only right after a questlist response: later the flag is out of date.
 - Item counts can lag: the game sends them at login, on the item screen and after an expedition, not when
   a quest takes or gives some. The `useitems` reducer also deducts an improvement's items when its
   details are opened, whether or not it is carried out. The next full list puts both right.
@@ -382,8 +384,8 @@ were bulk-added from three sources, in this order of trust:
 Where a quest's own text disagrees with a summary, the quest text wins: B40/B68/B102/B135 name
 ships that must be _in_ the fleet, not flagship.
 
-Not tracked, by design: gauge kills such as B176. `sally` carries `fleetId`, so 215 can ask for the
-second fleet.
+Not tracked, by design: gauge kills such as B176. `sally` and the battle events carry
+`fleetId`, so 215 can ask for the second fleet and 245/246 for the first.
 Conditions poi cannot express — OR between different escort groups, speed, level, "no other
 ship types" — are tracked loosely, with a comment on the quest saying what is not checked.
 

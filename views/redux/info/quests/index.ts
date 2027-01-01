@@ -194,6 +194,12 @@ const questsSlice = createSlice({
           const entry = Object.entries(state.records[id] ?? {}).find(([k]) => k === key)?.[1]
           if (entry && typeof entry === 'object') entry.count = count
         }
+        if (!action.payload.applyFlags) return
+        for (const id of new Set(action.payload.updates.map((update) => update.id))) {
+          const record = state.records[id]
+          const quest = state.activeQuests[id]
+          if (record && quest) state.records[id] = updateRecordProgress(record, quest.detail)
+        }
       })
       .addCase(createInfoQuestsApplyProgressAction, (state, action) => {
         const { event, options, delta } = action.payload

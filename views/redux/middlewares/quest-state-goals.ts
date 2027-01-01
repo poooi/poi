@@ -4,7 +4,10 @@ import { getFleetInfo } from 'views/utils/selectors'
 
 import type { RootState } from '../reducer-factory'
 
-import { createInfoQuestsStateProgressAction } from '../actions'
+import {
+  createAPIGetMemberQuestlistResponseAction,
+  createInfoQuestsStateProgressAction,
+} from '../actions'
 import { getMaterialCount, getSpareEquips, outdatedStateGoals } from '../info/quests/state-goals'
 
 /**
@@ -51,6 +54,9 @@ export const questStateGoalsMiddleware: Middleware<unknown, RootState> =
       () => getSpareEquips(state.info),
       (useitemId) => getMaterialCount(useitemId, state.info),
     )
-    if (updates.length > 0) store.dispatch(createInfoQuestsStateProgressAction({ updates }))
+    if (updates.length > 0) {
+      const applyFlags = createAPIGetMemberQuestlistResponseAction.match(action)
+      store.dispatch(createInfoQuestsStateProgressAction({ updates, applyFlags }))
+    }
     return result
   }

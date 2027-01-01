@@ -212,12 +212,14 @@
 245: #式の準備！(最終) (WB01)
   "battle_boss_win_rank_s":
     maparea: [23]
+    fleetId: [1]
     flagshipLevel: [90, 99]
     required: 1
     init: 0
 246: #二人でする初めての任務！ (WB02)
   "battle_boss_win_rank_s":
     maparea: [43]
+    fleetId: [1]
     flagshipLevel: [100]
     required: 1
     init: 0
