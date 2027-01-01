@@ -310,7 +310,7 @@ const questPluginExtensionSelector = extensionSelectorFactory('poi-plugin-quest-
   "" when the quest has ship constraints but no fleet currently qualifies,
   or null when the quest has no ship constraints (no fleet line is shown).
 
-  memoized per quest (recomputes only when the quest goal, fleets, ships or
+  memoized per quest (recomputes only when the quest goal, fleets, ships, equips or
   master data change) and returns a primitive so useSelector can bail out of
   re-rendering the row on unrelated store updates.
 */
