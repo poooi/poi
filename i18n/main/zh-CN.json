@@ -210,7 +210,7 @@
   "QuestReq_expedition": "远征",
   "QuestReq_equipment": "装备",
   "QuestReq_stock": "计入",
-  "QuestReq_stockText": "未上锁且未装备的",
+  "QuestReq_stockText": "未上锁，且未装备或部署到基地航空队的",
   "QuestReq_material": "素材",
   "QuestReq_andLater": "{{name}}及以后",
   "QuestReq_class": "{{name}}型",
