@@ -169,3 +169,71 @@ describe('questStateGoalsMiddleware', () => {
     expect(scrapped()).toBe(1)
   })
 })
+
+describe('equip_stock goals', () => {
+  const stockGoal: QuestGoal = {
+    'equip_stock@96': { slotitemId: [19], required: 2 },
+    'equip_stock@max': { slotitemId: [180], slotitemLevel: 10, required: 1 },
+  }
+  const piece = (api_id: number, api_slotitem_id: number, more = {}) => ({
+    [api_id]: { api_id, api_slotitem_id, api_level: 0, api_locked: 0, ...more },
+  })
+  const initialInfo = {
+    fleets: [{ api_ship: [1] }],
+    ships: { 1: { api_id: 1, api_ship_id: 34, api_lv: 1, api_slot: [-1, -1], api_slot_ex: 0 } },
+    equips: { ...piece(11, 19), ...piece(12, 19), ...piece(13, 180, { api_level: 10 }) },
+    airbase: [{ api_plane_info: [{ api_slotid: 0 }] }],
+  }
+  type Info = typeof initialInfo
+
+  function setupStock() {
+    const quests = initialQuestsState(1121, stockGoal)
+    const initialState = { const: { $ships, $equips }, info: { ...initialInfo, quests } }
+    const store = createStore(
+      (
+        state: typeof initialState | undefined = initialState,
+        action: UnknownAction & { to?: Partial<Info> },
+      ): typeof initialState => {
+        const nextQuests = questsReducer(state.info.quests, action)
+        if (!action.to && nextQuests === state.info.quests) return state
+        return { ...state, info: { ...state.info, ...action.to, quests: nextQuests } }
+      },
+      applyMiddleware(questStateGoalsMiddleware),
+    )
+    const set = (to: Partial<Info>) => store.dispatch({ type: 'test/info', to })
+    set({ fleets: [{ api_ship: [1] }] })
+    return {
+      set,
+      counts: () => {
+        const record: QuestRecord = store.getState().info.quests.records[1121]
+        return [record['equip_stock@96']?.count, record['equip_stock@max']?.count]
+      },
+    }
+  }
+
+  const ship = (slots: number[], ex = 0) => ({
+    ships: { 1: { ...initialInfo.ships[1], api_slot: slots, api_slot_ex: ex } },
+  })
+
+  it.each([
+    ['used up', { equips: { ...piece(11, 19) } }, [1, 0]],
+    ['locked', { equips: { ...initialInfo.equips, ...piece(12, 19, { api_locked: 1 }) } }, [1, 1]],
+    ['short of the improvement', { equips: { ...piece(13, 180, { api_level: 9 }) } }, [0, 0]],
+    ['equipped', ship([11, 13]), [1, 0]],
+    ['in the reinforcement expansion', ship([-1], 12), [1, 1]],
+    ['deployed to an air base', { airbase: [{ api_plane_info: [{ api_slotid: 11 }] }] }, [1, 1]],
+  ])('drops when a piece is %s, and recovers', (_, to, expected) => {
+    const { set, counts } = setupStock()
+    expect(counts()).toEqual([2, 1])
+    set(to)
+    expect(counts()).toEqual(expected)
+    set(initialInfo)
+    expect(counts()).toEqual([2, 1])
+  })
+
+  it('never counts past what is required', () => {
+    const { set, counts } = setupStock()
+    set({ equips: { ...initialInfo.equips, ...piece(14, 19), ...piece(15, 19) } })
+    expect(counts()).toEqual([2, 1])
+  })
+})

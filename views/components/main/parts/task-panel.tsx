@@ -13,9 +13,9 @@ import ScrollShadow from 'views/components/etc/scroll-shadow'
 import { config } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import {
+  fleetSubgoals,
   hasShipConstraints,
   satisfyShip,
-  type QuestGoalSubgoal,
   type QuestRecord,
   type SubgoalRecord,
 } from 'views/redux/info/quests'
@@ -327,9 +327,7 @@ const makeQualifyingFleetsSelector = (questNo: number) =>
       if (!questGoal || typeof questGoal !== 'object') return null
 
       // only cares about non-metadata stuff; metadata values (type/fuzzy/resetInterval) are primitives
-      const subgoals: QuestGoalSubgoal[] = Object.values(questGoal).filter(
-        (v): v is QuestGoalSubgoal => typeof v === 'object' && v !== null,
-      )
+      const subgoals = fleetSubgoals(questGoal)
       if (subgoals.length === 0) return null
 
       // to reduce noise, only shown when the quest actually cares about the fleet in any way

@@ -204,6 +204,8 @@
   "QuestReq_enemy": "적함",
   "QuestReq_expedition": "원정",
   "QuestReq_equipment": "장비",
+  "QuestReq_stock": "집계 대상",
+  "QuestReq_stockText": "잠금 해제·미장착 장비",
   "QuestReq_material": "재료",
   "QuestReq_andLater": "{{name}} 이후",
   "QuestReq_class": "{{name}}급",

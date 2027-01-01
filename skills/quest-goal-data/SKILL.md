@@ -18,7 +18,7 @@ description: Quest tracking — the assets/data/quest_goal/*.cson schema and the
 | Matching helpers (`satisfyGoal`, `satisfyShip`)         | `views/redux/info/quests/goal-matching.ts`                             |
 | Progress evaluation (where subgoal filters are applied) | `views/redux/info/quests/records.ts`                                   |
 | API responses -> quest events                           | `views/redux/middlewares/quests-cross-slice.ts`                        |
-| Fleet state -> `fleet_ready` counts                     | `state-goals.ts`, `views/redux/middlewares/quest-state-goals.ts`       |
+| Fleets and equipment -> state goal counts               | `state-goals.ts`, `views/redux/middlewares/quest-state-goals.ts`       |
 | Reduced payload for older builds                        | `views/redux/info/quests/legacy.ts`                                    |
 | fcd delivery -> quest goals                             | `views/redux/middlewares/quest-goals-fcd.ts`                           |
 | Tests                                                   | `views/redux/info/__tests__/quests.spec.ts`, `quest-goals-fcd.spec.ts` |
@@ -80,8 +80,8 @@ builds keep their bundled copy.
 ### Two payloads
 
 `fcd/build.js` writes the table twice. This build reads `questgoal2.json`. `questgoal.json` is what
-builds from before `fleet_ready` keep fetching, passed through `legacyQuestGoals`: they would never
-count a `fleet_ready` subgoal, leaving the quest unfinished forever, and they send no ships with a
+builds from before the state goals keep fetching, passed through `legacyQuestGoals`: they would never
+count a `fleet_ready` or `equip_stock` subgoal, leaving the quest unfinished forever, and they send no ships with a
 `destory_item`, so one naming ships would never count. Commit both. When a new filter would make
 an older build count wrongly, drop it there too.
 
@@ -109,6 +109,32 @@ scrapping only counts with the right secretary in place (KC3's memo says
 without it, and 678 and 684 are not confirmed either way, so their scrap is not gated.
 
 A switchable remodel cannot be told apart: 朝潮改二丁 also accepts 朝潮改二, 加賀改二護 also 改二.
+
+### Equipment to prepare: `equip_stock`
+
+The other state goal, for 「X」xN を準備 / 用意. It counts the pieces named in `slotitemId` up to
+`required`, and drops again when they are used:
+
+```cson
+  "equip_stock@一式陸攻 二二型甲":
+    description: "準備 - 一式陸攻 二二型甲"
+    slotitemId: [180]
+    slotitemLevel: 10 # minimum ★, only where the quest asks for one
+    required: 1
+```
+
+The game takes the pieces away on completion, so only **unlocked** ones that are **neither on a ship
+nor deployed to an air base** count (wikiwiki 工廠任務: a locked piece blocks completion; KC3's memo
+on 1113: deploying one to a base takes the completion back). `getSpareEquips` applies that. The air
+bases are only known once the game has sent `mapinfo`, so until the sortie screen is first opened a
+deployed aircraft counts as spare. Resources, items (`useitem`) and furniture coins to prepare are
+still not tracked.
+
+### A fleet that fights, then a fleet made ready
+
+318 wants three practice wins with two light cruisers, and rations on the flagship _afterwards_, which
+may be another ship. So `fleetSubgoals` leaves `fleet_ready` out of the "qualifying fleets" line where
+another subgoal puts conditions on a fleet that fights. Scrapping (`destory_item`) is not a fight.
 
 ## Descriptions are generated
 
@@ -299,9 +325,8 @@ Collect `api_no` across all `api_get_member/questlist/*.json` response-saver cap
 `redux-api-testing` skill for the capture location), then subtract the keys matching
 `/^'?(\d+)'?:/m` across `assets/data/quest_goal/*.cson`.
 
-Expect quests that only ask to _prepare_ something to show up as untracked: poi has no goal for
-owned equipment, resources or items, so 643, 645, 653 and 1105 are missing even though their scrap
-half could be counted.
+Expect one-time quests that only scrap equipment and prepare resources (664, 667, 689, 691–694, 1162)
+to show up: they could be tracked, nobody has added them.
 
 ## One-time (単発) quests
 
@@ -325,7 +350,7 @@ were bulk-added from three sources, in this order of trust:
 Where a quest's own text disagrees with a summary, the quest text wins: B40/B68/B102/B135 name
 ships that must be _in_ the fleet, not flagship.
 
-Not tracked, by design: equipment preparation (F-series `equipexchange`), sorties from a fleet other than the
+Not tracked, by design: sorties from a fleet other than the
 first (poi's `sally` event carries no fleet), gauge kills such as B176, and item consumption.
 Conditions poi cannot express — OR between different escort groups, speed, level, "no other
 ship types" — are tracked loosely, with a comment on the quest saying what is not checked.
@@ -342,7 +367,7 @@ These live in `assets/data/quest_goal/limited-time.cson`. Two rules:
    presence in a capture taken _after_ the last maintenance is the reliable positive signal.
 
 Tracked as of the 2026-12-27 update: the Xmas 2026 batch (962–965) and the year-end 2026 batch
-(361, 1024, 1121), with no end date yet.
+(361, 1024, 1121, 1146, 1147) and 1174, with no end date yet.
 Removed on 2026-12-18: 369 and 386 (鎮守府秋刀魚祭り2026), and 381 (秋月型演習任務2026).
 Wikiwiki's 2026 rows leave the `//ゲーム内ID` comment empty, so match a
 campaign's ids to its rows by title against a `questlist` capture, not by the id a past

@@ -200,6 +200,8 @@
   "QuestReq_enemy": "Enemy",
   "QuestReq_expedition": "Expedition",
   "QuestReq_equipment": "Equipment",
+  "QuestReq_stock": "Counted",
+  "QuestReq_stockText": "Unlocked and not equipped",
   "QuestReq_material": "Material ships",
   "QuestReq_andLater": "{{name}} or later",
   "QuestReq_class": "{{name}} class",

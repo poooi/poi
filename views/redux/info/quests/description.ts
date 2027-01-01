@@ -12,7 +12,8 @@ import type { QuestGoal, QuestGoalSubgoal, QuestGoalTable } from './types'
  *
  * - a `mapcell` — a cell number means nothing to a player; the file names the gauge
  *   (7-3-2) or the node (7-4-O) in words;
- * - a `mission_success` naming its expeditions, or a `destory_item` naming equipment —
+ * - a `mission_success` naming its expeditions, or a `destory_item` or `equip_stock` naming
+ *   equipment —
  *   those names need master data, which this module deliberately does without.
  *
  * The fixed event and enemy labels below (`LABELS`, `SUNK`) are existing translation

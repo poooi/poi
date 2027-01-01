@@ -156,6 +156,9 @@ const joinNames = (names: RequirementPart[]): RequirementPart[] =>
     ' / ',
   )
 
+const levelText = (level?: number): string =>
+  level ? (level >= MAX_LEVEL ? ' ★max' : ` ★+${level}`) : ''
+
 function tupleParts(
   [members, count, ignoreFlagship]: ShipTuple,
   nameOf: (member: number | string) => RequirementPart,
@@ -166,6 +169,7 @@ function tupleParts(
 }
 
 function subgoalLines(
+  key: string,
   subgoal: QuestGoalSubgoal,
   namers: Namers,
   t: RequirementContext['t'],
@@ -200,7 +204,7 @@ function subgoalLines(
   }
   subgoal.flagshipEquip?.forEach(({ slot, id, level, alv }) => {
     const conditions = [
-      level ? (level >= MAX_LEVEL ? ' ★max' : ` ★+${level}`) : '',
+      levelText(level),
       alv ? (alv >= MAX_ALV ? ' »' : ` ${t('main:QuestReq_proficiency', { level: alv })}`) : '',
     ]
     lines.push({
@@ -258,8 +262,15 @@ function subgoalLines(
   // what the event itself must involve
   if (subgoal.shipType) add('main:QuestReq_enemy', joinNames(subgoal.shipType.map(namers.shipType)))
   if (subgoal.mission) add('main:QuestReq_expedition', joinNames(subgoal.mission.map(asIs)))
-  if (subgoal.slotitemId)
-    add('main:QuestReq_equipment', joinNames(subgoal.slotitemId.map(namers.equip)))
+  if (subgoal.slotitemId) {
+    add('main:QuestReq_equipment', [
+      ...joinNames(subgoal.slotitemId.map(namers.equip)),
+      ...[levelText(subgoal.slotitemLevel)].filter(Boolean),
+    ])
+  }
+  if (key.split('@')[0] === 'equip_stock') {
+    add('main:QuestReq_stock', [t('main:QuestReq_stockText')])
+  }
   if (subgoal.slotitemType2) {
     add('main:QuestReq_equipment', joinNames(subgoal.slotitemType2.map(namers.equipType)))
   }
@@ -297,7 +308,7 @@ export function buildQuestRequirements(
     isSubgoal(entry[1]),
   )
 
-  const perSubgoal = entries.map(([key, subgoal]) => subgoalLines(subgoal, namers, ctx.t))
+  const perSubgoal = entries.map(([key, subgoal]) => subgoalLines(key, subgoal, namers, ctx.t))
   const sharedIds = perSubgoal.length
     ? perSubgoal
         .map((lines) => new Set(lines.map(lineId)))

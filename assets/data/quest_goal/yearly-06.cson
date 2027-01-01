@@ -176,9 +176,38 @@
 1103: #潜水艦強化兵装の量産
   type: 106
   "destory_item":
-    description: "廃棄 - 魚雷"
-    slotitemType2: [5] # 5=魚雷
+    description: "廃棄 - 61cm三連装(酸素)魚雷"
+    slotitemId: [125]
     required: 3
+    init: 0
+  "equip_stock@九三式水中聴音機":
+    description: "準備 - 九三式水中聴音機"
+    slotitemId: [46]
+    required: 2
+    init: 0
+  "equip_stock@13号対空電探改":
+    description: "準備 - 13号対空電探改"
+    slotitemId: [106]
+    required: 2
+    init: 0
+1104: #潜水艦電子兵装の量産
+  type: 106
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "destory_item@13号対空電探改":
+    description: "廃棄 - 13号対空電探改"
+    slotitemId: [106]
+    required: 3
+    init: 0
+  "equip_stock@九三式水中聴音機":
+    description: "準備 - 九三式水中聴音機"
+    slotitemId: [46]
+    required: 2
+    init: 0
+  "equip_stock@22号対水上電探":
+    description: "準備 - 22号対水上電探"
+    slotitemId: [28]
+    required: 2
     init: 0
 1138: #【高射装置量産】94式高射装置の追加配備
   type: 106

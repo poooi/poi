@@ -22,3 +22,13 @@
     slotitemType2: [8] # 8=艦上攻撃機
     required: 4
     init: 0
+  "equip_stock@零式艦戦21型":
+    description: "準備 - 零式艦戦21型"
+    slotitemId: [20]
+    required: 3
+    init: 0
+  "equip_stock@零式艦戦52型":
+    description: "準備 - 零式艦戦52型"
+    slotitemId: [21]
+    required: 3
+    init: 0

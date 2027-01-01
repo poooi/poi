@@ -30,6 +30,15 @@
     ]
     required: 3
     init: 0
+  # 演習の後、戦闘糧食は演習に出ていない旗艦に装備してもよい
+  "fleet_ready":
+    fleetId: [1]
+    flagshipEquip: [
+      { slot: 1, id: [145] } #戦闘糧食
+      { slot: 2, id: [145] } #戦闘糧食
+    ]
+    required: 1
+    init: 0
 424:
   type: 3
   "mission_success":
@@ -158,4 +167,23 @@
     ]
     slotitemId: [21]
     required: 2
+    init: 0
+645: #「洋上補給」物資の調達
+  type: 3
+  # 資源・資材などの準備は追跡不可
+  fuzzy: true
+  "destory_item@三式弾":
+    description: "廃棄 - 三式弾"
+    slotitemId: [35]
+    required: 1
+    init: 0
+  "equip_stock@ドラム缶(輸送用)":
+    description: "準備 - ドラム缶(輸送用)"
+    slotitemId: [75]
+    required: 2
+    init: 0
+  "equip_stock@九一式徹甲弾":
+    description: "準備 - 九一式徹甲弾"
+    slotitemId: [36]
+    required: 1
     init: 0
