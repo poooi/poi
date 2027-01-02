@@ -4,6 +4,8 @@
  */
 const noop = (): undefined => undefined
 
+export const init = noop
+export const setTag = noop
 export const withScope = (callback: (scope: Record<string, unknown>) => void): void => {
   callback({ setExtra: noop, setTag: noop })
 }

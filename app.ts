@@ -10,7 +10,7 @@ import type * as analyticsType from './lib/analytics'
 import type configType from './lib/config'
 import type * as kcsResourceType from './lib/kcs-resource'
 import type * as mcpServiceType from './lib/mcp-service'
-import type * as sentryType from './lib/sentry'
+import type * as sentryType from './lib/sentry-main'
 import type shortcutType from './lib/shortcut'
 import type * as touchbarType from './lib/touchbar'
 import type * as trayType from './lib/tray'
@@ -21,7 +21,7 @@ import type * as windowPinType from './lib/window-pin'
 import { createCACertVerifier } from './lib/ca-cert'
 import dbg from './lib/debug'
 import { runMainService, scheduleDeferredMainServices } from './lib/deferred-main-services'
-import { APPDATA_PATH, ROOT } from './lib/env'
+import { APPDATA_PATH, POI_VERSION, ROOT } from './lib/env'
 import { setAllowedPath } from './lib/module-path'
 import { warn, error } from './lib/utils'
 import { normalizeWindowPosition } from './lib/window-bounds'
@@ -165,10 +165,11 @@ function initializePrimaryInstance() {
     global.SERVER_HOSTNAME = 'api.poi.moe'
     process.env.NODE_ENV = 'production'
     if (config.get('poi.misc.exceptionReporting')) {
-      const { init }: typeof sentryType = require('./lib/sentry')
+      const { init }: typeof sentryType = require('./lib/sentry-main')
       init({
         build: global.LATEST_COMMIT,
         paths: [ROOT, APPDATA_PATH],
+        version: POI_VERSION,
       })
     }
   }

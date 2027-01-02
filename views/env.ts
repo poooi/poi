@@ -15,7 +15,7 @@ import fs from 'fs-extra'
 import lodash from 'lodash'
 import { join } from 'path'
 
-import type * as sentryType from '../lib/sentry'
+import type * as sentryType from '../lib/sentry-renderer'
 
 import { setAllowedPath } from '../lib/module-path'
 import { config } from './env-parts/config'
@@ -26,6 +26,7 @@ import {
   MODULE_PATH,
   PLUGIN_EXTRA_PATH,
   PLUGIN_PATH,
+  POI_VERSION,
   ROOT,
 } from './env-parts/const'
 import { remoteSnapshot } from './env-parts/remote-snapshot'
@@ -83,10 +84,11 @@ require('./env-parts/config')
 
 if (process.env.NODE_ENV === 'production' && config.get?.('poi.misc.exceptionReporting')) {
   // Keep the Sentry renderer SDK out of startups where reporting is disabled.
-  const { init }: typeof sentryType = require('../lib/sentry')
+  const { init }: typeof sentryType = require('../lib/sentry-renderer')
   init({
     build: LATEST_COMMIT,
     paths: [ROOT, APPDATA_PATH],
+    version: POI_VERSION,
   })
 }
 
