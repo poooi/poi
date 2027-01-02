@@ -4,9 +4,16 @@
  */
 const noop = (): undefined => undefined
 
-export const withScope = (callback: (scope: Record<string, unknown>) => void): void => {
-  callback({ setExtra: noop, setTag: noop })
+export const init = noop
+export const configureScope = (callback: (scope: Record<string, unknown>) => void): void => {
+  callback({ setExtra: noop, setTag: noop, setContext: noop })
 }
+export const withScope = (callback: (scope: Record<string, unknown>) => void): void => {
+  callback({ setExtra: noop, setTag: noop, setContext: noop })
+}
+export const setTag = noop
+export const setContext = noop
+export const addBreadcrumb = noop
 
 export const captureException = (): string => 'storybook-event'
 export const captureMessage = (): string => 'storybook-event'

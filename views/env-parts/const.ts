@@ -1,5 +1,6 @@
 import type { Tray } from 'electron/main'
 import type { Constant } from 'lib/constant'
+import type { EarlyErrorEntry } from 'lib/sentry'
 import type lodash from 'lodash'
 
 import * as remote from '@electron/remote'
@@ -46,6 +47,7 @@ declare global {
     $: (selector: string) => Element | null
     /** @deprecated Use `document.querySelectorAll` instead */
     $$: (selector: string) => NodeListOf<Element>
+    __poiEarlyErrors?: EarlyErrorEntry[]
   }
 }
 export const ROOT = join(__dirname, '..', '..')

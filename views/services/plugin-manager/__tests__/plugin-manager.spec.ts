@@ -65,6 +65,13 @@ vi.doMock('views/env-parts/i18next', () => ({
   default: { t: (key: string) => key },
 }))
 
+const mockSyncPluginsContext = vi.fn()
+const mockRecordPluginBreadcrumb = vi.fn()
+vi.doMock('lib/sentry', () => ({
+  syncPluginsContext: mockSyncPluginsContext,
+  recordPluginBreadcrumb: mockRecordPluginBreadcrumb,
+}))
+
 Object.assign(globalThis, {
   window: { isSafeMode: false, toast: vi.fn() },
 })
@@ -154,6 +161,8 @@ beforeEach(async () => {
   mockedEnable.mockReset()
   mockedNotify.mockReset()
   mockedFetch.mockClear()
+  mockSyncPluginsContext.mockClear()
+  mockRecordPluginBreadcrumb.mockClear()
   mockedUnload.mockImplementation(async (plugin) => plugin)
   mockedEnable.mockImplementation(async (plugin) => plugin)
   mockedRead.mockImplementation(async (pluginPath: string) => {
@@ -474,5 +483,58 @@ describe('PluginManager plugin state', () => {
 
     expect(seen).toContain('uninstalling')
     expect(getStoredPlugin('poi-plugin-a')).toBeUndefined()
+  })
+
+  it('syncs Sentry plugin context and records breadcrumbs across lifecycle transitions', async () => {
+    await createInstalledDirectory('poi-plugin-a')
+    const loadedPlugin = makePlugin('poi-plugin-a', { version: '1.2.3', state: 'loaded' })
+    mockedRead.mockResolvedValue(loadedPlugin)
+
+    const manager = new PluginManager()
+    await manager.readPlugins()
+
+    expect(mockSyncPluginsContext).toHaveBeenCalledWith([loadedPlugin])
+    expect(mockRecordPluginBreadcrumb).toHaveBeenCalledWith('load', loadedPlugin)
+
+    mockSyncPluginsContext.mockClear()
+    mockRecordPluginBreadcrumb.mockClear()
+
+    await manager.disablePlugin(loadedPlugin)
+    expect(mockSyncPluginsContext).toHaveBeenCalled()
+    expect(mockRecordPluginBreadcrumb).toHaveBeenCalledWith(
+      'disable',
+      expect.objectContaining({ id: 'poi-plugin-a', enabled: false }),
+    )
+
+    mockSyncPluginsContext.mockClear()
+    mockRecordPluginBreadcrumb.mockClear()
+
+    await manager.enablePlugin({ ...loadedPlugin, enabled: false })
+    expect(mockSyncPluginsContext).toHaveBeenCalled()
+    expect(mockRecordPluginBreadcrumb).toHaveBeenCalledWith(
+      'enable',
+      expect.objectContaining({ id: 'poi-plugin-a', enabled: true }),
+    )
+
+    mockSyncPluginsContext.mockClear()
+    mockRecordPluginBreadcrumb.mockClear()
+
+    mockedStage.mockImplementation(async () => createStaged('poi-plugin-b', '2.0.0'))
+    const installedPlugin = makePlugin('poi-plugin-b', { version: '2.0.0', state: 'loaded' })
+    mockedRead.mockResolvedValue(installedPlugin)
+    await manager.installPlugin('poi-plugin-b')
+
+    expect(mockSyncPluginsContext).toHaveBeenCalled()
+    expect(mockRecordPluginBreadcrumb).toHaveBeenCalledWith('install', installedPlugin)
+
+    mockSyncPluginsContext.mockClear()
+    mockRecordPluginBreadcrumb.mockClear()
+
+    await manager.uninstallPlugin(installedPlugin)
+    expect(mockSyncPluginsContext).toHaveBeenCalled()
+    expect(mockRecordPluginBreadcrumb).toHaveBeenCalledWith(
+      'uninstall',
+      expect.objectContaining({ id: 'poi-plugin-b', version: '2.0.0' }),
+    )
   })
 })

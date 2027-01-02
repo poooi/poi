@@ -19,16 +19,45 @@ import type * as sentryType from '../lib/sentry'
 
 import { setAllowedPath } from '../lib/module-path'
 import { config } from './env-parts/config'
+import { subscribeConfigSet } from './env-parts/config-events'
 import {
   APPDATA_PATH,
+  isDevVersion,
   isMain,
+  isSafeMode,
   LATEST_COMMIT,
   MODULE_PATH,
   PLUGIN_EXTRA_PATH,
   PLUGIN_PATH,
   ROOT,
 } from './env-parts/const'
+import { dbg } from './env-parts/dbg'
 import { remoteSnapshot } from './env-parts/remote-snapshot'
+
+if (
+  process.env.NODE_ENV === 'production' &&
+  !dbg?.isEnabled?.() &&
+  config.get?.('poi.misc.exceptionReporting', true)
+) {
+  // Keep the Sentry renderer SDK out of startups where reporting is disabled.
+  const { init, flushEarlyErrors, updateProxyMode }: typeof sentryType = require('../lib/sentry')
+  init({
+    build: LATEST_COMMIT,
+    paths: [ROOT, APPDATA_PATH],
+    config,
+    safeMode: Boolean(isSafeMode),
+    isDevVersion: Boolean(isDevVersion),
+  })
+  subscribeConfigSet((configPath, value) => {
+    if (configPath === 'proxy.use') {
+      updateProxyMode(value)
+    }
+  })
+  flushEarlyErrors(window, config)
+} else if (typeof window !== 'undefined' && window.__poiEarlyErrors) {
+  window.__poiEarlyErrors.length = 0
+  window.__poiEarlyErrors = undefined
+}
 
 // Add ROOT to `require` search path
 setAllowedPath(MODULE_PATH, ROOT)
@@ -80,15 +109,6 @@ Object.remoteClone = remoteSnapshot
 
 // Node modules
 require('./env-parts/config')
-
-if (process.env.NODE_ENV === 'production' && config.get?.('poi.misc.exceptionReporting')) {
-  // Keep the Sentry renderer SDK out of startups where reporting is disabled.
-  const { init }: typeof sentryType = require('../lib/sentry')
-  init({
-    build: LATEST_COMMIT,
-    paths: [ROOT, APPDATA_PATH],
-  })
-}
 
 // Fix Blueprint components mounted in a non-laid-out subtree (also covers plugins)
 require('./polyfills/blueprint-measurement')

@@ -4,6 +4,7 @@ import { existsSync } from 'fs'
 import { ensureDir, move } from 'fs-extra'
 import { rmdir } from 'fs/promises'
 import { glob } from 'glob'
+import { recordPluginBreadcrumb, syncPluginsContext } from 'lib/sentry'
 import { map } from 'lodash'
 import fetch from 'node-fetch'
 import { basename, dirname, join } from 'path'
@@ -123,12 +124,22 @@ class PluginManager extends EventEmitter {
     )
   }
 
+  private syncSentryPlugins(plugins: Plugin[] = getPlugins()): void {
+    syncPluginsContext(plugins)
+  }
+
   async readPlugins(): Promise<Plugin[]> {
     const plugins = await this.readPluginDirectories(PLUGIN_PATH)
     const extraPlugins = await this.readPluginDirectories(PLUGIN_EXTRA_PATH, true)
     const mergedPlugins = await this.enablePlugins(this.mergePlugins(plugins, extraPlugins))
     notifyFailed(mergedPlugins)
     dispatch(createPluginInitializeAction(mergedPlugins))
+    this.syncSentryPlugins(mergedPlugins)
+    for (const plugin of mergedPlugins) {
+      if (plugin.state === 'loaded' || plugin.state === 'broken') {
+        recordPluginBreadcrumb('load', plugin)
+      }
+    }
     return mergedPlugins
   }
 
@@ -349,7 +360,10 @@ class PluginManager extends EventEmitter {
   ): Promise<void> {
     const targetPath = isExtra ? getPluginExtraPath(packageName) : getPluginPath(packageName)
     if (!existsSync(targetPath)) {
-      if (previous) dispatch(createPluginRemoveAction(previous))
+      if (previous) {
+        dispatch(createPluginRemoveAction(previous))
+        this.syncSentryPlugins()
+      }
       return
     }
 
@@ -368,6 +382,7 @@ class PluginManager extends EventEmitter {
         ...(loadError ? { loadError } : {}),
       }),
     )
+    this.syncSentryPlugins()
   }
 
   private async removeEmptyScopeDirectory(targetPath: string): Promise<void> {
@@ -432,6 +447,8 @@ class PluginManager extends EventEmitter {
         }
         // A freshly read plugin carries no operation, which ends `updating`.
         dispatch(createPluginAddAction(plugin))
+        this.syncSentryPlugins()
+        recordPluginBreadcrumb('install', plugin)
       } catch (error) {
         const loadError = error instanceof Error ? error.message : String(error)
         await this.syncAfterFailure(packageName, undefined, false, loadError)
@@ -469,6 +486,8 @@ class PluginManager extends EventEmitter {
     }
 
     dispatch(createPluginRemoveAction(currentPlugin))
+    this.syncSentryPlugins()
+    recordPluginBreadcrumb('uninstall', currentPlugin)
     await this.removeEmptyScopeDirectory(targetPath)
   }
 
@@ -520,6 +539,7 @@ class PluginManager extends EventEmitter {
     for (const plugin of plugins) {
       dispatch(createPluginRemoveAction(plugin))
     }
+    this.syncSentryPlugins()
     if (!repair) return { succeeded: [], failed: [] }
 
     const result: PluginRepairResult = { succeeded: [], failed: [] }
@@ -550,12 +570,16 @@ class PluginManager extends EventEmitter {
     }
     config.set(`plugin.${plugin.id}.enable`, true)
     dispatch(createPluginAddAction(plugin))
+    this.syncSentryPlugins()
+    recordPluginBreadcrumb('enable', plugin)
   }
 
   async disablePlugin(plugin: Plugin): Promise<void> {
     config.set(`plugin.${plugin.id}.enable`, false)
     plugin = await disablePlugin(plugin)
     dispatch(createPluginAddAction(plugin))
+    this.syncSentryPlugins()
+    recordPluginBreadcrumb('disable', plugin)
   }
 
   async removePlugin(plugin: Plugin): Promise<void> {
@@ -565,6 +589,7 @@ class PluginManager extends EventEmitter {
       console.error(error instanceof Error ? error.stack : error)
     }
     dispatch(createPluginRemoveAction(plugin))
+    this.syncSentryPlugins()
   }
 
   async reloadPlugin(plugin: Plugin): Promise<void> {
