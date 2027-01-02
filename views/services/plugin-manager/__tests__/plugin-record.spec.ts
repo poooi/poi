@@ -189,9 +189,17 @@ describe('plugin state', () => {
     expect(status({ enabled: false })).toBe(DISABLED)
     expect(status({ state: 'unloaded' })).toBe(DISABLED)
     expect(status({ version: '1.0.0' })).toBe(NEEDUPDATE)
-    expect(status({ version: '1.0.0', state: 'unloaded' })).toBe(DISABLED)
+    expect(status({ version: '1.0.0', state: 'unloaded' })).toBe(NEEDUPDATE)
+    expect(status({ version: '1.0.0', state: 'unloaded', enabled: false })).toBe(NEEDUPDATE)
+    expect(status({ version: 'not-semver' })).toBe(VALID)
     expect(status({ state: 'broken' })).toBe(BROKEN)
     expect(status({ state: 'incompatible' })).toBe(BROKEN)
+  })
+
+  it('has no minimum version for a plugin poi does not bundle', () => {
+    expect(getStatusOfPlugin(createPlugin('poi-plugin-a', { version: '0.0.0-beta.1' }), {})).toBe(
+      VALID,
+    )
   })
 
   it('ends an operation and records an available update', () => {

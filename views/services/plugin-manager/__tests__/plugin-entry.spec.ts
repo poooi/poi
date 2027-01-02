@@ -18,6 +18,9 @@ vi.mock('views/env', () => ({
 }))
 vi.mock('views/env-parts/i18next', () => ({ default: { t: (key: string) => key } }))
 vi.mock('../read-plugin', () => ({ readPlugin: vi.fn() }))
+vi.mock('../bundled-plugins', () => ({
+  BUNDLED_PLUGINS: { 'poi-plugin-minimum-test': { version: 'v2.0.0' } },
+}))
 
 // lifecycle.ts loads the app menu with a lazy require(), which vi.mock does not
 // intercept, so answer that one request at the CommonJS loader.
@@ -29,6 +32,10 @@ Reflect.set(Module, '_load', function (this: unknown, request: string, ...rest: 
 })
 
 const { enablePlugin, unloadPlugin } = await import('../lifecycle')
+const { BUNDLED_PLUGINS } = await import('../bundled-plugins')
+const { readPlugin } = await import('../read-plugin')
+const { getPluginRuntime } = await import('../runtime')
+const { getStatusOfPlugin, NEEDUPDATE, VALID } = await import('../status')
 
 afterAll(() => {
   Reflect.set(Module, '_load', originalLoad)
@@ -117,6 +124,54 @@ describe('plugin entry resolution', () => {
     writePackage(pluginPath, './lib')
     const plugin = await enablePlugin(makePlugin(pluginPath), false)
     expect(plugin.windowMode).toBe('lib')
+    await unloadPlugin(plugin)
+  })
+})
+
+describe('minimum plugin version', () => {
+  const writePlugin = (directory: string, version: string): Plugin => {
+    const pluginPath = join(testRoot, directory)
+    mkdirSync(pluginPath)
+    writeFileSync(join(pluginPath, 'index.js'), 'exports.windowMode = "ran"\n')
+    writePackage(pluginPath)
+    return { ...makePlugin(pluginPath), packageName: 'poi-plugin-minimum-test', version }
+  }
+
+  it('does not run a plugin below the minimum, and reports it as needing an update', async () => {
+    const plugin = await enablePlugin(writePlugin('below-minimum', '1.9.9'), false)
+
+    expect(plugin.windowMode).toBeUndefined()
+    expect(plugin).toMatchObject({ state: 'unloaded', enabled: false })
+    expect(getPluginRuntime('poi-plugin-minimum-test')).toBeUndefined()
+    expect(getStatusOfPlugin(plugin, BUNDLED_PLUGINS)).toBe(NEEDUPDATE)
+  })
+
+  it('runs a plugin at the minimum', async () => {
+    const plugin = await enablePlugin(writePlugin('at-minimum', '2.0.0'), false)
+
+    expect(plugin).toMatchObject({ state: 'loaded', enabled: true, windowMode: 'ran' })
+    expect(getStatusOfPlugin(plugin, BUNDLED_PLUGINS)).toBe(VALID)
+    await unloadPlugin(plugin)
+  })
+
+  it('does not run an older version put on disk since the record was made', async () => {
+    const record = writePlugin('downgraded', '2.0.0')
+    vi.mocked(readPlugin).mockResolvedValueOnce({ ...record, version: '1.9.9' })
+
+    const plugin = await enablePlugin(record)
+
+    expect(plugin.windowMode).toBeUndefined()
+    expect(plugin).toMatchObject({ state: 'unloaded', enabled: false, version: '1.9.9' })
+    expect(getPluginRuntime('poi-plugin-minimum-test')).toBeUndefined()
+  })
+
+  it('runs a newer version put on disk since the record was made', async () => {
+    const record = writePlugin('upgraded', '1.9.9')
+    vi.mocked(readPlugin).mockResolvedValueOnce({ ...record, version: '2.0.0' })
+
+    const plugin = await enablePlugin(record)
+
+    expect(plugin).toMatchObject({ state: 'loaded', version: '2.0.0', windowMode: 'ran' })
     await unloadPlugin(plugin)
   })
 })

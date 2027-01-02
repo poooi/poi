@@ -13,6 +13,7 @@ import { normalizeURL } from 'views/utils/tools'
 
 import type { Plugin } from './types'
 
+import { BUNDLED_PLUGINS } from './bundled-plugins'
 import { createPluginContext, runPluginHook } from './context'
 import { readPlugin } from './read-plugin'
 import {
@@ -24,7 +25,7 @@ import {
   type PluginExports,
   type PluginRuntime,
 } from './runtime'
-import { stateAfterUnload } from './status'
+import { isBelowMinimumVersion, stateAfterUnload } from './status'
 import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
@@ -72,6 +73,17 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
   let pluginMain: Partial<Plugin>
   let moduleExports: PluginExports | undefined
   try {
+    // Read before importing: the files may have changed since the record was made, and the
+    // minimum applies to the version that would run.
+    const rereadData: Partial<Plugin> = reread
+      ? await readPlugin(plugin.pluginPath, plugin.isExtra)
+      : {}
+    const current: Plugin = { ...plugin, ...rereadData }
+    if (isBelowMinimumVersion(current, BUNDLED_PLUGINS)) {
+      await disposePluginRuntime(plugin.packageName)
+      // Only the record is turned off. The saved setting stays, so updating starts the plugin again.
+      return { ...current, enabled: false, state: 'unloaded' }
+    }
     // Resolve and load external plugin entries only after the source hook is
     // registered: a legacy plugin may use .es as its main or import one.
     ensureBabelHook()
@@ -94,9 +106,6 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
       // fallback
       imported = await Promise.resolve(require(resolved))
     }
-    const rereadData: Partial<Plugin> = reread
-      ? await readPlugin(plugin.pluginPath, plugin.isExtra)
-      : {}
     // Data exports (windowMode, switchPluginPath, ...) go on the Redux record;
     // components, the reducer and hooks stay in the runtime registry.
     const { data, exports } = splitPluginModule(imported)

@@ -32,7 +32,8 @@ export interface NpmConfig {
  * Whether a plugin's code is loaded. Exactly one holds at a time.
  *
  * - `not-installed`: a bundled plugin offered for installation (settings only).
- * - `unloaded`: installed, not running (disabled, safe mode, or unloaded).
+ * - `unloaded`: installed, not running (disabled, safe mode, below the minimum version, or
+ *   unloaded).
  * - `loaded`: its module was imported and set up.
  * - `broken`: loading failed, or a failed replace left it unusable; see `loadError`.
  * - `incompatible`: this version needs a newer poi, so it is never loaded

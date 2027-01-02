@@ -11,11 +11,17 @@ export type PluginStatus = typeof VALID | typeof DISABLED | typeof NEEDUPDATE | 
 
 type BundledPluginVersions = Readonly<Record<string, { version: string } | undefined>>
 
-export function getMinimumPluginVersion(
+/**
+ * Whether poi bundles a minimum version for this plugin and it is older than that. Such a plugin
+ * is never loaded. A version semver cannot read has nothing to compare, so it is let through.
+ */
+export function isBelowMinimumVersion(
+  plugin: Pick<Plugin, 'packageName' | 'version'>,
   bundledPlugins: BundledPluginVersions,
-  packageName: string,
-): string {
-  return bundledPlugins[packageName]?.version ?? 'v0.0.0'
+): boolean {
+  const minimum = bundledPlugins[plugin.packageName]?.version
+  if (!minimum || !semver.valid(plugin.version)) return false
+  return semver.lt(plugin.version, minimum)
 }
 
 /** A loaded plugin whose version is at least the one poi bundles metadata for. */
@@ -24,7 +30,7 @@ export function isMetRequirement(
   bundledPlugins: BundledPluginVersions,
 ): boolean {
   if (plugin.state !== 'loaded') return false
-  return semver.gte(plugin.version, getMinimumPluginVersion(bundledPlugins, plugin.packageName))
+  return !isBelowMinimumVersion(plugin, bundledPlugins)
 }
 
 export function getStatusOfPlugin(
@@ -32,9 +38,9 @@ export function getStatusOfPlugin(
   bundledPlugins: BundledPluginVersions,
 ): PluginStatus {
   if (plugin.state === 'broken' || plugin.state === 'incompatible') return BROKEN
-  if (plugin.state !== 'loaded') return DISABLED
-  if (!isMetRequirement(plugin, bundledPlugins)) return NEEDUPDATE
-  if (!plugin.enabled) return DISABLED
+  // Before the loaded check: a plugin below the minimum is never loaded.
+  if (isBelowMinimumVersion(plugin, bundledPlugins)) return NEEDUPDATE
+  if (plugin.state !== 'loaded' || !plugin.enabled) return DISABLED
   return VALID
 }
 
