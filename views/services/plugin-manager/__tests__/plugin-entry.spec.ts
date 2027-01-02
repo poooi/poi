@@ -33,6 +33,7 @@ Reflect.set(Module, '_load', function (this: unknown, request: string, ...rest: 
 
 const { enablePlugin, unloadPlugin } = await import('../lifecycle')
 const { BUNDLED_PLUGINS } = await import('../bundled-plugins')
+const { readPlugin } = await import('../read-plugin')
 const { getPluginRuntime } = await import('../runtime')
 const { getStatusOfPlugin, NEEDUPDATE, VALID } = await import('../status')
 
@@ -150,6 +151,27 @@ describe('minimum plugin version', () => {
 
     expect(plugin).toMatchObject({ state: 'loaded', enabled: true, windowMode: 'ran' })
     expect(getStatusOfPlugin(plugin, BUNDLED_PLUGINS)).toBe(VALID)
+    await unloadPlugin(plugin)
+  })
+
+  it('does not run an older version put on disk since the record was made', async () => {
+    const record = writePlugin('downgraded', '2.0.0')
+    vi.mocked(readPlugin).mockResolvedValueOnce({ ...record, version: '1.9.9' })
+
+    const plugin = await enablePlugin(record)
+
+    expect(plugin.windowMode).toBeUndefined()
+    expect(plugin).toMatchObject({ state: 'unloaded', enabled: false, version: '1.9.9' })
+    expect(getPluginRuntime('poi-plugin-minimum-test')).toBeUndefined()
+  })
+
+  it('runs a newer version put on disk since the record was made', async () => {
+    const record = writePlugin('upgraded', '1.9.9')
+    vi.mocked(readPlugin).mockResolvedValueOnce({ ...record, version: '2.0.0' })
+
+    const plugin = await enablePlugin(record)
+
+    expect(plugin).toMatchObject({ state: 'loaded', version: '2.0.0', windowMode: 'ran' })
     await unloadPlugin(plugin)
   })
 })

@@ -70,13 +70,20 @@ async function resolvePluginEntry(pluginPath: string): Promise<string> {
 
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
   if (plugin.state === 'incompatible') return plugin
-  if (isBelowMinimumVersion(plugin, BUNDLED_PLUGINS)) {
-    // Only the record is turned off. The saved setting stays, so updating starts the plugin again.
-    return { ...plugin, enabled: false }
-  }
   let pluginMain: Partial<Plugin>
   let moduleExports: PluginExports | undefined
   try {
+    // Read before importing: the files may have changed since the record was made, and the
+    // minimum applies to the version that would run.
+    const rereadData: Partial<Plugin> = reread
+      ? await readPlugin(plugin.pluginPath, plugin.isExtra)
+      : {}
+    const current: Plugin = { ...plugin, ...rereadData }
+    if (isBelowMinimumVersion(current, BUNDLED_PLUGINS)) {
+      await disposePluginRuntime(plugin.packageName)
+      // Only the record is turned off. The saved setting stays, so updating starts the plugin again.
+      return { ...current, enabled: false, state: 'unloaded' }
+    }
     // Resolve and load external plugin entries only after the source hook is
     // registered: a legacy plugin may use .es as its main or import one.
     ensureBabelHook()
@@ -99,9 +106,6 @@ export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugi
       // fallback
       imported = await Promise.resolve(require(resolved))
     }
-    const rereadData: Partial<Plugin> = reread
-      ? await readPlugin(plugin.pluginPath, plugin.isExtra)
-      : {}
     // Data exports (windowMode, switchPluginPath, ...) go on the Redux record;
     // components, the reducer and hooks stay in the runtime registry.
     const { data, exports } = splitPluginModule(imported)
