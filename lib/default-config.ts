@@ -304,6 +304,7 @@ interface Proxy {
   http: HttpProxy
   use: string
   pacAddr?: string
+  allowDirectFallback?: boolean
 }
 
 interface PackageManager {
@@ -678,6 +679,7 @@ const defaultConfig: Config = {
       password: '',
     },
     use: 'none',
+    allowDirectFallback: false,
   },
   packageManager: {
     enablePluginCheck: true,

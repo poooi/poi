@@ -44,6 +44,7 @@ const currentSession = {
   clearCache: async () => undefined,
   clearStorageData: async () => undefined,
   getCacheSize: async () => 0,
+  resolveProxy: async (_url: string) => 'DIRECT',
 }
 
 const currentWindow = {

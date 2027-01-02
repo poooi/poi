@@ -10,6 +10,7 @@ type ConfigState = { config: Record<string, unknown> }
 type Props = {
   configName: string
   defaultValue?: number
+  onDraftChange?: (valueAsNumber: number | undefined, valueAsString: string | undefined) => void
 } & Omit<React.ComponentPropsWithoutRef<typeof NumericInput>, 'value' | 'onValueChange'>
 
 const toInteger = (value: unknown): number | undefined => {
@@ -34,6 +35,7 @@ export const IntegerConfig = ({
   max,
   clampValueOnBlur,
   onBlur,
+  onDraftChange,
   ...rest
 }: Props) => {
   const storeValue = useSelector((state: ConfigState) =>
@@ -71,11 +73,13 @@ export const IntegerConfig = ({
 
       if (!Number.isFinite(valueAsNumber)) {
         setDraftValue(undefined)
+        onDraftChange?.(undefined, valueAsString)
         debouncedCommit.cancel()
         return
       }
 
       setDraftValue(valueAsNumber)
+      onDraftChange?.(valueAsNumber, valueAsString)
       if (isOutOfBounds(valueAsNumber, min, max)) {
         // Keep the draft editable, but do not publish an out-of-range value.
         debouncedCommit.cancel()
@@ -84,7 +88,7 @@ export const IntegerConfig = ({
 
       debouncedCommit(valueAsNumber)
     },
-    [debouncedCommit, min, max],
+    [debouncedCommit, min, max, onDraftChange],
   )
 
   const handleBlur = useCallback(
@@ -93,6 +97,7 @@ export const IntegerConfig = ({
 
       setDraft(undefined)
       setDraftValue(undefined)
+      onDraftChange?.(undefined, undefined)
       debouncedCommit.cancel()
 
       if (hadDraft && draftValue !== undefined) {
@@ -104,7 +109,7 @@ export const IntegerConfig = ({
 
       onBlur?.(event)
     },
-    [clampValueOnBlur, commit, debouncedCommit, draft, draftValue, min, max, onBlur],
+    [clampValueOnBlur, commit, debouncedCommit, draft, draftValue, min, max, onBlur, onDraftChange],
   )
 
   // While an out-of-range draft is being edited, omit the bounds so

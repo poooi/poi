@@ -4,10 +4,12 @@
  */
 
 import { DISPLAY_TAB_ID } from './display/schema'
+import { NETWORK_TAB_ID } from './network/schema'
 import { PLUGINS_TAB_ID } from './plugin/schema'
 
 /** Ids of the settings tabs, sourced from their schemas. */
 export const SETTINGS_TAB_DISPLAY = DISPLAY_TAB_ID
+export const SETTINGS_TAB_NETWORK = NETWORK_TAB_ID
 export const SETTINGS_TAB_PLUGINS = PLUGINS_TAB_ID
 
 /** Element id of a plugin's row on the plugins page, installed or recommended. */
