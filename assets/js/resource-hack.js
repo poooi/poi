@@ -29,12 +29,13 @@ const createResourceResolver = (remote) => {
   return (absoluteUrl = '') => {
     try {
       const { pathname } = new URL(absoluteUrl)
-      if (!isStaticResource(pathname)) {
+      const decodedPathname = decodeURIComponent(pathname)
+      if (!isStaticResource(decodedPathname)) {
         return undefined
       }
       const cached = getLookups()
       if (!cached.has(pathname)) {
-        const filePath = findHackFilePath(cacheDir, decodeURIComponent(pathname))
+        const filePath = findHackFilePath(cacheDir, decodedPathname)
         cached.set(pathname, filePath ? `poi-cache://resource${pathname}` : undefined)
       }
       return cached.get(pathname)
