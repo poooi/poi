@@ -13,6 +13,7 @@ import { normalizeURL } from 'views/utils/tools'
 
 import type { Plugin } from './types'
 
+import { BUNDLED_PLUGINS } from './bundled-plugins'
 import { createPluginContext, runPluginHook } from './context'
 import { readPlugin } from './read-plugin'
 import {
@@ -24,7 +25,7 @@ import {
   type PluginExports,
   type PluginRuntime,
 } from './runtime'
-import { stateAfterUnload } from './status'
+import { isBelowMinimumVersion, stateAfterUnload } from './status'
 import { isRecord } from './types'
 
 const windowManager: typeof WindowManager = remote.require('./lib/window')
@@ -69,6 +70,10 @@ async function resolvePluginEntry(pluginPath: string): Promise<string> {
 
 export async function enablePlugin(plugin: Plugin, reread = true): Promise<Plugin> {
   if (plugin.state === 'incompatible') return plugin
+  if (isBelowMinimumVersion(plugin, BUNDLED_PLUGINS)) {
+    // Only the record is turned off. The saved setting stays, so updating starts the plugin again.
+    return { ...plugin, enabled: false }
+  }
   let pluginMain: Partial<Plugin>
   let moduleExports: PluginExports | undefined
   try {

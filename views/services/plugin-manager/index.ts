@@ -1,7 +1,7 @@
 import * as remote from '@electron/remote'
 import EventEmitter from 'events'
 import { existsSync } from 'fs'
-import { ensureDir, move, readJsonSync } from 'fs-extra'
+import { ensureDir, move } from 'fs-extra'
 import { rmdir } from 'fs/promises'
 import { glob } from 'glob'
 import { map } from 'lodash'
@@ -9,7 +9,7 @@ import fetch from 'node-fetch'
 import { basename, dirname, join } from 'path'
 import semver from 'semver'
 import { dispatch, getStore } from 'views/create-store'
-import { config, PLUGIN_EXTRA_PATH, PLUGIN_PATH, ROOT } from 'views/env'
+import { config, PLUGIN_EXTRA_PATH, PLUGIN_PATH } from 'views/env'
 import i18next from 'views/env-parts/i18next'
 import {
   createPluginAddAction,
@@ -22,6 +22,7 @@ import { sortPlugins } from 'views/redux/plugins'
 
 import type { BundlePluginMeta, Plugin, NpmConfig, PluginOperation } from './utils'
 
+import { BUNDLED_PLUGINS } from './bundled-plugins'
 import {
   BROKEN,
   DISABLED,
@@ -59,8 +60,6 @@ const PLUGIN_NODE_MODULES_PATH = join(PLUGIN_PATH, 'node_modules')
 const getPluginPath = (packageName: string) => join(PLUGIN_PATH, 'node_modules', packageName)
 const getPluginExtraPath = (packageName: string) =>
   join(PLUGIN_EXTRA_PATH, 'node_modules', packageName)
-const PLUGIN_DATA_PATH = join(ROOT, 'assets', 'data', 'plugin.json')
-const BUNDLED_PLUGINS: Record<string, BundlePluginMeta> = readJsonSync(PLUGIN_DATA_PATH)
 
 const getPlugins = () => getStore('plugins')
 
