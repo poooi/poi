@@ -1,0 +1,99 @@
+{
+  "rules": {
+    "redact-api-token": {
+      "type": "pattern",
+      "pattern": "(?i)(?:[\"']?api_token[\"']?\\s*[:=]\\s*[\"']?|api_token%3d)([^&'\"\\s,}\\])]+)",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "replace",
+        "text": "[Filtered]"
+      }
+    },
+    "redact-proxy-credentials": {
+      "type": "pattern",
+      "pattern": "(?i)(?:https?|socks[45]?|ftp)://([^\\s/@'\"<>]+:[^\\s/@'\"<>]*)@",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "replace",
+        "text": "[Filtered]"
+      }
+    },
+    "redact-dmm-url-query": {
+      "type": "pattern",
+      "pattern": "(?i)https?://(?:[a-z0-9-]+\\.)*dmm\\.(?:com|co\\.jp)[^\\s'\"<>()\\[\\]{},]*?((?:/=/[^?#\\s'\"<>()\\[\\]{},]*)?(?:[?#][^\\s'\"<>()\\[\\]{},]*))",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "remove"
+      }
+    },
+    "redact-dmm-login-redirect": {
+      "type": "pattern",
+      "pattern": "(?i)https?://(?:[a-z0-9-]+\\.)*dmm\\.(?:com|co\\.jp)[^\\s'\"<>()\\[\\]{},]*?(/=/[^?#\\s'\"<>()\\[\\]{},]*)",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "remove"
+      }
+    },
+    "redact-windows-user-path": {
+      "type": "pattern",
+      "pattern": "(?i)[A-Za-z]:[\\\\/]Users[\\\\/]([^\\\\/\\r\\n'\"<>|]+)",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "replace",
+        "text": "[Filtered]"
+      }
+    },
+    "redact-posix-home-path": {
+      "type": "pattern",
+      "pattern": "(?:/(?:Users|home)/)([^/\\s'\"()\\[\\]{}<>,;]+)",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "replace",
+        "text": "[Filtered]"
+      }
+    },
+    "redact-auth-header-token": {
+      "type": "pattern",
+      "pattern": "(?i)\\b(?:Bearer|Basic)\\s+([A-Za-z0-9._~+/=-]{4,})",
+      "replaceGroups": [1],
+      "redaction": {
+        "method": "replace",
+        "text": "[Filtered]"
+      }
+    }
+  },
+  "applications": {
+    "$user.ip_address": [
+      "@anything:remove"
+    ],
+    "$string": [
+      "@redact-api-token",
+      "@redact-proxy-credentials",
+      "@redact-dmm-url-query",
+      "@redact-dmm-login-redirect",
+      "@redact-windows-user-path",
+      "@redact-posix-home-path",
+      "@redact-auth-header-token"
+    ],
+    "$frame.filename": [
+      "@redact-windows-user-path",
+      "@redact-posix-home-path"
+    ],
+    "$frame.abs_path": [
+      "@redact-windows-user-path",
+      "@redact-posix-home-path"
+    ],
+    "$http.headers.Authorization": [
+      "@anything:replace"
+    ],
+    "$http.headers.Proxy-Authorization": [
+      "@anything:replace"
+    ],
+    "$http.headers.Cookie": [
+      "@anything:replace"
+    ],
+    "$http.headers.Set-Cookie": [
+      "@anything:replace"
+    ]
+  }
+}
